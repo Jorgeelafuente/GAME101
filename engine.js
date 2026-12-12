@@ -1,13 +1,18 @@
-
-/* GAME 101 - Motor gráfico 3D propio */
+/* GAME 101 V0.4 - Motor gráfico 3D */
 'use strict';
 
 window.G101 = (() => {
 
+  // ==========================================
+  // OPERACIONES MATEMÁTICAS
+  // ==========================================
+
   const add = (a,b) => a.map((v,i) => v+b[i]);
   const sub = (a,b) => a.map((v,i) => v-b[i]);
   const mul = (a,s) => a.map(v => v*s);
-  const dot = (a,b) => a.reduce((s,v,i) => s+v*b[i],0);
+
+  const dot = (a,b) =>
+    a.reduce((s,v,i) => s+v*b[i],0);
 
   const cross = (a,b) => [
     a[1]*b[2]-a[2]*b[1],
@@ -15,7 +20,8 @@ window.G101 = (() => {
     a[0]*b[1]-a[1]*b[0]
   ];
 
-  const norm = a => mul(a,1/(Math.hypot(...a)||1));
+  const norm = a =>
+    mul(a,1/(Math.hypot(...a)||1));
 
   const mix = (a,b,t) =>
     a.map((v,i) => v+(b[i]-v)*t);
@@ -27,6 +33,7 @@ window.G101 = (() => {
     [1,3,5].map(i => parseInt(h.slice(i,i+2),16)/255);
 
   function transform(p,m) {
+
     let c = Math.cos(m.rot||0);
     let s = Math.sin(m.rot||0);
 
@@ -38,8 +45,10 @@ window.G101 = (() => {
   }
 
   function inverse(p,m) {
+
     let c = Math.cos(m.rot||0);
     let s = Math.sin(m.rot||0);
+
     let x = p[0]-m.x;
     let z = p[2]-m.z;
 
@@ -108,9 +117,11 @@ window.G101 = (() => {
         sub(p[2],p[0])
       ));
 
-      let rgb = typeof col==='string' ? color(col) : col;
+      let rgb =
+        typeof col==='string' ? color(col) : col;
 
       for(let i=0;i<3;i++) {
+
         this.data.push(
           ...p[i],...n,...rgb,emit,...uv[i]
         );
@@ -124,8 +135,15 @@ window.G101 = (() => {
 
     quad(a,b,c,d,col,emit=0) {
 
-      this.tri(a,b,c,col,emit,[[0,0],[1,0],[1,1]]);
-      this.tri(a,c,d,col,emit,[[0,0],[1,1],[0,1]]);
+      this.tri(
+        a,b,c,col,emit,
+        [[0,0],[1,0],[1,1]]
+      );
+
+      this.tri(
+        a,c,d,col,emit,
+        [[0,0],[1,1],[0,1]]
+      );
 
       let p = [a,b,c,d].map(v =>
         this.place ? transform(v,this.place) : v
@@ -174,8 +192,14 @@ window.G101 = (() => {
         let V=add(v,[0,h,0]);
 
         this.quad(v,u,U,V,col,e);
-        this.tri([x,y+h/2,z],V,U,col,e);
-        this.tri([x,y-h/2,z],u,v,col,e);
+
+        this.tri(
+          [x,y+h/2,z],V,U,col,e
+        );
+
+        this.tri(
+          [x,y-h/2,z],u,v,col,e
+        );
       }
     }
 
@@ -198,7 +222,10 @@ window.G101 = (() => {
       for(let i=0;i<profile.length;i++) {
 
         let [y,z]=profile[i];
-        let [Y,Z]=profile[(i+1)%profile.length];
+
+        let [Y,Z]=profile[
+          (i+1)%profile.length
+        ];
 
         this.quad(
           [l,y,z],[r,y,z],
@@ -209,10 +236,18 @@ window.G101 = (() => {
       for(let i=0;i<profile.length;i++) {
 
         let [y,z]=profile[i];
-        let [Y,Z]=profile[(i+1)%profile.length];
 
-        this.tri([l,1.5,0],[l,y,z],[l,Y,Z],side);
-        this.tri([r,1.5,0],[r,Y,Z],[r,y,z],side);
+        let [Y,Z]=profile[
+          (i+1)%profile.length
+        ];
+
+        this.tri(
+          [l,1.5,0],[l,y,z],[l,Y,Z],side
+        );
+
+        this.tri(
+          [r,1.5,0],[r,Y,Z],[r,y,z],side
+        );
       }
     }
   }
@@ -232,7 +267,10 @@ window.G101 = (() => {
         antialias:true
       });
 
-      if(!gl) throw Error('WebGL no disponible');
+      if(!gl)
+        throw Error('WebGL no disponible');
+
+      // VERTEX SHADER
 
       let vs=`
         attribute vec3 aPos,aNormal,aColor;
@@ -246,14 +284,19 @@ window.G101 = (() => {
         varying vec2 vUV;
 
         void main(){
+
           vPos=aPos;
           vNormal=aNormal;
           vColor=aColor;
           vEmit=aEmit;
           vUV=aUV;
+
           gl_Position=uVP*vec4(aPos,1.);
         }
       `;
+
+      // FRAGMENT SHADER
+      // ILUMINACIÓN V0.4 INTEGRADA
 
       let fs=`
         precision mediump float;
@@ -295,80 +338,79 @@ window.G101 = (() => {
             vec3(.60,.14,.42)*b
           );
 
-          
-// GAME 101 V0.4 - Iluminación avanzada
+          // FOCOS ADICIONALES
 
-vec3 viewDir=normalize(uEye-vPos);
+          vec3 viewDir=normalize(uEye-vPos);
 
-for(int j=0;j<3;j++){
+          for(int j=0;j<3;j++){
 
-  vec3 lp=vec3(
-    float(j-1)*5.,4.35,-3.5
-  );
+            vec3 lp=vec3(
+              float(j-1)*5.,4.35,-3.5
+            );
 
-  vec3 L=lp-vPos;
+            vec3 L=lp-vPos;
 
-  float power=1.0/(
-    1.0+.12*dot(L,L)
-  );
+            float power=1.0/(
+              1.0+.12*dot(L,L)
+            );
 
-  L=normalize(L);
+            L=normalize(L);
 
-  float diff=max(dot(n,L),0.);
+            float diff=max(dot(n,L),0.);
 
-  float gloss=pow(
-    max(dot(n,normalize(L+viewDir)),0.),
-    24.
-  );
+            float gloss=pow(
+              max(dot(n,normalize(L+viewDir)),0.),
+              24.
+            );
 
-  c+=vColor*
-    vec3(.65,.48,.32)*diff*power;
+            c+=vColor*
+              vec3(.65,.48,.32)*diff*power;
 
-  c+=vec3(.22,.19,.15)*gloss*power;
-}
+            c+=vec3(.22,.19,.15)*gloss*power;
+          }
 
-// Sombras de contacto y reflejos
-// difusos simulados en el suelo.
+          // SOMBRAS Y REFLEJOS SIMULADOS
 
-if(vPos.y<.075 && n.y>.55){
+          if(vPos.y<.075 && n.y>.55){
 
-  float back=exp(
-    -2.2*((vPos.z+5.9)*(vPos.z+5.9))
-  );
+            float back=exp(
+              -2.2*((vPos.z+5.9)*(vPos.z+5.9))
+            );
 
-  float cab=0.;
+            float cab=0.;
 
-  for(int j=0;j<3;j++){
+            for(int j=0;j<3;j++){
 
-    float dx=vPos.x-float(j-1)*4.7;
+              float dx=vPos.x-float(j-1)*4.7;
 
-    cab+=exp(-1.6*dx*dx)*back;
-  }
+              cab+=exp(-1.6*dx*dx)*back;
+            }
 
-  float side=exp(
-    -1.8*
-    ((abs(vPos.x)-7.4)*(abs(vPos.x)-7.4))
-  )*(
+            float side=exp(
+              -1.8*
+              ((abs(vPos.x)-7.4)*(abs(vPos.x)-7.4))
+            )*(
 
-    exp(
-      -.65*((vPos.z+.2)*(vPos.z+.2))
-    )+
+              exp(
+                -.65*((vPos.z+.2)*(vPos.z+.2))
+              )+
 
-    exp(
-      -.65*((vPos.z+3.6)*(vPos.z+3.6))
-    )
-  );
+              exp(
+                -.65*((vPos.z+3.6)*(vPos.z+3.6))
+              )
+            );
 
-  c*=1.-.44*clamp(cab+side,0.,1.);
+            c*=1.-.44*clamp(cab+side,0.,1.);
 
-  float neon=exp(
-    -4.*
-    ((abs(vPos.x)-1.17)*(abs(vPos.x)-1.17))
-  );
+            float neon=exp(
+              -4.*
+              ((abs(vPos.x)-1.17)*(abs(vPos.x)-1.17))
+            );
 
-  c+=vec3(.018,.10,.14)*neon;
-}
+            c+=vec3(.018,.10,.14)*neon;
+          }
 
+          // MATERIALES LUMINOSOS
 
           c=mix(c,vColor,clamp(vEmit,0.,1.));
 
@@ -400,8 +442,14 @@ if(vPos.y<.075 && n.y>.55){
 
       let p=this.program=gl.createProgram();
 
-      gl.attachShader(p,shader(gl.VERTEX_SHADER,vs));
-      gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fs));
+      gl.attachShader(
+        p,shader(gl.VERTEX_SHADER,vs)
+      );
+
+      gl.attachShader(
+        p,shader(gl.FRAGMENT_SHADER,fs)
+      );
+
       gl.linkProgram(p);
 
       if(!gl.getProgramParameter(p,gl.LINK_STATUS))
@@ -410,16 +458,26 @@ if(vPos.y<.075 && n.y>.55){
       gl.useProgram(p);
 
       this.attrs=[
-        'aPos','aNormal','aColor','aEmit','aUV'
+        'aPos',
+        'aNormal',
+        'aColor',
+        'aEmit',
+        'aUV'
       ].map(n=>gl.getAttribLocation(p,n));
 
       this.uniform=Object.fromEntries(
+
         ['uVP','uEye','uTex','uTextured']
-        .map(n=>[n,gl.getUniformLocation(p,n)])
+
+          .map(n=>[
+            n,gl.getUniformLocation(p,n)
+          ])
       );
 
       gl.enable(gl.DEPTH_TEST);
+
       gl.clearColor(.027,.035,.065,1);
+
       gl.uniform1i(this.uniform.uTex,0);
 
       this.meshes=[];
@@ -428,6 +486,7 @@ if(vPos.y<.075 && n.y>.55){
     mesh(geo,canvas=null) {
 
       let gl=this.gl;
+
       let b=gl.createBuffer();
 
       gl.bindBuffer(gl.ARRAY_BUFFER,b);
@@ -448,22 +507,32 @@ if(vPos.y<.075 && n.y>.55){
 
         obj.tex=gl.createTexture();
 
-        gl.bindTexture(gl.TEXTURE_2D,obj.tex);
-
-        gl.texParameteri(
-          gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR
+        gl.bindTexture(
+          gl.TEXTURE_2D,obj.tex
         );
 
         gl.texParameteri(
-          gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR
+          gl.TEXTURE_2D,
+          gl.TEXTURE_MIN_FILTER,
+          gl.LINEAR
         );
 
         gl.texParameteri(
-          gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE
+          gl.TEXTURE_2D,
+          gl.TEXTURE_MAG_FILTER,
+          gl.LINEAR
         );
 
         gl.texParameteri(
-          gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE
+          gl.TEXTURE_2D,
+          gl.TEXTURE_WRAP_S,
+          gl.CLAMP_TO_EDGE
+        );
+
+        gl.texParameteri(
+          gl.TEXTURE_2D,
+          gl.TEXTURE_WRAP_T,
+          gl.CLAMP_TO_EDGE
         );
 
         this.update(obj);
@@ -479,7 +548,10 @@ if(vPos.y<.075 && n.y>.55){
       let gl=this.gl;
 
       gl.bindTexture(gl.TEXTURE_2D,m.tex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+
+      gl.pixelStorei(
+        gl.UNPACK_FLIP_Y_WEBGL,true
+      );
 
       gl.texImage2D(
         gl.TEXTURE_2D,
@@ -495,12 +567,21 @@ if(vPos.y<.075 && n.y>.55){
 
       let gl=this.gl;
       let c=this.canvas;
-      let dpr=Math.min(devicePixelRatio||1,1.6);
 
-      let w=Math.max(1,Math.round(c.clientWidth*dpr));
-      let h=Math.max(1,Math.round(c.clientHeight*dpr));
+      let dpr=Math.min(
+        devicePixelRatio||1,1.6
+      );
+
+      let w=Math.max(
+        1,Math.round(c.clientWidth*dpr)
+      );
+
+      let h=Math.max(
+        1,Math.round(c.clientHeight*dpr)
+      );
 
       if(c.width!==w||c.height!==h){
+
         c.width=w;
         c.height=h;
       }
@@ -517,11 +598,15 @@ if(vPos.y<.075 && n.y>.55){
         matrix(eye,target,fov,w/h)
       );
 
-      gl.uniform3fv(this.uniform.uEye,eye);
+      gl.uniform3fv(
+        this.uniform.uEye,eye
+      );
 
       for(let m of this.meshes){
 
-        gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);
+        gl.bindBuffer(
+          gl.ARRAY_BUFFER,m.buffer
+        );
 
         let sizes=[3,3,3,1,2];
         let offset=0;
@@ -531,26 +616,33 @@ if(vPos.y<.075 && n.y>.55){
           gl.enableVertexAttribArray(a);
 
           gl.vertexAttribPointer(
-            a,sizes[i],gl.FLOAT,false,48,offset*4
+            a,sizes[i],
+            gl.FLOAT,false,
+            48,offset*4
           );
 
           offset+=sizes[i];
         });
 
         gl.uniform1f(
-          this.uniform.uTextured,m.tex?1:0
+          this.uniform.uTextured,
+          m.tex?1:0
         );
 
         if(m.tex)
-          gl.bindTexture(gl.TEXTURE_2D,m.tex);
+          gl.bindTexture(
+            gl.TEXTURE_2D,m.tex
+          );
 
-        gl.drawArrays(gl.TRIANGLES,0,m.count);
+        gl.drawArrays(
+          gl.TRIANGLES,0,m.count
+        );
       }
     }
   }
 
   // ==========================================
-  // RENDERIZADOR CANVAS DE RESPALDO
+  // MOTOR CANVAS ALTERNATIVO
   // ==========================================
 
   class SoftwareRenderer {
@@ -558,6 +650,7 @@ if(vPos.y<.075 && n.y>.55){
     constructor(canvas){
 
       this.canvas=canvas;
+
       this.ctx=canvas.getContext('2d');
 
       if(!this.ctx)
@@ -569,6 +662,7 @@ if(vPos.y<.075 && n.y>.55){
     mesh(geo,canvas=null){
 
       let triangles=[];
+
       let d=geo.data;
 
       for(let i=0;i<d.length;i+=36){
@@ -579,6 +673,7 @@ if(vPos.y<.075 && n.y>.55){
 
         let n=d.slice(i+3,i+6);
         let col=d.slice(i+6,i+9);
+
         let em=d[i+9];
 
         let uv=[
@@ -587,7 +682,9 @@ if(vPos.y<.075 && n.y>.55){
           d.slice(i+34,i+36)
         ];
 
-        let center=mul(add(add(a,b),c),1/3);
+        let center=mul(
+          add(add(a,b),c),1/3
+        );
 
         let lit=.36+.64*Math.max(
           dot(n,norm([.25,.9,.45])),0
@@ -608,19 +705,29 @@ if(vPos.y<.075 && n.y>.55){
         );
 
         let rgb=col.map((v,j)=>Math.round(
+
           255*clamp(
+
             v*(lit+[.12,.45,.65][j]*la+
-            [.60,.14,.42][j]*lb)*(1-em)+v*em,0,1
+            [.60,.14,.42][j]*lb)*(1-em)+v*em,
+
+            0,1
           )
         ));
 
         triangles.push({
+
           v:[a,b,c],
+
           n,
           center,
+
           sortCenter:geo.meta[i/36].center,
+
           layer:geo.meta[i/36].layer,
+
           uv,
+
           fill:`rgb(${rgb.join(',')})`
         });
       }
@@ -643,6 +750,7 @@ if(vPos.y<.075 && n.y>.55){
       let h=Math.max(1,c.clientHeight);
 
       if(c.width!==w||c.height!==h){
+
         c.width=w;
         c.height=h;
       }
@@ -651,10 +759,15 @@ if(vPos.y<.075 && n.y>.55){
       ctx.fillRect(0,0,w,h);
 
       let forward=norm(sub(target,eye));
-      let right=norm(cross(forward,[0,1,0]));
+
+      let right=norm(
+        cross(forward,[0,1,0])
+      );
+
       let up=cross(right,forward);
 
       let f=h/(2*Math.tan(fov/2));
+
       let items=[];
 
       const cam=p=>{
@@ -695,10 +808,12 @@ if(vPos.y<.075 && n.y>.55){
             if(a[2]>=.08)
               pts.push(a);
 
-            if((a[2]>=.08)!==(b[2]>=.08))
+            if((a[2]>=.08)!==(b[2]>=.08)){
+
               pts.push(
                 mix(a,b,(.08-a[2])/(b[2]-a[2]))
               );
+            }
           }
 
           if(pts.length<3)
@@ -714,12 +829,19 @@ if(vPos.y<.075 && n.y>.55){
           ) continue;
 
           items.push({
+
             p,
-            z:cam(t.sortCenter)[2]-(m.canvas?.11:0),
+
+            z:cam(t.sortCenter)[2]-
+              (m.canvas ? .11 : 0),
+
             layer:t.layer,
+
             fill:t.fill,
+
             canvas:m.canvas&&v.every(q=>q[2]>=.08)
               ?m.canvas:null,
+
             uv:t.uv
           });
         }
@@ -734,6 +856,7 @@ if(vPos.y<.075 && n.y>.55){
         let p=t.p;
 
         ctx.beginPath();
+
         ctx.moveTo(...p[0]);
 
         for(let i=1;i<p.length;i++)
@@ -745,6 +868,7 @@ if(vPos.y<.075 && n.y>.55){
 
           ctx.fillStyle=t.fill;
           ctx.fill();
+
           ctx.strokeStyle=t.fill;
           ctx.lineWidth=.55;
           ctx.stroke();
@@ -768,8 +892,11 @@ if(vPos.y<.075 && n.y>.55){
           continue;
 
         let M=(i,j)=>(
+
           (B[i]-A[i])*(d[j]-a[j])-
+
           (D[i]-A[i])*(b[j]-a[j])
+
         )/det;
 
         let ax=M(0,1);
@@ -787,13 +914,14 @@ if(vPos.y<.075 && n.y>.55){
         );
 
         ctx.drawImage(t.canvas,0,0);
+
         ctx.restore();
       }
     }
   }
 
   // ==========================================
-  // DETECCIÓN DE OBJETOS Y CLICS
+  // DETECCIÓN DE OBJETOS
   // ==========================================
 
   function ray(eye,target,fov,canvas,x,y){
@@ -801,10 +929,15 @@ if(vPos.y<.075 && n.y>.55){
     let r=canvas.getBoundingClientRect();
 
     let nx=2*(x-r.left)/r.width-1;
+
     let ny=1-2*(y-r.top)/r.height;
 
     let forward=norm(sub(target,eye));
-    let right=norm(cross(forward,[0,1,0]));
+
+    let right=norm(
+      cross(forward,[0,1,0])
+    );
+
     let up=cross(right,forward);
 
     let s=Math.tan(fov/2);
@@ -834,9 +967,11 @@ if(vPos.y<.075 && n.y>.55){
       }
 
       let a=(min[i]-o[i])/d[i];
+
       let b=(max[i]-o[i])/d[i];
 
       lo=Math.max(lo,Math.min(a,b));
+
       hi=Math.min(hi,Math.max(a,b));
 
       if(hi<lo)
@@ -847,9 +982,11 @@ if(vPos.y<.075 && n.y>.55){
   }
 
   return {
+
     Geometry,
     Renderer,
     SoftwareRenderer,
+
     add,
     sub,
     mul,
