@@ -1,15 +1,18 @@
-
 <!doctype html>
 <html lang="es">
+
 <head>
   <meta charset="utf-8">
+
   <meta name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover">
+
   <meta name="theme-color" content="#101522">
 
-  <title>GAME 101 | Living Arcade</title>
+  <title>GAME 101 | Arcade Life</title>
 
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="life.css">
 </head>
 
 <body>
@@ -19,9 +22,10 @@
   </canvas>
 
   <header>
+
     <div class="brand">
       GAME <i>101</i>
-      <small>LIVING ARCADE / V0.3</small>
+      <small>ARCADE LIFE / V0.4</small>
     </div>
 
     <nav>
@@ -30,35 +34,53 @@
       <button id="sound">♪ OFF</button>
       <button id="full">⛶</button>
     </nav>
+
   </header>
 
   <aside id="directory" class="panel">
-    <small>FREE PLAY / 05 ESTACIONES</small>
+
+    <small>FREE PLAY / 07 ESTACIONES</small>
+
     <h2>Elige tu máquina</h2>
+
     <div id="machines"></div>
+
   </aside>
 
   <div id="cross" hidden>+</div>
+
   <div id="hint" hidden></div>
 
   <div id="walkControls" hidden>
+
     <div class="pad" id="walkPad"></div>
+
     <button id="interact">ENTRAR / E</button>
+
   </div>
 
   <section id="cabUI" class="panel" hidden>
 
     <div>
+
       <small id="tag"></small>
+
       <h2 id="name"></h2>
+
       <p id="instructions"></p>
+
     </div>
 
     <div class="actions">
+
       <button id="prev">◀</button>
+
       <button id="next">▶</button>
+
       <button id="start" class="primary">JUGAR</button>
+
       <button id="back">Volver</button>
+
     </div>
 
   </section>
@@ -66,18 +88,26 @@
   <section id="gameUI" hidden>
 
     <div class="gamebar">
+
       <b id="gameTitle"></b>
+
       <button id="gameView">Vista máquina</button>
+
       <button id="restart">Reiniciar</button>
+
       <button id="exitGame">Salir ✕</button>
+
     </div>
 
     <p id="gameHelp"></p>
 
     <div id="stage">
+
       <canvas id="playScreen"
-        width="640" height="360">
+        width="640"
+        height="360">
       </canvas>
+
     </div>
 
     <div id="pads"></div>
@@ -85,19 +115,27 @@
   </section>
 
   <footer>
+
     <span id="status">SALÓN ABIERTO</span>
+
     <span id="quality"></span>
+
   </footer>
 
   <div id="error" class="panel" hidden>
+
     El motor gráfico no está disponible
     en este navegador.
+
   </div>
 
   <script src="engine.js" defer></script>
   <script src="games.js" defer></script>
   <script src="extras.js" defer></script>
+  <script src="racing.js" defer></script>
+  <script src="scene04.js" defer></script>
   <script src="world.js" defer></script>
 
 </body>
+
 </html>
