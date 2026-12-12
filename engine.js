@@ -295,6 +295,81 @@ window.G101 = (() => {
             vec3(.60,.14,.42)*b
           );
 
+          
+// GAME 101 V0.4 - Iluminación avanzada
+
+vec3 viewDir=normalize(uEye-vPos);
+
+for(int j=0;j<3;j++){
+
+  vec3 lp=vec3(
+    float(j-1)*5.,4.35,-3.5
+  );
+
+  vec3 L=lp-vPos;
+
+  float power=1.0/(
+    1.0+.12*dot(L,L)
+  );
+
+  L=normalize(L);
+
+  float diff=max(dot(n,L),0.);
+
+  float gloss=pow(
+    max(dot(n,normalize(L+viewDir)),0.),
+    24.
+  );
+
+  c+=vColor*
+    vec3(.65,.48,.32)*diff*power;
+
+  c+=vec3(.22,.19,.15)*gloss*power;
+}
+
+// Sombras de contacto y reflejos
+// difusos simulados en el suelo.
+
+if(vPos.y<.075 && n.y>.55){
+
+  float back=exp(
+    -2.2*((vPos.z+5.9)*(vPos.z+5.9))
+  );
+
+  float cab=0.;
+
+  for(int j=0;j<3;j++){
+
+    float dx=vPos.x-float(j-1)*4.7;
+
+    cab+=exp(-1.6*dx*dx)*back;
+  }
+
+  float side=exp(
+    -1.8*
+    ((abs(vPos.x)-7.4)*(abs(vPos.x)-7.4))
+  )*(
+
+    exp(
+      -.65*((vPos.z+.2)*(vPos.z+.2))
+    )+
+
+    exp(
+      -.65*((vPos.z+3.6)*(vPos.z+3.6))
+    )
+  );
+
+  c*=1.-.44*clamp(cab+side,0.,1.);
+
+  float neon=exp(
+    -4.*
+    ((abs(vPos.x)-1.17)*(abs(vPos.x)-1.17))
+  );
+
+  c+=vec3(.018,.10,.14)*neon;
+}
+
+
           c=mix(c,vColor,clamp(vEmit,0.,1.));
 
           if(uTextured>.5)
