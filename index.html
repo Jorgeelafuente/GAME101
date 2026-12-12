@@ -1,0 +1,87 @@
+
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GAME 101 | Arcade Club</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <canvas id="scene" aria-label="Salón recreativo 3D"></canvas>
+  <div class="shade"></div>
+
+  <header>
+    <div class="brand">
+      <b>GAME <i>101</i></b>
+      <small>ARCADE CLUB / FREE PLAY</small>
+    </div>
+
+    <nav>
+      <button id="view">Vista libre</button>
+      <button id="sound">Sonido OFF</button>
+      <button id="full">⛶</button>
+    </nav>
+  </header>
+
+  <aside id="directory" class="panel">
+    <small class="accent">● SALÓN 01 / 5 MÁQUINAS</small>
+    <h2>Explora el salón</h2>
+    <div id="machines"></div>
+    <small>Arrastra para girar · rueda para zoom</small>
+  </aside>
+
+  <section id="welcome" class="panel">
+    <small class="accent">● ABIERTO / FREE PLAY</small>
+    <h1>Bienvenido a<br><i>GAME 101.</i></h1>
+    <p>Tu salón. Tus amigos. Tus récords.</p>
+    <button id="enter" class="primary">
+      Entrar en el salón →
+    </button>
+  </section>
+
+  <div id="cross" hidden>+</div>
+  <div id="hint" hidden></div>
+
+  <section id="cabUI" hidden>
+    <div class="panel info">
+      <small id="tag" class="accent"></small>
+      <h2 id="name"></h2>
+      <p id="instructions"></p>
+    </div>
+
+    <div class="panel actions">
+      <button id="prev">◀</button>
+      <button id="next">▶</button>
+      <button id="start" class="primary">START</button>
+      <button id="expand">Ampliar</button>
+      <button id="back">Volver</button>
+    </div>
+  </section>
+
+  <section id="large" hidden class="panel">
+    <div class="largebar">
+      <b>PANTALLA DE JUEGO</b>
+      <button id="shrink">Cerrar ampliación ✕</button>
+    </div>
+    <canvas id="largeScreen" width="640" height="360"></canvas>
+    <p id="largeHelp"></p>
+  </section>
+
+  <footer>
+    <span id="status">● SALÓN ABIERTO</span>
+    <span id="controls">ARRASTRAR · GIRAR / RUEDA · ZOOM</span>
+    <span id="quality">V0.2</span>
+  </footer>
+
+  <div id="error" class="panel" hidden>
+    No ha sido posible activar el motor gráfico.
+  </div>
+
+  <script src="engine.js" defer></script>
+  <script src="games.js" defer></script>
+  <script src="world.js" defer></script>
+
+</body>
+</html>
