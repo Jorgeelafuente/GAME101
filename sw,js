@@ -1,16 +1,19 @@
 
-/* GAME 101 - Offline Service Worker */
+/* GAME 101 V0.4 - Offline */
 
-const CACHE='game101-v03-1';
+const CACHE='game101-v04-1';
 
 const FILES=[
 
   './',
   './index.html',
   './style.css',
+  './life.css',
   './engine.js',
   './games.js',
   './extras.js',
+  './racing.js',
+  './scene04.js',
   './world.js',
   './sw.js'
 ];
