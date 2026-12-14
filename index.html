@@ -14,6 +14,7 @@
 
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="life.css">
+  <link rel="stylesheet" href="hud06.css">
 
 </head>
 
@@ -23,80 +24,151 @@
     aria-label="Salón recreativo">
   </canvas>
 
+  <!-- INTERFAZ PRINCIPAL -->
+
   <header>
 
     <div class="brand">
+
       GAME <i>101</i>
-      <small>ARCADE LIFE / V0.5</small>
+
+      <small>ARCADE LIFE</small>
+
     </div>
 
     <nav>
 
-      <button id="view">Primera persona</button>
+      <button id="back"
+        class="hudIcon"
+        aria-label="Volver"
+        title="Volver (Esc)"
+        hidden>
+        ↩
+      </button>
 
-      <button id="directoryToggle">Máquinas</button>
-
-      <button id="sound">♪ OFF</button>
-
-      <button id="full">⛶</button>
+      <button id="menuToggle"
+        class="hudIcon"
+        aria-label="Opciones"
+        title="Opciones"
+        aria-expanded="false">
+        ☰
+      </button>
 
     </nav>
 
   </header>
 
-  <aside id="directory" class="panel">
+  <!-- MENÚ DE OPCIONES -->
 
-    <small>FREE PLAY / 07 ESTACIONES</small>
+  <aside id="settings" class="panel" hidden>
 
-    <h2>Elige tu máquina</h2>
+    <h2>Opciones</h2>
+
+    <button id="view">
+      Cambiar perspectiva (V)
+    </button>
+
+    <button id="lock">
+      Capturar ratón
+    </button>
+
+    <button id="directoryToggle">
+      Directorio de instalaciones
+    </button>
+
+    <button id="sound" aria-pressed="false">
+      Sonido desactivado
+    </button>
+
+    <button id="full">
+      Pantalla completa
+    </button>
+
+    <label>
+
+      Sensibilidad
+
+      <input id="sensitivity"
+        type="range"
+        min="0.5"
+        max="2"
+        step="0.1"
+        value="1">
+
+    </label>
+
+    <label>
+
+      <input id="comfort" type="checkbox">
+
+      Reducir balanceo
+
+    </label>
+
+    <small>
+
+      WASD / flechas · Mayús correr ·
+      E interactuar · V cámara · Esc volver.
+
+      En móvil: joystick y arrastrar para mirar.
+
+    </small>
+
+  </aside>
+
+  <!-- DIRECTORIO -->
+
+  <aside id="directory" class="panel" hidden>
+
+    <h2>Instalaciones</h2>
 
     <div id="machines"></div>
 
   </aside>
 
-  <div id="cross" hidden>+</div>
+  <!-- PUNTO DE MIRA -->
 
-  <div id="hint" hidden></div>
+  <div id="cross" aria-hidden="true"></div>
 
-  <div id="walkControls" hidden>
+  <!-- CONTROLES DEL SALÓN -->
 
-    <div class="pad" id="walkPad"></div>
+  <div id="walkControls">
 
-    <button id="interact">ENTRAR / E</button>
+    <div id="joystick"
+      aria-label="Joystick de movimiento">
+
+      <div id="stick"></div>
+
+    </div>
+
+    <button id="interact"
+      class="hudIcon"
+      aria-label="Interactuar"
+      title="Interactuar">
+
+      ✋
+
+    </button>
 
   </div>
 
-  <!-- INTERFAZ DE LAS MÁQUINAS -->
+  <!-- CONTROLES DE FUTUROS JUEGOS -->
 
-  <section id="cabUI" class="panel" hidden>
+  <section id="cabUI" hidden>
 
-    <div>
+    <button id="prev" aria-label="Juego anterior">
+      ◀
+    </button>
 
-      <small id="tag"></small>
+    <button id="start" aria-label="Iniciar juego">
+      ▶
+    </button>
 
-      <h2 id="name"></h2>
-
-      <p id="instructions"></p>
-
-    </div>
-
-    <div class="actions">
-
-      <button id="prev">◀</button>
-
-      <button id="next">▶</button>
-
-      <button id="start" class="primary">
-        PRÓXIMAMENTE
-      </button>
-
-      <button id="back">Volver</button>
-
-    </div>
+    <button id="next" aria-label="Juego siguiente">
+      ▶|
+    </button>
 
   </section>
-
-  <!-- INFRAESTRUCTURA PARA FUTUROS JUEGOS -->
 
   <section id="gameUI" hidden>
 
@@ -104,11 +176,17 @@
 
       <b id="gameTitle"></b>
 
-      <button id="gameView">Vista máquina</button>
+      <button id="gameView">
+        Vista máquina
+      </button>
 
-      <button id="restart">Reiniciar</button>
+      <button id="restart">
+        Reiniciar
+      </button>
 
-      <button id="exitGame">Salir ✕</button>
+      <button id="exitGame">
+        Salir ✕
+      </button>
 
     </div>
 
@@ -129,8 +207,6 @@
 
   <footer>
 
-    <span id="status">SALÓN ABIERTO</span>
-
     <span id="quality"></span>
 
   </footer>
@@ -146,22 +222,24 @@
 
   <script src="engine.js" defer></script>
 
-  <!-- REGISTRO GENERAL DE VIDEOJUEGOS -->
+  <!-- REGISTRO DE VIDEOJUEGOS -->
 
   <script src="games.js" defer></script>
 
   <!--
+
     FUTUROS VIDEOJUEGOS ORIGINALES
 
-    Los nuevos archivos de videojuegos
-    se cargarán en esta sección.
+    Los archivos de nuestros videojuegos
+    se cargarán aquí.
+
   -->
 
-  <!-- ENTORNO TRIDIMENSIONAL -->
+  <!-- ESCENARIO -->
 
   <script src="scene04.js" defer></script>
 
-  <!-- MOTOR GENERAL DEL SALÓN -->
+  <!-- CONTROL GENERAL -->
 
   <script src="world.js" defer></script>
 
