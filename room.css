@@ -1,0 +1,191 @@
+/* GAME 101 V0.7
+   Iluminación y objetos interactivos */
+
+/* ILUMINACIÓN */
+
+#scene {
+  transition: filter .32s ease;
+}
+
+body.room-dark #scene {
+  filter: brightness(.32) saturate(.72);
+}
+
+body.room-dark #walkHands,
+body.room-dark #drinkHand,
+body.room-dark #paperHand {
+  filter: brightness(.54);
+}
+
+/* PAPEL EN LA MANO */
+
+#paperHand {
+  position: fixed;
+  right: 15%;
+  bottom: -28px;
+  width: 110px;
+  height: 154px;
+  z-index: 3;
+  pointer-events: none;
+  transform: rotate(-12deg);
+  animation: lift07 .24s ease-out;
+}
+
+#paperHand i {
+  position: absolute;
+  left: 36px;
+  top: 65px;
+  width: 60px;
+  height: 140px;
+  border-radius: 24px;
+
+  background: linear-gradient(
+    90deg,
+    #20364d,
+    #527188,
+    #182a3d
+  );
+}
+
+#paperHand i::before {
+  content: '';
+  position: absolute;
+  width: 62px;
+  height: 63px;
+  top: -25px;
+  left: -9px;
+  border-radius: 28px;
+
+  background: linear-gradient(
+    105deg,
+    #98654d,
+    #e3b18d,
+    #ac785d
+  );
+}
+
+#paperHand b {
+  position: absolute;
+  width: 70px;
+  height: 63px;
+  top: 13px;
+  left: 16px;
+
+  background: conic-gradient(
+    from 25deg at 37% 36%,
+    #eee7d8,
+    #bab3a6,
+    #fdf8e9,
+    #c8bfb1,
+    #e9e3d4,
+    #aaa396,
+    #fff9e8,
+    #eee7d8
+  );
+
+  clip-path: polygon(
+    16% 9%,
+    46% 0,
+    65% 10%,
+    87% 6%,
+    100% 38%,
+    91% 65%,
+    98% 82%,
+    68% 100%,
+    45% 88%,
+    18% 98%,
+    0 66%,
+    7% 41%
+  );
+
+  filter: drop-shadow(1px 3px 4px #0007);
+}
+
+@keyframes lift07 {
+
+  from {
+    transform: translateY(60px) rotate(-12deg);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0) rotate(-12deg);
+    opacity: 1;
+  }
+}
+
+/* BOTÓN DE LANZAMIENTO */
+
+#throwPaper {
+  position: fixed;
+  right: 24px;
+
+  bottom: max(
+    75px,
+    calc(env(safe-area-inset-bottom) + 60px)
+  );
+
+  z-index: 5;
+  border-color: #e6d9bb;
+  color: #e6d9bb;
+  pointer-events: auto;
+}
+
+/* CINEMÁTICA DE SALIDA */
+
+#exitFade {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  opacity: 0;
+  pointer-events: none;
+  background: #030408;
+}
+
+body.cinematic header,
+body.cinematic footer,
+body.cinematic #walkHands,
+body.cinematic #cross,
+body.cinematic #walkControls,
+body.cinematic #throwPaper {
+  visibility: hidden;
+}
+
+body.cinematic #exitFade {
+  pointer-events: auto;
+}
+
+/* ADAPTACIÓN TÁCTIL */
+
+@media (pointer: coarse),
+       (any-pointer: coarse) {
+
+  #throwPaper {
+
+    bottom: max(
+      30px,
+      env(safe-area-inset-bottom)
+    );
+
+    right: 86px;
+    width: 62px;
+    height: 62px;
+  }
+
+  #paperHand {
+    right: 21%;
+    transform: scale(.85) rotate(-12deg);
+    transform-origin: bottom right;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  #scene {
+    transition: none;
+  }
+
+  #paperHand {
+    animation: none;
+  }
+}
