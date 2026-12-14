@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="es">
+
 <head>
+
   <meta charset="utf-8">
 
   <meta name="viewport"
@@ -14,6 +16,7 @@
   <link rel="stylesheet" href="life.css">
   <link rel="stylesheet" href="hud06.css">
   <link rel="stylesheet" href="room07.css">
+  <link rel="stylesheet" href="room08.css">
 
 </head>
 
@@ -100,10 +103,13 @@
     <small>
 
       WASD / flechas · Mayús correr ·
-      E interactuar · Espacio lanzar ·
+      E interactuar ·
+      Mantén Espacio para apuntar,
+      suelta para lanzar ·
       V cámara · Esc volver.
 
-      En móvil: joystick y arrastrar para mirar.
+      En móvil: joystick y arrastrar para mirar;
+      mantén el icono de lanzar para apuntar.
 
     </small>
 
@@ -199,17 +205,32 @@
 
   </div>
 
+  <!-- MOTOR GRÁFICO -->
+
   <script src="engine.js" defer></script>
+
+  <!-- REGISTRO GENERAL DE VIDEOJUEGOS -->
 
   <script src="games.js" defer></script>
 
   <!-- Cargar aquí los futuros juegos originales. -->
 
+  <!-- ESCENARIO BASE -->
+
   <script src="scene04.js" defer></script>
 
+  <!-- MECANISMO SECRETO -->
+
   <script src="room07.js" defer></script>
+
+  <!-- ECONOMÍA Y MEJORAS GRÁFICAS -->
+
+  <script src="room08.js" defer></script>
+
+  <!-- CONTROL GENERAL -->
 
   <script src="world.js" defer></script>
 
 </body>
+
 </html>
