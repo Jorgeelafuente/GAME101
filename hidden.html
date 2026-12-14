@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+
+  <meta charset="utf-8">
+
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+  <meta name="theme-color" content="#e8e4d7">
+
+  <title>UMBRA — Archivo privado</title>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      color-scheme: light;
+
+      --bg: #eee9dd;
+      --ink: #242820;
+      --soft: #d9d4c6;
+      --accent: #2f644c;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100dvh;
+    }
+
+    body.night {
+
+      color-scheme: dark;
+
+      --bg: #19231f;
+      --ink: #e5e3d7;
+      --soft: #35473c;
+      --accent: #b5dcb7;
+    }
+
+    header {
+
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+
+      gap: 12px;
+
+      padding: 24px clamp(18px,5vw,70px);
+
+      border-bottom: 1px solid var(--soft);
+    }
+
+    .brand {
+
+      letter-spacing: .34em;
+
+      font-weight: 800;
+
+      font-size: 15px;
+    }
+
+    button,
+    a {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+
+      border: 1px solid var(--soft);
+
+      background: none;
+
+      padding: 12px 16px;
+
+      border-radius: 2px;
+
+      cursor: pointer;
+    }
+
+    button:hover,
+    button:focus-visible {
+
+      border-color: var(--accent);
+    }
+
+    main {
+
+      max-width: 1100px;
+
+      margin: auto;
+
+      padding: clamp(24px,6vw,80px) 20px;
+    }
+
+    .eyebrow {
+
+      letter-spacing: .16em;
+
+      font-size: 11px;
+
+      text-transform: uppercase;
+
+      color: var(--accent);
+    }
+
+    h1 {
+
+      font-family: Georgia,serif;
+
+      font-weight: 400;
+
+      font-size: clamp(48px,10vw,112px);
+
+      letter-spacing: -.06em;
+
+      line-height: .9;
+
+      margin: 15px 0 24px;
+    }
+
+    .intro {
+
+      max-width: 550px;
+
+      font-size: 17px;
+
+      line-height: 1.55;
+    }
+
+    .grid {
+
+      display: grid;
+
+      grid-template-columns:
+
+        repeat(3,minmax(0,1fr));
+
+      gap: 12px;
+
+      margin: 36px 0 20px;
+    }
+
+    .node {
+
+      min-height: 160px;
+
+      text-align: left;
+
+      display: flex;
+
+      flex-direction: column;
+
+      justify-content: space-between;
+
+      padding: 20px;
+
+      background: var(--soft);
+    }
+
+    .node span {
+
+      font-size: 12px;
+
+      letter-spacing: .15em;
+    }
+
+    .node b {
+
+      font-family: Georgia,serif;
+
+      font-size: 27px;
+
+      font-weight: 400;
+    }
+
+    .node[aria-pressed=true] {
+
+      border: 2px solid var(--accent);
+    }
+
+    .detail {
+
+      border-top: 1px solid var(--soft);
+
+      min-height: 150px;
+
+      padding: 25px 0;
+    }
+
+    textarea {
+
+      display: block;
+
+      width: 100%;
+
+      min-height: 100px;
+
+      padding: 12px;
+
+      border: 1px solid var(--soft);
+
+      color: var(--ink);
+
+      background: transparent;
+
+      font: inherit;
+
+      resize: vertical;
+    }
+
+    footer {
+
+      border-top: 1px solid var(--soft);
+
+      padding: 22px;
+
+      display: flex;
+
+      justify-content: space-between;
+
+      gap: 10px;
+
+      font-size: 12px;
+    }
+
+    [hidden] {
+
+      display: none !important;
+    }
+
+    @media(max-width:620px){
+
+      .grid {
+
+        grid-template-columns: 1fr;
+      }
+
+      .node {
+
+        min-height: 100px;
+      }
+
+      header {
+
+        padding: 18px;
+      }
+
+      footer {
+
+        flex-wrap: wrap;
+      }
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <header>
+
+    <span class="brand">
+
+      UMBRA / 07
+
+    </span>
+
+    <button id="theme"
+      aria-label="Cambiar tema">
+
+      ◐
+
+    </button>
+
+  </header>
+
+  <!-- CONTENIDO OCULTO -->
+
+  <main id="archive" hidden>
+
+    <span class="eyebrow">
+
+      Zona independiente / prototipo 01
+
+    </span>
+
+    <h1>
+
+      Al otro<br>lado.
+
+    </h1>
+
+    <p class="intro">
+
+      Has encontrado una salida que no aparecía
+      en el mapa.
+
+      Este espacio es una página en blanco
+      para un proyecto completamente distinto.
+
+    </p>
+
+    <div class="grid" id="nodes">
+
+      <button class="node"
+        data-key="archive"
+        aria-pressed="true">
+
+        <span>01 / ARCHIVO</span>
+
+        <b>Fragmentos</b>
+
+      </button>
+
+      <button class="node"
+        data-key="lab"
+        aria-pressed="false">
+
+        <span>02 / LABORATORIO</span>
+
+        <b>Explorar</b>
+
+      </button>
+
+      <button class="node"
+        data-key="notes"
+        aria-pressed="false">
+
+        <span>03 / CUADERNO</span>
+
+        <b>Escribir</b>
+
+      </button>
+
+    </div>
+
+    <section class="detail"
+      id="detail"
+      aria-live="polite">
+    </section>
+
+  </main>
+
+  <!-- ACCESO DIRECTO SIN ACTIVAR EL SECRETO -->
+
+  <main id="closed" hidden>
+
+    <span class="eyebrow">
+
+      Archivo no disponible
+
+    </span>
+
+    <h1>
+
+      Umbral.
+
+    </h1>
+
+    <p class="intro">
+
+      Esta sesión no tiene acceso al archivo.
+
+    </p>
+
+  </main>
+
+  <footer>
+
+    <span>
+
+      UMBRA / EN DESARROLLO
+
+    </span>
+
+    <a id="return" href="./index.html">
+
+      Regresar al salón ↗
+
+    </a>
+
+  </footer>
+
+  <script>
+
+    'use strict';
+
+    // ========================================
+    // COMPROBAR ACTIVACIÓN DEL MECANISMO
+    // ========================================
+
+    let allowed=false;
+
+    try{
+
+      allowed=
+
+        sessionStorage.getItem(
+
+          'game101.secret.open'
+
+        )==='1';
+
+    }catch{}
+
+    document.getElementById('archive').hidden=
+
+      !allowed;
+
+    document.getElementById('closed').hidden=
+
+      allowed;
+
+    // ========================================
+    // TEMA CLARO Y OSCURO
+    // ========================================
+
+    document.getElementById('theme').onclick=
+
+      ()=>document.body.classList.toggle('night');
+
+    // ========================================
+    // REGRESAR A GAME 101
+    // ========================================
+
+    document.getElementById('return').onclick=()=>{
+
+      try{
+
+        sessionStorage.removeItem(
+
+          'game101.secret.open'
+        );
+
+      }catch{}
+    };
+
+    // ========================================
+    // SECCIONES INTERACTIVAS
+    // ========================================
+
+    const detail=document.getElementById('detail');
+
+    function select(key){
+
+      document.querySelectorAll('.node')
+
+        .forEach(b=>{
+
+          b.setAttribute(
+
+            'aria-pressed',
+
+            String(b.dataset.key===key)
+          );
+        });
+
+      detail.replaceChildren();
+
+      const h=document.createElement('h2');
+
+      const p=document.createElement('p');
+
+      h.textContent={
+
+        archive:'Fragmento 001',
+
+        lab:'Laboratorio de pruebas',
+
+        notes:'Cuaderno local'
+
+      }[key];
+
+      p.textContent={
+
+        archive:
+
+          'El archivo aún está vacío. Aquí construiremos nuestra próxima idea.',
+
+        lab:
+
+          'Cambia el ambiente de este espacio con el botón de tema. Esta sección es solo una base interactiva.',
+
+        notes:
+
+          'Escribe una nota. Se conserva localmente en este navegador.'
+
+      }[key];
+
+      detail.append(h,p);
+
+      // CUADERNO LOCAL
+
+      if(key==='notes'){
+
+        const a=document.createElement('textarea');
+
+        a.setAttribute(
+
+          'aria-label',
+
+          'Nota'
+        );
+
+        a.placeholder=
+
+          'Una idea para el futuro…';
+
+        try{
+
+          a.value=
+
+            localStorage.getItem('umbra.note')||'';
+
+        }catch{}
+
+        a.oninput=()=>{
+
+          try{
+
+            localStorage.setItem(
+
+              'umbra.note',
+
+              a.value
+            );
+
+          }catch{}
+        };
+
+        detail.append(a);
+      }
+    }
+
+    if(allowed){
+
+      document.querySelectorAll('.node')
+
+        .forEach(b=>{
+
+          b.onclick=()=>select(b.dataset.key);
+        });
+
+      select('archive');
+    }
+
+  </script>
+
+</body>
+</html>
