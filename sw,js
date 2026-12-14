@@ -1,13 +1,14 @@
 /* ==========================================
 
-   GAME 101 V0.5
-   FUNCIONAMIENTO OFFLINE
+   GAME 101 V0.6
+   IMMERSIVE EXPERIENCE
+   Funcionamiento offline
 
 ========================================== */
 
 'use strict';
 
-const CACHE = 'game101-v05-1';
+const CACHE = 'game101-v06-1';
 
 const FILES = [
 
@@ -18,6 +19,8 @@ const FILES = [
   './style.css',
 
   './life.css',
+
+  './hud06.css',
 
   './engine.js',
 
@@ -32,7 +35,7 @@ const FILES = [
 ];
 
 // ==========================================
-// INSTALAR NUEVA VERSIÓN
+// INSTALACIÓN
 // ==========================================
 
 self.addEventListener('install', e => {
@@ -43,9 +46,9 @@ self.addEventListener('install', e => {
 
       .then(c => c.addAll(
 
-        FILES.map(file =>
+        FILES.map(f =>
 
-          new Request(file, {
+          new Request(f, {
 
             cache: 'reload'
 
@@ -58,7 +61,7 @@ self.addEventListener('install', e => {
 });
 
 // ==========================================
-// ELIMINAR CACHÉS ANTIGUAS
+// ACTUALIZACIÓN
 // ==========================================
 
 self.addEventListener('activate', e => {
@@ -84,20 +87,18 @@ self.addEventListener('activate', e => {
 });
 
 // ==========================================
-// CARGA DE ARCHIVOS
+// CARGA OFFLINE
 // ==========================================
 
 self.addEventListener('fetch', e => {
-
-  const url = new URL(e.request.url);
 
   if (
 
     e.request.method !== 'GET' ||
 
-    url.origin !== location.origin ||
-
-    !url.href.startsWith(self.registration.scope)
+    !e.request.url.startsWith(
+      self.registration.scope
+    )
 
   ) return;
 
@@ -105,9 +106,9 @@ self.addEventListener('fetch', e => {
 
     caches.open(CACHE)
 
-      .then(cache =>
+      .then(c =>
 
-        cache.match(e.request)
+        c.match(e.request)
 
           .then(hit =>
 
@@ -119,11 +120,14 @@ self.addEventListener('fetch', e => {
 
                 e.request.mode === 'navigate'
 
-                  ? cache.match('./index.html')
-                      .then(page => page || Response.error())
+                  ? c.match('./index.html')
+
+                      .then(p =>
+
+                        p || Response.error()
+                      )
 
                   : Response.error()
-
               )
           )
       )
