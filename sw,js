@@ -1,11 +1,16 @@
-/* GAME 101 V0.7
-   Funcionamiento offline */
+/* ==========================================
+
+   GAME 101 V0.8
+   ARCADE EVOLUTION
+   Funcionamiento offline
+
+========================================== */
 
 'use strict';
 
-const CACHE='game101-v07-1';
+const CACHE = 'game101-v08-1';
 
-const FILES=[
+const FILES = [
 
   './',
 
@@ -19,6 +24,8 @@ const FILES=[
 
   './room07.css',
 
+  './room08.css',
+
   './engine.js',
 
   './games.js',
@@ -27,117 +34,124 @@ const FILES=[
 
   './room07.js',
 
+  './room08.js',
+
   './world.js',
 
   './hidden.html',
 
   './sw.js'
+
 ];
 
 // ==========================================
 // INSTALACIÓN
 // ==========================================
 
-self.addEventListener('install',e=>{
+self.addEventListener('install', e => {
 
   e.waitUntil(
 
     caches.open(CACHE)
 
-      .then(c=>c.addAll(
+      .then(c => c.addAll(
 
-        FILES.map(f=>
+        FILES.map(f =>
 
-          new Request(f,{
+          new Request(f, {
 
-            cache:'reload'
+            cache: 'reload'
 
           })
         )
       ))
 
-      .then(()=>self.skipWaiting())
+      .then(() => self.skipWaiting())
   );
+
 });
 
 // ==========================================
 // ACTUALIZACIÓN
 // ==========================================
 
-self.addEventListener('activate',e=>{
+self.addEventListener('activate', e => {
 
   e.waitUntil(
 
     caches.keys()
 
-      .then(keys=>Promise.all(
+      .then(keys => Promise.all(
 
-        keys.filter(k=>
+        keys.filter(k =>
 
-          k.startsWith('game101-')&&
+          k.startsWith('game101-') &&
 
-          k!==CACHE
+          k !== CACHE
 
-        ).map(k=>caches.delete(k))
+        ).map(k => caches.delete(k))
+
       ))
 
-      .then(()=>self.clients.claim())
+      .then(() => self.clients.claim())
   );
+
 });
 
 // ==========================================
 // CARGA OFFLINE
 // ==========================================
 
-self.addEventListener('fetch',e=>{
+self.addEventListener('fetch', e => {
 
-  if(
+  if (
 
-    e.request.method!=='GET'||
+    e.request.method !== 'GET' ||
 
     !e.request.url.startsWith(
       self.registration.scope
     )
 
-  )return;
+  ) return;
 
   e.respondWith(
 
     caches.open(CACHE)
 
-      .then(async c=>{
+      .then(async c => {
 
-        const hit=await c.match(e.request);
+        const hit = await c.match(e.request);
 
-        if(hit)return hit;
+        if (hit) return hit;
 
-        try{
+        try {
 
           return await fetch(e.request);
 
-        }catch{
+        } catch {
 
-          if(e.request.mode==='navigate'){
+          if (e.request.mode === 'navigate') {
 
-            const url=new URL(e.request.url);
+            const url = new URL(e.request.url);
 
-            const page=
+            const page =
 
               url.pathname.endsWith('/hidden.html')
 
-                ?'./hidden.html'
+                ? './hidden.html'
 
-                :'./index.html';
+                : './index.html';
 
             return (
 
               await c.match(page)
 
-            )||Response.error();
+            ) || Response.error();
           }
 
           return Response.error();
         }
       })
   );
+
 });
