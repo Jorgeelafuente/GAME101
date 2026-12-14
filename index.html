@@ -2,6 +2,7 @@
 <html lang="es">
 
 <head>
+
   <meta charset="utf-8">
 
   <meta name="viewport"
@@ -13,6 +14,7 @@
 
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="life.css">
+
 </head>
 
 <body>
@@ -25,14 +27,19 @@
 
     <div class="brand">
       GAME <i>101</i>
-      <small>ARCADE LIFE / V0.4</small>
+      <small>ARCADE LIFE / V0.5</small>
     </div>
 
     <nav>
+
       <button id="view">Primera persona</button>
+
       <button id="directoryToggle">Máquinas</button>
+
       <button id="sound">♪ OFF</button>
+
       <button id="full">⛶</button>
+
     </nav>
 
   </header>
@@ -59,6 +66,8 @@
 
   </div>
 
+  <!-- INTERFAZ DE LAS MÁQUINAS -->
+
   <section id="cabUI" class="panel" hidden>
 
     <div>
@@ -77,13 +86,17 @@
 
       <button id="next">▶</button>
 
-      <button id="start" class="primary">JUGAR</button>
+      <button id="start" class="primary">
+        PRÓXIMAMENTE
+      </button>
 
       <button id="back">Volver</button>
 
     </div>
 
   </section>
+
+  <!-- INFRAESTRUCTURA PARA FUTUROS JUEGOS -->
 
   <section id="gameUI" hidden>
 
@@ -129,11 +142,27 @@
 
   </div>
 
+  <!-- MOTOR GRÁFICO -->
+
   <script src="engine.js" defer></script>
+
+  <!-- REGISTRO GENERAL DE VIDEOJUEGOS -->
+
   <script src="games.js" defer></script>
-  <script src="extras.js" defer></script>
-  <script src="racing.js" defer></script>
+
+  <!--
+    FUTUROS VIDEOJUEGOS ORIGINALES
+
+    Los nuevos archivos de videojuegos
+    se cargarán en esta sección.
+  -->
+
+  <!-- ENTORNO TRIDIMENSIONAL -->
+
   <script src="scene04.js" defer></script>
+
+  <!-- MOTOR GENERAL DEL SALÓN -->
+
   <script src="world.js" defer></script>
 
 </body>
