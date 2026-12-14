@@ -1,29 +1,20 @@
-/* ==========================================
-
-   GAME 101 V0.6
-   IMMERSIVE EXPERIENCE
-
-   Motor general del salón recreativo
-
-========================================== */
+/* GAME 101 V0.7
+   Control general del salón */
 
 'use strict';
 
 (() => {
 
-  const $ = id => document.getElementById(id);
+  const $=id=>document.getElementById(id);
 
-  const E = G101;
+  const E=G101;
 
   const {
-    Geometry, add, sub, mul, norm,
-    mix, clamp, transform, inverse,
-    ray, hitBox
-  } = E;
+    Geometry,add,sub,mul,norm,mix,
+    clamp,transform,inverse,ray,hitBox
+  }=E;
 
-  let canvas = $('scene');
-
-  let R;
+  let canvas=$('scene'),R;
 
   // ==========================================
   // MOTOR GRÁFICO
@@ -31,539 +22,275 @@
 
   try {
 
-    R = new E.Renderer(canvas);
+    R=new E.Renderer(canvas);
 
-  } catch {
+  }catch{
 
-    let c = canvas.cloneNode();
+    const c=canvas.cloneNode();
 
     canvas.replaceWith(c);
 
-    canvas = c;
+    canvas=c;
 
-    try {
+    try{
 
-      R = new E.SoftwareRenderer(canvas);
+      R=new E.SoftwareRenderer(canvas);
 
-    } catch {
+    }catch{
 
-      $('error').hidden = false;
+      $('error').hidden=false;
 
       return;
     }
   }
 
-  $('quality').textContent =
-    (R.gl ? 'WEBGL' : 'CANVAS') + ' / V0.6';
+  $('quality').textContent=
+    (R.gl?'WEBGL':'CANVAS')+' / V0.7';
 
-  // ==========================================
-  // CONFIGURACIÓN DE CONTROLES
-  // ==========================================
+  try{
+    sessionStorage.removeItem(
+      'game101.secret.open'
+    );
+  }catch{}
 
-  const P = [
+  const colors=[
     '#50f5e5',
     '#ff638f',
     '#ffcf69',
     '#ac87ff'
   ];
 
-  const K = [
-
-    ['a', 'd', 'w', 's'],
-
-    [
-      'arrowleft',
-      'arrowright',
-      'arrowup',
-      'arrowdown'
-    ],
-
-    ['j', 'l', 'i', 'k'],
-
-    ['f', 'h', 't', 'g']
-
+  const K=[
+    ['a','d','w','s'],
+    ['arrowleft','arrowright','arrowup','arrowdown'],
+    ['j','l','i','k'],
+    ['f','h','t','g']
   ];
 
   // ==========================================
-  // ESTACIONES DEL SALÓN
+  // MÁQUINAS RECREATIVAS
   // ==========================================
 
-  const machines = [
+  const machines=[
 
-    [
-      'SOLO', '1P', '#38e8e3',
-      -4.7, -6.3, 0, 1.75
-    ],
+    ['SOLO','1P','#38e8e3',
+      -4.7,-6.3,0,1.75],
 
-    [
-      'DUO', '2P', '#69ed9a',
-      0, -6.3, 0, 2.05
-    ],
+    ['DUO','2P','#69ed9a',
+      0,-6.3,0,2.05],
 
-    [
-      'TRIO', '3P', '#ffce66',
-      4.7, -6.3, 0, 2.3
-    ],
+    ['TRIO','3P','#ffce66',
+      4.7,-6.3,0,2.3],
 
-    [
-      'PARTY', '4P', '#b08aff',
-      -7.9, -.2, Math.PI / 2, 2.5
-    ],
+    ['PARTY','4P','#b08aff',
+      -7.9,-.2,Math.PI/2,2.5],
 
-    [
-      'BATTLE', 'VS', '#ff639b',
-      7.9, -.2, -Math.PI / 2, 2
-    ],
+    ['BATTLE','VS','#ff639b',
+      7.9,-.2,-Math.PI/2,2],
 
-    [
-      'CAR CLUB', 'CAR', '#ff935e',
-      -7.3, -3.6, Math.PI / 2,
-      1.85, 'car'
-    ],
+    ['CAR CLUB','CAR','#ff935e',
+      -7.3,-3.6,Math.PI/2,1.85,'car'],
 
-    [
-      'MOTO CLUB', 'MOTO', '#61d8fc',
-      7.3, -3.6, -Math.PI / 2,
-      1.85, 'bike'
-    ]
+    ['MOTO CLUB','MOTO','#61d8fc',
+      7.3,-3.6,-Math.PI/2,1.85,'bike']
 
-  ].map(([name, tag, c, x, z, rot, w, kind]) => ({
+  ].map(([name,tag,c,x,z,rot,w,kind])=>({
 
-    name,
-    tag,
-    c,
-    x,
-    z,
-    rot,
-    w,
-    kind,
+    name,tag,c,x,z,rot,w,kind,
 
-    index: 0,
+    index:0,
 
-    games: GAME101.forStation(
-      kind ? tag : name
+    games:GAME101.forStation(
+      kind?tag:name
     )
-
   }));
-
-  // ==========================================
-  // TEXTURAS GENERADAS LOCALMENTE
-  // ==========================================
-
-  function text(c, s, x, y, n, col = '#fff') {
-
-    c.font = `900 ${n}px system-ui`;
-
-    c.textAlign = 'center';
-
-    c.textBaseline = 'middle';
-
-    c.fillStyle = col;
-
-    c.fillText(s, x, y);
-  }
-
-  function texture(
-    m, x, y, z, w, h,
-    title, sub, col, layer = 3
-  ) {
-
-    let c = document.createElement('canvas');
-
-    c.width = 640;
-
-    c.height = 360;
-
-    let ctx = c.getContext('2d');
-
-    let g = ctx.createLinearGradient(
-      0, 0, 640, 360
-    );
-
-    g.addColorStop(0, '#273b50');
-    g.addColorStop(.55, '#101827');
-    g.addColorStop(1, '#080d17');
-
-    ctx.fillStyle = g;
-
-    ctx.fillRect(0, 0, 640, 360);
-
-    ctx.strokeStyle = col;
-
-    ctx.lineWidth = 7;
-
-    ctx.strokeRect(12, 12, 616, 336);
-
-    for (let i = 0; i < 8; i++) {
-
-      ctx.strokeStyle = col + '44';
-
-      ctx.beginPath();
-
-      ctx.moveTo(i * 100 - 200, 360);
-
-      ctx.lineTo(i * 100 + 80, 0);
-
-      ctx.stroke();
-    }
-
-    ctx.shadowColor = col;
-
-    ctx.shadowBlur = 15;
-
-    text(
-      ctx, title,
-      320, 145,
-      title.length > 13 ? 47 : 70,
-      col
-    );
-
-    ctx.shadowBlur = 0;
-
-    text(ctx, sub, 320, 248, 27);
-
-    let a = new Geometry();
-
-    a.place = m;
-
-    a.layer = layer;
-
-    a.plane(x, y, z, w, h);
-
-    return R.mesh(a, c);
-  }
 
   // ==========================================
   // CONSTRUIR SALÓN
   // ==========================================
 
-  let geo = new Geometry();
+  const furniture=[];
 
-  let furniture = [];
+  const geo=new Geometry();
+
+  const texture=(...args)=>
+    ROOM07.texture(R,...args);
 
   LIFE.build(
-    geo,
-    texture,
-    machines,
-    furniture
+    geo,texture,machines,furniture
   );
 
-  // ==========================================
-  // DETALLES ARQUITECTÓNICOS V0.6
-  // ==========================================
-
-  geo.layer = 2;
-
-  for (let side of [-1, 1]) {
-
-    // LUMINARIAS DE PARED
-
-    for (let z of [-5, -1, 3, 7]) {
-
-      geo.box(
-
-        side * 8.52,
-        3.35,
-        z,
-
-        .05, .36, .78,
-
-        '#141a27'
-      );
-
-      geo.box(
-
-        side * 8.48,
-        3.35,
-        z,
-
-        .04, .055, .65,
-
-        '#d7c6a5', .8
-      );
-    }
-
-    // CARTELES DE LAS ZONAS
-
-    texture(
-
-      {
-        x: side * 8.48,
-        z: 3.2,
-        rot: -side * Math.PI / 2
-      },
-
-      0, 3.0, 0,
-
-      2.1, .56,
-
-      side < 0 ? 'LOUNGE' : 'SPORTS',
-
-      'GAME 101',
-
-      side < 0 ? '#e1a3b8' : '#7fd6a9',
-
-      2
-    );
-  }
-
-  // ==========================================
-  // ALFOMBRAS DE LAS ZONAS DE OCIO
-  // ==========================================
-
-  geo.layer = .25;
-
-  for (let side of [-1, 1]) {
-
-    geo.box(
-
-      side * 4.8,
-      .018,
-      4.0,
-
-      5.8, .018, 4.7,
-
-      '#332e42'
-    );
-
-    for (let j = 0; j < 7; j++) {
-
-      geo.box(
-
-        side * 4.8,
-        .030,
-        2.1 + j * .63,
-
-        5.4, .009, .035,
-
-        '#5b5063'
-      );
-    }
-
-    for (let x of [
-      side * 2.08,
-      side * 7.52
-    ]) {
-
-      geo.box(
-
-        x, .032, 4,
-
-        .035, .01, 4.4,
-
-        '#a09184', .2
-      );
-    }
-  }
-
-  // ==========================================
-  // SEÑALIZACIÓN RACING CLUB
-  // ==========================================
-
-  geo.layer = 2;
-
-  for (let side of [-1, 1]) {
-
-    texture(
-
-      {
-        x: side * 8.46,
-        z: -3.6,
-        rot: -side * Math.PI / 2
-      },
-
-      0, 3.55, 0,
-
-      2.3, .55,
-
-      'RACING CLUB',
-
-      side < 0 ? 'CAR' : 'MOTO',
-
-      '#ffb56d',
-
-      2
-    );
-
-    for (let z of [-5, 0, 5]) {
-
-      geo.box(
-
-        side * 3.1,
-        4.55,
-        z,
-
-        .15, .12, 1.3,
-
-        '#6e7683'
-      );
-    }
-  }
-
-  // DETALLES DEL PASILLO CENTRAL
-
-  geo.layer = .3;
-
-  for (let z = -7.5; z < 8; z += .75) {
-
-    for (let side of [-1, 1]) {
-
-      geo.box(
-
-        side * 1.04,
-        .046,
-        z,
-
-        .10, .01, .25,
-
-        '#8e9ba8', .18
-      );
-    }
-  }
+  ROOM07.decorate(
+    geo,machines,furniture,texture
+  );
 
   R.mesh(geo);
 
   // ==========================================
-  // ESTADO DEL SALÓN
+  // ESTADO GENERAL
   // ==========================================
 
-  let mode = 'walk';
+  let mode='walk';
 
-  let returnMode = 'walk';
+  let returnMode='walk';
 
-  let active = null;
+  let active=null;
 
-  let playing = null;
+  let activity=null;
 
-  let activity = null;
+  let playing=null;
 
-  let dirOpen = false;
+  let menuOpen=false;
 
-  let menuOpen = false;
+  let dirOpen=false;
 
-  let sound = false;
+  let sound=false;
 
-  let audio = null;
+  let audio=null;
 
-  let cabinet = false;
+  let cabinet=false;
 
-  // ==========================================
-  // CÁMARAS
-  // ==========================================
+  let walk={
 
-  let orbit = {
+    pos:[0,1.72,6.6],
 
-    yaw: 0,
+    yaw:0,
 
-    pitch: .25,
-
-    radius: 8.7,
-
-    center: [0, 1.75, -.7]
-
+    pitch:0
   };
 
-  let walk = {
+  let orbit={
 
-    pos: [0, 1.72, 6.6],
+    yaw:0,
 
-    yaw: 0,
+    pitch:.25,
 
-    pitch: 0
+    radius:8.7,
 
+    center:[0,1.75,-.7]
   };
 
-  let eye = walk.pos.slice();
+  let eye=walk.pos.slice();
 
-  let target = [0, 1.72, 5.6];
+  let target=[0,1.72,5.6];
 
-  let fov = 1.35;
+  let fov=1.23;
+
+  let velocity=[0,0,0];
+
+  let joy=[0,0];
+
+  let joyId=null;
+
+  let stride=0;
+
+  let steps=0;
+
+  let keyboard=new Set();
+
+  let held=new Map();
+
+  let pulse=new Set();
+
+  let pointers=new Map();
+
+  let gesture=null;
+
+  let last=0;
+
+  let crowdClock=0;
+
+  let tableClock=0;
+
+  let crowdMesh=null;
+
+  let tableMesh=null;
+
+  let drinkTime=0;
+
+  let seatYaw=0;
+
+  let cinema=null;
+
+  // MÓDULO DEL MECANISMO OCULTO
+
+  const secret=ROOM07.create(
+
+    R,
+
+    machines,
+
+    furniture,
+
+    beginExit
+  );
+
+  const spec=()=>active
+
+    ?GAME101.get(
+      active.games[active.index]
+    )
+
+    :null;
+
+  const free=()=>
+
+    !active&&
+    !activity&&
+    mode!=='cinema'&&
+    !playing;
+
+  const exploring=()=>
+
+    free()&&
+    mode==='walk'&&
+    !menuOpen&&
+    !dirOpen;
+
+  const viewDir=()=>
+
+    norm(sub(target,eye));
+
+  const stage=$('stage');
+
+  const play=$('playScreen');
+
+  const overlay=document.createElement('div');
+
+  overlay.id='touchZones';
+
+  overlay.hidden=true;
+
+  stage.append(overlay);
 
   // ==========================================
-  // ESTADO DE LOS CONTROLES
+  // AUDIO LOCAL
   // ==========================================
 
-  let keyboard = new Set();
+  function beep(freq=450){
 
-  let held = new Map();
+    if(!sound)return;
 
-  let pulse = new Set();
+    try{
 
-  let pointers = new Map();
-
-  let gesture = null;
-
-  let joy = [0, 0];
-
-  let joyId = null;
-
-  let velocity = [0, 0, 0];
-
-  let stride = 0;
-
-  let stepClock = 0;
-
-  // ANIMACIONES
-
-  let last = 0;
-
-  let frame = 0;
-
-  let crowdClock = 0;
-
-  let tableClock = 0;
-
-  let crowdMesh = null;
-
-  let tableMesh = null;
-
-  let drinkTime = 0;
-
-  let seatYaw = 0;
-
-  // FUTURO JUEGO SELECCIONADO
-
-  const spec = () =>
-
-    active
-
-      ? GAME101.get(
-          active.games[active.index]
-        )
-
-      : null;
-
-  // ==========================================
-  // SISTEMA DE AUDIO LOCAL
-  // ==========================================
-
-  function beep(freq = 450) {
-
-    if (!sound) return;
-
-    try {
-
-      audio ??= new AudioContext();
+      audio??=new AudioContext();
 
       audio.resume();
 
-      let o = audio.createOscillator();
+      const o=audio.createOscillator();
 
-      let g = audio.createGain();
+      const g=audio.createGain();
 
-      o.type = 'triangle';
+      o.type='triangle';
 
-      o.frequency.value = freq;
+      o.frequency.value=freq;
 
       g.gain.setValueAtTime(
-        .035, audio.currentTime
+        .035,audio.currentTime
       );
 
       g.gain.exponentialRampToValueAtTime(
-
-        .001,
-
-        audio.currentTime + .09
+        .001,audio.currentTime+.09
       );
 
       o.connect(g);
@@ -572,87 +299,64 @@
 
       o.start();
 
-      o.stop(audio.currentTime + .1);
+      o.stop(audio.currentTime+.1);
 
-    } catch {}
+    }catch{}
   }
 
-  // ==========================================
-  // SONIDO DE PASOS
-  // ==========================================
+  function footstep(){
 
-  function footstep() {
+    if(
+      !sound||
+      !audio||
+      audio.state!=='running'
+    )return;
 
-    if (
-
-      !sound ||
-
-      !audio ||
-
-      audio.state !== 'running'
-
-    ) return;
-
-    let length = Math.floor(
-      audio.sampleRate * .065
+    const len=Math.floor(
+      audio.sampleRate*.065
     );
 
-    let buffer = audio.createBuffer(
-      1, length, audio.sampleRate
+    const b=audio.createBuffer(
+      1,len,audio.sampleRate
     );
 
-    let data = buffer.getChannelData(0);
+    const d=b.getChannelData(0);
 
-    for (let i = 0; i < length; i++) {
+    for(let i=0;i<len;i++){
 
-      data[i] =
+      d[i]=(Math.random()*2-1)*
 
-        (Math.random() * 2 - 1) *
-
-        (1 - i / length) ** 2;
+        (1-i/len)**2;
     }
 
-    let node = audio.createBufferSource();
+    const n=audio.createBufferSource();
 
-    let filter = audio.createBiquadFilter();
+    const f=audio.createBiquadFilter();
 
-    let gain = audio.createGain();
+    const g=audio.createGain();
 
-    node.buffer = buffer;
+    n.buffer=b;
 
-    filter.type = 'lowpass';
+    f.type='lowpass';
 
-    filter.frequency.value = 420;
+    f.frequency.value=420;
 
-    gain.gain.value = .08;
+    g.gain.value=.08;
 
-    node.connect(filter);
+    n.connect(f);
 
-    filter.connect(gain);
+    f.connect(g);
 
-    gain.connect(audio.destination);
+    g.connect(audio.destination);
 
-    node.start();
+    n.start();
   }
 
   // ==========================================
-  // LIMPIAR CONTROLES
+  // GESTIÓN DE CONTROLES
   // ==========================================
 
-  function clearKeys() {
-
-    joy = [0, 0];
-
-    joyId = null;
-
-    velocity = [0, 0, 0];
-
-    pointers.clear();
-
-    gesture = null;
-
-    $('stick').style.transform =
-      'translate(-50%, -50%)';
+  function clearKeys(){
 
     keyboard.clear();
 
@@ -660,148 +364,191 @@
 
     pulse.clear();
 
+    pointers.clear();
+
+    gesture=null;
+
+    velocity=[0,0,0];
+
+    joy=[0,0];
+
+    joyId=null;
+
+    $('stick').style.transform=
+
+      'translate(-50%, -50%)';
+
     document.querySelectorAll('.pressed')
 
-      .forEach(b =>
+      .forEach(b=>
         b.classList.remove('pressed')
       );
   }
 
-  function keys() {
+  const keys=()=>new Set([
 
-    return new Set([
+    ...keyboard,
 
-      ...keyboard,
+    ...Array.from(
+      held.values(),v=>v.key
+    ),
 
-      ...Array.from(
-        held.values(),
-        v => v.key
-      ),
+    ...pulse
+  ]);
 
-      ...pulse
+  function unlock(){
 
-    ]);
+    if(document.pointerLockElement===canvas){
+
+      document.exitPointerLock?.();
+    }
+  }
+
+  function closeMenus(){
+
+    menuOpen=false;
+
+    dirOpen=false;
   }
 
   // ==========================================
   // PANTALLAS DE LAS MÁQUINAS
   // ==========================================
 
-  function screen(m) {
+  function text(c,s,x,y,n,col='#fff'){
 
-    let ctx = m.screen.canvas.getContext('2d');
+    c.font=`800 ${n}px system-ui`;
 
-    ctx.fillStyle = '#081321';
+    c.textAlign='center';
 
-    ctx.fillRect(0, 0, 640, 360);
+    c.textBaseline='middle';
 
-    ctx.fillStyle = m.c;
+    c.fillStyle=col;
 
-    ctx.fillRect(0, 0, 640, 8);
+    c.fillText(s,x,y);
+  }
 
-    text(
+  function screen(m){
 
-      ctx,
+    const c=m.screen.canvas.getContext('2d');
 
-      m.name + ' / SELECT GAME',
-
-      320, 34, 25, m.c
+    const bg=c.createLinearGradient(
+      0,0,640,360
     );
 
-    // ESTACIÓN SIN JUEGOS
+    bg.addColorStop(0,'#152438');
 
-    if (!m.games.length) {
+    bg.addColorStop(1,'#080e17');
+
+    c.fillStyle=bg;
+
+    c.fillRect(0,0,640,360);
+
+    c.fillStyle=m.c;
+
+    c.fillRect(0,0,640,7);
+
+    text(
+      c,m.name,320,36,26,m.c
+    );
+
+    if(!m.games.length){
+
+      c.strokeStyle=m.c;
+
+      c.lineWidth=2;
+
+      c.strokeRect(278,84,84,53);
+
+      c.strokeRect(305,137,30,7);
 
       text(
-        ctx,
-        'GAME 101',
-        320, 105, 42, m.c
+        c,'SIN JUEGOS INSTALADOS',
+        320,192,27
       );
 
       text(
-        ctx,
-        'SIN JUEGOS INSTALADOS',
-        320, 190, 28
+        c,'Próximamente',
+        320,237,19,'#9fb5cb'
       );
 
       text(
-        ctx,
-        'Próximamente',
-        320, 240, 20, '#9fb5cb'
+        c,'GAME 101  /  FREE PLAY',
+        320,327,15,m.c
       );
 
-      R.update(m.screen);
+    }else{
 
-      return;
+      const start=clamp(
+
+        m.index-2,
+
+        0,
+
+        Math.max(0,m.games.length-5)
+      );
+
+      m.games.slice(start,start+5)
+
+        .forEach((id,j)=>{
+
+          const selected=
+
+            start+j===m.index;
+
+          c.fillStyle=selected
+
+            ?'#34556b'
+
+            :'#15283d';
+
+          c.fillRect(
+            25,60+j*51,590,46
+          );
+
+          text(
+
+            c,
+
+            (selected?'▶ ':'')+
+              GAME101.get(id).title,
+
+            320,
+
+            83+j*51,
+
+            23,
+
+            selected?m.c:'#d4e4ee'
+          );
+        });
+
+      text(
+
+        c,
+
+        `${m.index+1} / ${m.games.length}    ◀ SELECT ▶    START`,
+
+        320,334,18,m.c
+      );
     }
-
-    // MENÚ DE FUTUROS VIDEOJUEGOS
-
-    let start = clamp(
-
-      m.index - 2,
-
-      0,
-
-      Math.max(0, m.games.length - 5)
-    );
-
-    m.games.slice(start, start + 5)
-
-      .forEach((id, j) => {
-
-        let sel = start + j === m.index;
-
-        ctx.fillStyle =
-
-          sel ? '#34556b' : '#15283d';
-
-        ctx.fillRect(
-          25, 60 + j * 51, 590, 46
-        );
-
-        text(
-
-          ctx,
-
-          (sel ? '▶ ' : '') +
-            GAME101.get(id).title,
-
-          320,
-
-          83 + j * 51,
-
-          23,
-
-          sel ? m.c : '#d4e4ee'
-        );
-      });
-
-    text(
-
-      ctx,
-
-      `${m.index + 1} / ${m.games.length}    ◀ SELECT ▶    START`,
-
-      320, 334, 18, m.c
-    );
 
     R.update(m.screen);
   }
 
   // ==========================================
-  // INTERFAZ DE ZONAS INTERACTIVAS
+  // ZONAS INTERACTIVAS
   // ==========================================
 
-  const panel = document.createElement('section');
+  const panel=document.createElement('section');
 
-  panel.id = 'zonePanel';
+  panel.id='zonePanel';
 
-  panel.className = 'panel';
+  panel.className='panel';
 
-  panel.hidden = true;
+  panel.hidden=true;
 
-  panel.innerHTML = `
+  panel.innerHTML=`
 
     <small>ZONA LIBRE</small>
 
@@ -811,9 +558,7 @@
 
     <div id="zoneActions"></div>
 
-    <button id="zoneExit"
-      aria-label="Salir de la zona"
-      hidden>
+    <button id="zoneExit" hidden>
       ↩
     </button>
 
@@ -821,15 +566,13 @@
 
   document.body.append(panel);
 
-  // MANO CON BEBIDA
+  const hand=document.createElement('div');
 
-  const hand = document.createElement('div');
+  hand.id='drinkHand';
 
-  hand.id = 'drinkHand';
+  hand.hidden=true;
 
-  hand.hidden = true;
-
-  hand.innerHTML = `
+  hand.innerHTML=`
 
     <div class="sleeve"></div>
 
@@ -843,31 +586,25 @@
 
   document.body.append(hand);
 
-  // MANOS DEL JUGADOR
+  const hands=document.createElement('div');
 
-  const hands = document.createElement('div');
+  hands.id='walkHands';
 
-  hands.id = 'walkHands';
+  hands.hidden=true;
 
-  hands.hidden = true;
-
-  hands.innerHTML = '<i></i><i></i>';
+  hands.innerHTML='<i></i><i></i>';
 
   document.body.append(hands);
 
-  // ==========================================
-  // GENERADORES DE CONTROLES
-  // ==========================================
+  function button(parent,label,fn){
 
-  function button(parent, label, fn) {
+    const b=document.createElement('button');
 
-    let b = document.createElement('button');
+    b.type='button';
 
-    b.type = 'button';
+    b.textContent=label;
 
-    b.textContent = label;
-
-    b.onclick = fn;
+    b.onclick=fn;
 
     parent.append(b);
 
@@ -875,26 +612,26 @@
   }
 
   function slider(
-    parent, label, min, max, value, fn
-  ) {
+    parent,label,min,max,value,fn
+  ){
 
-    let l = document.createElement('label');
+    const l=document.createElement('label');
 
-    l.textContent = label;
+    const a=document.createElement('input');
 
-    let a = document.createElement('input');
+    l.textContent=label;
 
-    a.type = 'range';
+    a.type='range';
 
-    a.min = min;
+    a.min=min;
 
-    a.max = max;
+    a.max=max;
 
-    a.step = .01;
+    a.step=.01;
 
-    a.value = value;
+    a.value=value;
 
-    a.oninput = () => fn(+a.value);
+    a.oninput=()=>fn(+a.value);
 
     l.append(a);
 
@@ -904,282 +641,20 @@
   }
 
   // ==========================================
-  // ENTRAR EN UNA ZONA
+  // ACTUALIZAR INTERFAZ
   // ==========================================
 
-  function enterZone(z) {
+  function refresh(){
 
-    if (active || activity || !z) return;
+    const f=free();
 
-    closeMenus();
+    const explore=exploring();
 
-    unlock();
+    $('settings').hidden=!menuOpen;
 
-    clearKeys();
+    $('menuToggle').hidden=
 
-    returnMode = mode;
-
-    activity = z;
-
-    mode = 'zone';
-
-    seatYaw = 0;
-
-    panel.hidden = false;
-
-    $('zoneTitle').textContent = z.title;
-
-    let a = $('zoneActions');
-
-    a.replaceChildren();
-
-    // ========================================
-    // SENTARSE Y BEBER
-    // ========================================
-
-    if (z.kind === 'seat') {
-
-      $('zoneHelp').textContent =
-
-        'Arrastra para mirar alrededor.';
-
-      button(a, 'Beber', () => {
-
-        if (drinkTime) return;
-
-        drinkTime = 2.2;
-
-        hand.hidden = false;
-
-        hand.classList.remove('sip');
-
-        void hand.offsetWidth;
-
-        hand.classList.add('sip');
-
-        beep(260);
-
-      });
-
-    // ========================================
-    // FUTBOLÍN
-    // ========================================
-
-    } else if (z.kind === 'football') {
-
-      $('zoneHelp').textContent =
-
-        'Mueve las barras libremente.';
-
-      let select =
-        document.createElement('select');
-
-      for (let i = 0; i < 6; i++) {
-
-        select.add(
-
-          new Option('Barra ' + (i + 1), i)
-        );
-      }
-
-      select.id = 'rodSelect';
-
-      a.append(select);
-
-      let slide = 0;
-
-      let angle = 0;
-
-      let x = slider(
-
-        a,
-
-        'Desplazar',
-
-        -.18, .18, 0,
-
-        v => {
-
-          slide = v;
-
-          angle = LIFE.getRod(
-            +select.value
-          ).angle;
-
-          LIFE.setRod(
-            +select.value, slide, angle
-          );
-        }
-      );
-
-      let y = slider(
-
-        a,
-
-        'Girar',
-
-        -3.14, 3.14, 0,
-
-        v => {
-
-          angle = v;
-
-          slide = LIFE.getRod(
-            +select.value
-          ).slide;
-
-          LIFE.setRod(
-            +select.value, slide, angle
-          );
-        }
-      );
-
-      x.id = 'rodSlide';
-
-      y.id = 'rodAngle';
-
-      select.onchange = () => {
-
-        let q = LIFE.getRod(
-          +select.value
-        );
-
-        slide = q.slide;
-
-        angle = q.angle;
-
-        x.value = slide;
-
-        y.value = clamp(
-          angle, -3.14, 3.14
-        );
-      };
-
-      select.onchange();
-
-      button(a, 'Girar rápido', () => {
-
-        let q = LIFE.getRod(+select.value);
-
-        angle = q.angle + Math.PI;
-
-        slide = q.slide;
-
-        LIFE.setRod(
-          +select.value, slide, angle
-        );
-
-        y.value = clamp(
-          angle, -3.14, 3.14
-        );
-      });
-
-    // ========================================
-    // BILLAR
-    // ========================================
-
-    } else {
-
-      $('zoneHelp').textContent =
-
-        'Elige una dirección y golpea.';
-
-      let a0 = 0;
-
-      slider(
-
-        a,
-
-        'Dirección',
-
-        -3.14, 3.14, 0,
-
-        v => a0 = v
-      );
-
-      button(
-
-        a,
-
-        'Golpear',
-
-        () => LIFE.strike(a0)
-      );
-    }
-
-    refresh();
-  }
-
-  // ==========================================
-  // SALIR DE UNA ZONA
-  // ==========================================
-
-  function exitZone() {
-
-    if (!activity) return;
-
-    activity = null;
-
-    panel.hidden = true;
-
-    hand.hidden = true;
-
-    drinkTime = 0;
-
-    mode = returnMode;
-
-    if (mode === 'walk') {
-
-      eye = walk.pos.slice();
-
-      target = add(eye, [
-
-        Math.sin(walk.yaw),
-
-        0,
-
-        -Math.cos(walk.yaw)
-
-      ]);
-    }
-
-    clearKeys();
-
-    refresh();
-  }
-
-  $('zoneExit').onclick = exitZone;
-
-  // ==========================================
-  // GESTIÓN DE MENÚS
-  // ==========================================
-
-  function unlock() {
-
-    if (document.pointerLockElement === canvas) {
-
-      document.exitPointerLock?.();
-    }
-  }
-
-  function closeMenus() {
-
-    menuOpen = false;
-
-    dirOpen = false;
-  }
-
-  function refresh() {
-
-    let focus = !!active;
-
-    let free = !focus && !activity && !playing;
-
-    hands.hidden =
-
-      mode !== 'walk' || menuOpen || dirOpen;
-
-    $('settings').hidden = !menuOpen;
+      mode==='cinema';
 
     $('menuToggle').setAttribute(
 
@@ -1188,64 +663,59 @@
       String(menuOpen)
     );
 
-    $('directory').hidden =
+    $('directory').hidden=
 
-      !free || !dirOpen;
+      !f||!dirOpen;
 
-    $('cabUI').hidden =
+    $('cabUI').hidden=
 
-      !focus || !!playing || !spec();
+      !active||!!playing||!spec();
 
-    $('cross').hidden =
+    $('cross').hidden=!explore;
 
-      mode !== 'walk' ||
+    $('walkControls').hidden=!explore;
 
-      !free ||
+    hands.hidden=
 
-      menuOpen ||
+      !explore||secret.isHeld();
 
-      dirOpen;
+    $('back').hidden=
 
-    $('walkControls').hidden =
+      f||mode==='cinema';
 
-      mode !== 'walk' ||
+    $('view').disabled=!f;
 
-      !free ||
+    $('directoryToggle').disabled=!f;
 
-      menuOpen ||
+    $('lock').disabled=
 
-      dirOpen;
-
-    $('back').hidden = free;
-
-    $('view').disabled = !free;
-
-    $('lock').disabled =
-
-      mode !== 'walk' ||
-
-      !free ||
-
+      !f||
+      mode!=='walk'||
       !canvas.requestPointerLock;
 
-    $('directoryToggle').disabled = !free;
+    $('prev').disabled=
 
-    $('prev').disabled =
+      $('next').disabled=
 
-      $('next').disabled =
+        !active||active.games.length<2;
 
-        !focus || active.games.length < 2;
+    $('start').disabled=!spec();
 
-    $('start').disabled = !spec();
+    document.body.classList.toggle(
+
+      'cinematic',
+
+      mode==='cinema'
+    );
   }
 
   // ==========================================
-  // ACCEDER A UNA MÁQUINA
+  // ACCESO A LAS INSTALACIONES
   // ==========================================
 
-  function focus(m) {
+  function enterZone(z){
 
-    if (!m || active || activity) return;
+    if(!free())return;
 
     closeMenus();
 
@@ -1253,11 +723,193 @@
 
     clearKeys();
 
-    returnMode = mode;
+    returnMode=mode;
 
-    mode = 'focus';
+    activity=z;
 
-    active = m;
+    mode='zone';
+
+    seatYaw=0;
+
+    panel.hidden=false;
+
+    $('zoneTitle').textContent=z.title;
+
+    const a=$('zoneActions');
+
+    a.replaceChildren();
+
+    // SENTARSE Y BEBER
+
+    if(z.kind==='seat'){
+
+      button(a,'Beber',()=>{
+
+        if(drinkTime)return;
+
+        drinkTime=2.2;
+
+        hand.hidden=false;
+
+        hand.classList.remove('sip');
+
+        void hand.offsetWidth;
+
+        hand.classList.add('sip');
+
+        beep(260);
+      });
+
+    // FUTBOLÍN
+
+    }else if(z.kind==='football'){
+
+      const select=
+
+        document.createElement('select');
+
+      select.id='rodSelect';
+
+      for(let i=0;i<6;i++){
+
+        select.add(
+
+          new Option('Barra '+(i+1),i)
+        );
+      }
+
+      a.append(select);
+
+      const x=slider(
+
+        a,
+
+        'Desplazar',
+
+        -.18,.18,0,
+
+        v=>LIFE.setRod(
+
+          +select.value,
+
+          v,
+
+          LIFE.getRod(+select.value).angle
+        )
+      );
+
+      const y=slider(
+
+        a,
+
+        'Girar',
+
+        -3.14,3.14,0,
+
+        v=>LIFE.setRod(
+
+          +select.value,
+
+          LIFE.getRod(+select.value).slide,
+
+          v
+        )
+      );
+
+      x.id='rodSlide';
+
+      y.id='rodAngle';
+
+      select.onchange=()=>{
+
+        const r=LIFE.getRod(
+          +select.value
+        );
+
+        x.value=r.slide;
+
+        y.value=clamp(
+          r.angle,-3.14,3.14
+        );
+      };
+
+      select.onchange();
+
+      button(a,'Girar rápido',()=>{
+
+        const i=+select.value;
+
+        const r=LIFE.getRod(i);
+
+        LIFE.setRod(
+          i,r.slide,r.angle+Math.PI
+        );
+
+        select.onchange();
+      });
+
+    // BILLAR
+
+    }else{
+
+      let angle=0;
+
+      slider(
+        a,
+        'Dirección',
+        -3.14,3.14,0,
+        v=>angle=v
+      );
+
+      button(
+
+        a,
+
+        'Golpear',
+
+        ()=>LIFE.strike(angle)
+      );
+    }
+
+    refresh();
+  }
+
+  function exitZone(){
+
+    if(!activity)return;
+
+    activity=null;
+
+    panel.hidden=true;
+
+    hand.hidden=true;
+
+    drinkTime=0;
+
+    mode=returnMode;
+
+    clearKeys();
+
+    refresh();
+  }
+
+  $('zoneExit').onclick=exitZone;
+
+  function focus(m){
+
+    if(!m||!free())return;
+
+    closeMenus();
+
+    unlock();
+
+    clearKeys();
+
+    returnMode=mode;
+
+    active=m;
+
+    mode='focus';
 
     screen(m);
 
@@ -1266,19 +918,15 @@
     beep();
   }
 
-  function navigate(n) {
+  function navigate(n){
 
-    if (!spec() || playing) return;
+    if(!spec()||playing)return;
 
-    active.index = (
+    active.index=(
 
-      active.index +
+      active.index+n+active.games.length
 
-      n +
-
-      active.games.length
-
-    ) % active.games.length;
+    )%active.games.length;
 
     screen(active);
 
@@ -1287,37 +935,22 @@
     beep(330);
   }
 
-  function leave() {
+  function leave(){
 
-    if (!active) return;
+    if(!active)return;
 
-    if (playing) {
+    if(playing){
 
       stopGame();
 
       return;
     }
 
-    let m = active;
+    const m=active;
 
-    active = null;
+    active=null;
 
-    mode = returnMode;
-
-    if (mode === 'walk') {
-
-      eye = walk.pos.slice();
-
-      target = add(eye, [
-
-        Math.sin(walk.yaw),
-
-        0,
-
-        -Math.cos(walk.yaw)
-
-      ]);
-    }
+    mode=returnMode;
 
     clearKeys();
 
@@ -1327,67 +960,65 @@
   }
 
   // ==========================================
-  // JOYSTICK ANALÓGICO VIRTUAL
+  // JOYSTICK DEL SALÓN
   // ==========================================
 
-  const joyBox = $('joystick');
+  const joyBox=$('joystick');
 
-  function joystick(e) {
+  function joystick(e){
 
-    let r = joyBox.getBoundingClientRect();
+    const r=joyBox.getBoundingClientRect();
 
-    let x =
+    let x=
 
-      (e.clientX - r.left - r.width / 2) /
+      (e.clientX-r.left-r.width/2)/
 
-      (r.width * .34);
+      (r.width*.34);
 
-    let y =
+    let y=
 
-      (e.clientY - r.top - r.height / 2) /
+      (e.clientY-r.top-r.height/2)/
 
-      (r.height * .34);
+      (r.height*.34);
 
-    let d = Math.hypot(x, y);
+    const d=Math.hypot(x,y);
 
-    let scale = Math.max(1, d);
+    const s=Math.max(1,d);
 
-    x /= scale;
+    x/=s;
 
-    y /= scale;
+    y/=s;
 
-    joy = d < .12 ? [0, 0] : [x, y];
+    joy=d<.12?[0,0]:[x,y];
 
-    $('stick').style.transform =
+    $('stick').style.transform=
 
       `translate(
-        calc(-50% + ${x * r.width * .34}px),
-        calc(-50% + ${y * r.height * .34}px)
+        calc(-50% + ${x*r.width*.34}px),
+        calc(-50% + ${y*r.height*.34}px)
       )`;
   }
 
-  joyBox.onpointerdown = e => {
+  joyBox.onpointerdown=e=>{
 
-    if (joyId !== null) return;
+    if(joyId!==null)return;
 
     e.preventDefault();
 
-    joyId = e.pointerId;
+    joyId=e.pointerId;
 
     joyBox.setPointerCapture(e.pointerId);
 
     joystick(e);
   };
 
-  joyBox.onpointermove = e => {
+  joyBox.onpointermove=e=>{
 
-    if (e.pointerId === joyId) {
-
+    if(e.pointerId===joyId)
       joystick(e);
-    }
   };
 
-  for (let ev of [
+  for(const ev of [
 
     'pointerup',
 
@@ -1395,17 +1026,17 @@
 
     'lostpointercapture'
 
-  ]) {
+  ]){
 
-    joyBox.addEventListener(ev, e => {
+    joyBox.addEventListener(ev,e=>{
 
-      if (e.pointerId === joyId) {
+      if(e.pointerId===joyId){
 
-        joyId = null;
+        joyId=null;
 
-        joy = [0, 0];
+        joy=[0,0];
 
-        $('stick').style.transform =
+        $('stick').style.transform=
 
           'translate(-50%, -50%)';
       }
@@ -1413,44 +1044,25 @@
   }
 
   // ==========================================
-  // SISTEMA DE CONTROLES PARA FUTUROS JUEGOS
+  // INFRAESTRUCTURA DE FUTUROS JUEGOS
   // ==========================================
 
-  function bindKey(b, key) {
+  function bindKey(b,key){
 
-    b.type = 'button';
-
-    b.onpointerdown = e => {
+    b.onpointerdown=e=>{
 
       e.preventDefault();
 
       b.setPointerCapture(e.pointerId);
 
-      held.set(e.pointerId, { key, b });
+      held.set(e.pointerId,{key,b});
 
       pulse.add(key);
 
       b.classList.add('pressed');
     };
 
-    let up = e => {
-
-      if (held.get(e.pointerId)?.b !== b) {
-
-        return;
-      }
-
-      held.delete(e.pointerId);
-
-      if (![...held.values()].some(
-        v => v.b === b
-      )) {
-
-        b.classList.remove('pressed');
-      }
-    };
-
-    for (let ev of [
+    for(const ev of [
 
       'pointerup',
 
@@ -1458,151 +1070,134 @@
 
       'lostpointercapture'
 
-    ]) {
+    ]){
 
-      b.addEventListener(ev, up);
+      b.addEventListener(ev,e=>{
+
+        if(held.get(e.pointerId)?.b!==b)
+          return;
+
+        held.delete(e.pointerId);
+
+        if(![...held.values()].some(
+          v=>v.b===b
+        )){
+
+          b.classList.remove('pressed');
+        }
+      });
     }
   }
 
-  function pad(parent, i, type) {
+  function makePads(){
 
-    let opts = [
+    const s=spec();
 
-      ['◀', 'left', K[i][0]],
+    const p=$('pads');
 
-      ['▶', 'right', K[i][1]],
+    const split=[
 
-      ['▲', 'up', K[i][2]],
+      'horizontal','vertical'
 
-      ['▼', 'down', K[i][3]]
-
-    ];
-
-    if (type === 'one') {
-
-      let b = document.createElement('button');
-
-      b.textContent = 'PULSAR';
-
-      b.className = 'tapKey';
-
-      bindKey(b, K[i][2]);
-
-      parent.append(b);
-
-      return;
-    }
-
-    let p = document.createElement('div');
-
-    p.className = 'pad';
-
-    for (let [label, cl, key] of opts) {
-
-      let b = document.createElement('button');
-
-      b.textContent = label;
-
-      b.className = cl;
-
-      b.setAttribute('aria-label', cl);
-
-      bindKey(b, key);
-
-      p.append(b);
-    }
-
-    parent.append(p);
-  }
-
-  // ==========================================
-  // PANTALLA DE FUTUROS VIDEOJUEGOS
-  // ==========================================
-
-  let stage = $('stage');
-
-  let play = $('playScreen');
-
-  const overlay = document.createElement('div');
-
-  overlay.id = 'touchZones';
-
-  overlay.hidden = true;
-
-  stage.append(overlay);
-
-  function makePads() {
-
-    let s = spec();
-
-    let p = $('pads');
-
-    let split =
-
-      s.touch === 'horizontal' ||
-
-      s.touch === 'vertical';
+    ].includes(s.touch);
 
     p.replaceChildren();
 
-    p.hidden = split || s.touch === 'direct';
+    p.hidden=split||s.touch==='direct';
 
     p.style.setProperty(
-      '--players', s.players
+      '--players',s.players
     );
 
     overlay.replaceChildren();
 
-    overlay.hidden = !split;
+    overlay.hidden=!split;
 
-    overlay.className = s.touch || '';
+    overlay.className=s.touch;
 
-    // DIVISIÓN DE LA PANTALLA
+    for(let i=0;i<s.players;i++){
 
-    if (split) {
+      if(split){
 
-      for (let i = 0; i < s.players; i++) {
+        const b=document.createElement('div');
 
-        let b = document.createElement('div');
+        b.className='touchPlayer';
 
-        b.className = 'touchPlayer';
+        b.style.setProperty(
+          '--pc',colors[i]
+        );
 
-        b.style.setProperty('--pc', P[i]);
-
-        b.innerHTML = `
+        b.innerHTML=`
 
           <span>
-            P${i + 1}
-            ${s.touch === 'horizontal' ? '◀' : '▲'}
+            P${i+1}
+            ${s.touch==='horizontal'?'◀':'▲'}
           </span>
 
           <span>
-            ${s.touch === 'horizontal' ? '▶' : '▼'}
-            P${i + 1}
+            ${s.touch==='horizontal'?'▶':'▼'}
+            P${i+1}
           </span>
-
         `;
 
         overlay.append(b);
-      }
 
-    } else if (!p.hidden) {
+      }else if(!p.hidden){
 
-      for (let i = 0; i < s.players; i++) {
+        const b=document.createElement('div');
 
-        let b = document.createElement('div');
+        b.className='playerPad';
 
-        b.className = 'playerPad';
+        b.style.setProperty(
+          '--pc',colors[i]
+        );
 
-        b.style.setProperty('--pc', P[i]);
+        const l=document.createElement('small');
 
-        let l = document.createElement('small');
-
-        l.textContent = 'PLAYER ' + (i + 1);
+        l.textContent='PLAYER '+(i+1);
 
         b.append(l);
 
-        pad(b, i, s.touch || 'dirs');
+        if(s.touch==='one'){
+
+          const key=button(
+            b,'PULSAR',()=>{}
+          );
+
+          key.className='tapKey';
+
+          bindKey(key,K[i][2]);
+
+        }else{
+
+          const pad=document.createElement('div');
+
+          pad.className='pad';
+
+          ['left','right','up','down']
+
+            .forEach((cl,j)=>{
+
+              const key=button(
+
+                pad,
+
+                ['◀','▶','▲','▼'][j],
+
+                ()=>{}
+              );
+
+              key.className=cl;
+
+              key.setAttribute(
+                'aria-label',cl
+              );
+
+              bindKey(key,K[i][j]);
+            });
+
+          b.append(pad);
+        }
 
         p.append(b);
       }
@@ -1611,61 +1206,60 @@
     resizeStage();
   }
 
-  function resizeStage() {
+  function resizeStage(){
 
-    if ($('gameUI').hidden || cabinet) return;
+    if($('gameUI').hidden||cabinet)
+      return;
 
-    let r = stage.getBoundingClientRect();
+    const r=stage.getBoundingClientRect();
 
-    let w = Math.max(
+    const w=Math.max(
 
       1,
 
-      Math.min(r.width, r.height * 16 / 9)
+      Math.min(r.width,r.height*16/9)
     );
 
-    play.style.width = w + 'px';
+    play.style.width=
 
-    play.style.height = w * 9 / 16 + 'px';
+      overlay.style.width=w+'px';
 
-    overlay.style.width = w + 'px';
+    play.style.height=
 
-    overlay.style.height = w * 9 / 16 + 'px';
+      overlay.style.height=w*9/16+'px';
   }
 
   new ResizeObserver(resizeStage)
     .observe(stage);
 
-  function gameTouch(e) {
+  function gameTouch(e){
 
-    if (!playing) return;
+    if(!playing)return;
 
-    let s = spec();
+    const s=spec();
 
-    let r = play.getBoundingClientRect();
+    const r=play.getBoundingClientRect();
 
-    let x = clamp(
+    const x=clamp(
 
-      (e.clientX - r.left) / r.width,
+      (e.clientX-r.left)/r.width,
 
-      0, .999999
+      0,.999999
     );
 
-    let y = clamp(
+    const y=clamp(
 
-      (e.clientY - r.top) / r.height,
+      (e.clientY-r.top)/r.height,
 
-      0, .999999
+      0,.999999
     );
 
-    if (s.tap) {
+    if(s.tap){
 
-      if (e.type === 'pointerdown') {
+      if(e.type==='pointerdown'){
 
         s.tap(
-          playing,
-          x * 640,
-          y * 360
+          playing,x*640,y*360
         );
 
         beep(440);
@@ -1674,38 +1268,32 @@
       return;
     }
 
-    if (![
+    if(![
 
-      'horizontal',
+      'horizontal','vertical'
 
-      'vertical'
+    ].includes(s.touch))return;
 
-    ].includes(s.touch)) return;
+    const i=Math.floor(x*s.players);
 
-    let i = Math.floor(x * s.players);
+    const local=x*s.players-i;
 
-    let local = x * s.players - i;
+    const key=s.touch==='horizontal'
 
-    let key =
+      ?K[i][local<.5?0:1]
 
-      s.touch === 'horizontal'
+      :K[i][y<.5?2:3];
 
-        ? K[i][local < .5 ? 0 : 1]
-
-        : K[i][y < .5 ? 2 : 3];
-
-    if (held.get(e.pointerId)?.key !== key) {
+    if(held.get(e.pointerId)?.key!==key)
 
       pulse.add(key);
-    }
 
     held.set(
-      e.pointerId,
-      { key, b: play }
+      e.pointerId,{key,b:play}
     );
   }
 
-  play.onpointerdown = e => {
+  play.onpointerdown=e=>{
 
     e.preventDefault();
 
@@ -1714,15 +1302,14 @@
     gameTouch(e);
   };
 
-  play.onpointermove = e => {
+  play.onpointermove=e=>{
 
-    if (play.hasPointerCapture(e.pointerId)) {
+    if(play.hasPointerCapture(e.pointerId))
 
       gameTouch(e);
-    }
   };
 
-  for (let ev of [
+  for(const ev of [
 
     'pointerup',
 
@@ -1730,43 +1317,34 @@
 
     'lostpointercapture'
 
-  ]) {
+  ]){
 
     play.addEventListener(
-
-      ev,
-
-      e => held.delete(e.pointerId)
+      ev,e=>held.delete(e.pointerId)
     );
   }
 
-  function setCabinet(v) {
+  function setCabinet(v){
 
-    cabinet = v;
+    cabinet=v;
 
     $('gameUI').classList.toggle(
-      'cabinet', v
+      'cabinet',v
     );
 
-    $('gameView').textContent =
+    $('gameView').textContent=
 
-      v ? 'Ampliar' : 'Vista máquina';
+      v?'Ampliar':'Vista máquina';
 
     clearKeys();
 
-    if (!v) {
-
+    if(!v)
       requestAnimationFrame(resizeStage);
-    }
   }
 
-  // ==========================================
-  // INICIAR Y CERRAR FUTUROS JUEGOS
-  // ==========================================
+  function start(){
 
-  function start() {
-
-    if (!spec()) return;
+    if(!spec())return;
 
     closeMenus();
 
@@ -1774,40 +1352,27 @@
 
     clearKeys();
 
-    playing = spec().create();
+    playing=spec().create();
 
-    $('gameUI').hidden = false;
+    $('gameUI').hidden=false;
 
     setCabinet(false);
 
-    $('gameTitle').textContent =
+    $('gameTitle').textContent=
 
       spec().title;
 
-    $('gameView').hidden =
+    $('gameHelp').textContent=
 
-      spec().touch === 'direct' ||
+      spec().help;
 
-      matchMedia('(pointer:coarse)').matches ||
+    $('gameView').hidden=
 
-      innerWidth < 850;
+      spec().touch==='direct'||
 
-    $('gameHelp').textContent =
+      matchMedia('(pointer:coarse)').matches||
 
-      spec().help +
-
-      (
-
-        spec().touch === 'horizontal'
-
-          ? ' · Toca izquierda/derecha de tu zona.'
-
-          : spec().touch === 'vertical'
-
-            ? ' · Toca arriba/abajo de tu lado.'
-
-            : ''
-      );
+      innerWidth<850;
 
     makePads();
 
@@ -1823,15 +1388,13 @@
     beep(680);
   }
 
-  function stopGame() {
+  function stopGame(){
 
-    playing = null;
+    playing=null;
 
     setCabinet(false);
 
-    clearKeys();
-
-    $('gameUI').hidden = true;
+    $('gameUI').hidden=true;
 
     screen(active);
 
@@ -1839,298 +1402,303 @@
   }
 
   // ==========================================
-  // DETECCIÓN DE OBJETOS TRIDIMENSIONALES
+  // SELECCIÓN TRIDIMENSIONAL
   // ==========================================
 
-  function machineBounds(m) {
+  function bounds(m){
 
     return [
 
       [
-        -m.w / 2,
+        -m.w/2,
         0,
-        m.kind ? -1.35 : -.65
+        m.kind?-1.35:-.65
       ],
 
       [
-        m.w / 2,
-        m.kind ? 2.65 : 3.14,
-        m.kind ? 1.5 : 1
+        m.w/2,
+        m.kind?2.65:3.14,
+        m.kind?1.5:1
       ]
-
     ];
   }
 
-  function pick(x, y, limit = Infinity) {
+  function pick(x,y,limit=Infinity){
 
-    const d = ray(
-      eye, target, fov, canvas, x, y
+    const d=ray(
+      eye,target,fov,canvas,x,y
     );
 
-    let best = null;
+    let best=null;
 
-    // MÁQUINAS
+    // Máquinas.
 
-    for (const m of machines) {
+    for(const m of machines){
 
-      const o = inverse(eye, m);
+      const o=inverse(eye,m);
 
-      const v = sub(
-
-        inverse(add(eye, d), m),
-
-        o
+      const v=sub(
+        inverse(add(eye,d),m),o
       );
 
-      const t = hitBox(
-
-        o, v,
-
-        ...machineBounds(m)
+      const t=hitBox(
+        o,v,...bounds(m)
       );
 
-      if (t < limit) {
+      if(t<limit){
 
-        limit = t;
+        limit=t;
 
-        best = m;
+        best=m;
       }
     }
 
-    // ZONAS INTERACTIVAS
+    // Instalaciones.
 
-    for (const z of LIFE.zones) {
+    for(const z of LIFE.zones){
 
-      const o = inverse(eye, z);
+      const o=inverse(eye,z);
 
-      const v = sub(
-
-        inverse(add(eye, d), z),
-
-        o
+      const v=sub(
+        inverse(add(eye,d),z),o
       );
 
-      const t = hitBox(
+      const t=hitBox(
 
-        o, v,
+        o,v,
 
-        z.kind === 'seat'
+        z.kind==='seat'
 
-          ? [-1.6, 0, -.7]
+          ?[-1.6,0,-.7]
 
-          : [-.8, 0, -1.25],
+          :[-.8,0,-1.25],
 
-        z.kind === 'seat'
+        z.kind==='seat'
 
-          ? [1.6, 1.4, .7]
+          ?[1.6,1.4,.7]
 
-          : [.8, 1.45, 1.25]
+          :[.8,1.45,1.25]
       );
 
-      if (t < limit) {
+      if(t<limit){
 
-        limit = t;
+        limit=t;
 
-        best = z;
+        best=z;
       }
     }
 
-    if (!best) return null;
+    // Interruptor, papeleras y papel.
 
-    // IMPEDIR SELECCIÓN A TRAVÉS DE MUEBLES
+    if(mode==='walk'){
 
-    for (const f of furniture) {
+      const q=secret.pick(
+        eye,d,limit
+      );
 
-      if (
+      if(q){
 
-        best.id &&
+        best=q.o;
+
+        limit=q.t;
+      }
+    }
+
+    if(!best)return null;
+
+    // Impedir seleccionar a través de muebles.
+
+    for(const f of furniture){
+
+      if(
+
+        best.id&&
+
+        Number.isFinite(best.x)&&
 
         Math.hypot(
-          f.x - best.x,
-          f.z - best.z
-        ) < .1
+          f.x-best.x,
+          f.z-best.z
+        )<.1
+      )continue;
 
-      ) continue;
-
-      const t = hitBox(
+      const t=hitBox(
 
         eye,
 
         d,
 
         [
-          f.x - f.w / 2,
+          f.x-f.w/2,
           0,
-          f.z - f.d / 2
+          f.z-f.d/2
         ],
 
         [
-          f.x + f.w / 2,
-          1.25,
-          f.z + f.d / 2
+          f.x+f.w/2,
+          f.h||1.25,
+          f.z+f.d/2
         ]
       );
 
-      if (t < limit - .08) {
+      if(t<limit-.08)
 
         return null;
-      }
     }
 
     return best;
   }
 
-  function activate(o) {
-
-    if (!o) return;
-
-    if (o.id) {
-
-      enterZone(o);
-
-    } else {
-
-      focus(o);
-    }
-  }
-
-  // OBJETO APUNTADO POR EL JUGADOR
-
-  function aimed() {
+  function aimed(){
 
     return pick(
 
-      canvas.clientWidth / 2,
+      canvas.clientWidth/2,
 
-      canvas.clientHeight / 2,
+      canvas.clientHeight/2,
 
-      mode === 'walk' ? 4.2 : Infinity
+      mode==='walk'?4.2:Infinity
     );
   }
 
-  function interact() {
+  function activate(o){
 
-    if (
+    if(!o||!free())return;
 
-      !active &&
+    if(secret.interact(o)){
 
-      !activity &&
+      beep(360);
 
-      !menuOpen &&
+      refresh();
 
-      !dirOpen
+      return;
+    }
 
-    ) {
+    if(o.id)
+
+      enterZone(o);
+
+    else
+
+      focus(o);
+  }
+
+  function interact(){
+
+    if(free()&&!menuOpen&&!dirOpen)
 
       activate(aimed());
+  }
+
+  // LANZAR PAPEL EN LA DIRECCIÓN DE LA MIRADA
+
+  function launch(){
+
+    if(
+
+      exploring()&&
+
+      secret.throwBall(eye,viewDir())
+    ){
+
+      beep(180);
+
+      refresh();
     }
   }
 
-  // ==========================================
-  // BOTONES FÍSICOS DE LAS RECREATIVAS
-  // ==========================================
+  secret.launch.onclick=launch;
 
-  function physical(x, y) {
+  // Botones físicos de las máquinas.
 
-    if (!active.buttons) return;
+  function physical(x,y){
 
-    let d = ray(
-      eye, target, fov, canvas, x, y
+    if(!active?.buttons)return;
+
+    const d=ray(
+      eye,target,fov,canvas,x,y
     );
 
-    let o = inverse(eye, active);
+    const o=inverse(eye,active);
 
-    let v = sub(
-
-      inverse(add(eye, d), active),
-
-      o
+    const v=sub(
+      inverse(add(eye,d),active),o
     );
 
-    let best = Infinity;
+    let best=Infinity;
 
     let act;
 
-    for (let [a, c, k] of active.buttons) {
+    for(const [a,c,k] of active.buttons){
 
-      let t = hitBox(
+      const t=hitBox(
 
-        o, v,
+        o,v,
 
-        [a - .12, 1.37, .64],
+        [a-.12,1.37,.64],
 
-        [a + .12, 1.57, .94]
+        [a+.12,1.57,.94]
       );
 
-      if (t < best) {
+      if(t<best){
 
-        best = t;
+        best=t;
 
-        act = k;
+        act=k;
       }
     }
 
-    if (act === 'prev') navigate(-1);
+    if(act==='prev')navigate(-1);
 
-    if (act === 'next') navigate(1);
+    if(act==='next')navigate(1);
 
-    if (act === 'start') start();
+    if(act==='start')start();
 
-    if (act === 'back') leave();
+    if(act==='back')leave();
   }
 
   // ==========================================
-  // SISTEMA DE COLISIONES
+  // COLISIONES DEL JUGADOR
   // ==========================================
 
-  function canWalk(p) {
+  function canWalk(p){
 
-    // PAREDES
+    if(
 
-    if (
+      Math.abs(p[0])>8.35||
 
-      Math.abs(p[0]) > 8.35 ||
+      Math.abs(p[2])>8.35
 
-      Math.abs(p[2]) > 8.35
+    )return false;
 
-    ) return false;
+    if(furniture.some(f=>
 
-    // MUEBLES
+      Math.abs(p[0]-f.x)<f.w/2+.24&&
 
-    if (furniture.some(f =>
+      Math.abs(p[2]-f.z)<f.d/2+.24
 
-      Math.abs(p[0] - f.x) < f.w / 2 + .24 &&
+    ))return false;
 
-      Math.abs(p[2] - f.z) < f.d / 2 + .24
+    return !machines.some(m=>{
 
-    )) return false;
+      const q=inverse(p,m);
 
-    // MÁQUINAS
-
-    return !machines.some(m => {
-
-      let q = inverse(p, m);
-
-      let [a, b] = machineBounds(m);
+      const [a,b]=bounds(m);
 
       return (
 
-        Math.abs(q[0]) < m.w / 2 + .24 &&
+        Math.abs(q[0])<m.w/2+.24&&
 
-        q[2] > a[2] - .24 &&
+        q[2]>a[2]-.24&&
 
-        q[2] < b[2] + .24
+        q[2]<b[2]+.24
       );
     });
   }
 
-  // ==========================================
-  // CAMBIO DE PERSPECTIVA
-  // ==========================================
+  function changeView(){
 
-  function changeView() {
-
-    if (active || activity) return;
+    if(!free())return;
 
     closeMenus();
 
@@ -2138,30 +1706,26 @@
 
     clearKeys();
 
-    mode = mode === 'orbit'
+    mode=mode==='orbit'
 
-      ? 'walk'
+      ?'walk'
 
-      : 'orbit';
+      :'orbit';
 
     refresh();
   }
 
-  // ==========================================
-  // MOVIMIENTO DE LA CÁMARA
-  // ==========================================
+  function lookDelta(dx,dy){
 
-  function lookDelta(dx, dy) {
+    const s=+$('sensitivity').value;
 
-    let sens = +$('sensitivity').value;
+    walk.yaw+=dx*.003*s;
 
-    walk.yaw += dx * .003 * sens;
+    walk.pitch=clamp(
 
-    walk.pitch = clamp(
+      walk.pitch-dy*.003*s,
 
-      walk.pitch - dy * .003 * sens,
-
-      -1.15, 1.15
+      -1.15,1.15
     );
   }
 
@@ -2169,23 +1733,18 @@
   // RATÓN Y PANTALLA TÁCTIL
   // ==========================================
 
-  canvas.onpointerdown = e => {
+  canvas.onpointerdown=e=>{
 
-    // RATÓN CAPTURADO
+    if(mode==='cinema')return;
 
-    if (document.pointerLockElement === canvas) {
+    if(document.pointerLockElement===canvas){
 
-      if (e.button === 0) {
-
-        interact();
-      }
+      if(e.button===0)interact();
 
       return;
     }
 
-    // CERRAR MENÚS AL TOCAR EL SALÓN
-
-    if (menuOpen || dirOpen) {
+    if(menuOpen||dirOpen){
 
       closeMenus();
 
@@ -2194,434 +1753,388 @@
       return;
     }
 
-    if (e.button !== 0) return;
+    if(e.button!==0)return;
 
     canvas.setPointerCapture(e.pointerId);
 
-    pointers.set(e.pointerId, {
+    pointers.set(e.pointerId,{
 
-      x: e.clientX,
+      x:e.clientX,
 
-      y: e.clientY
-
+      y:e.clientY
     });
 
-    if (pointers.size === 1) {
+    if(pointers.size===1){
 
-      gesture = {
+      gesture={
 
-        total: 0,
+        total:0,
 
-        pinch: false
-
+        pinch:false
       };
 
-      // SELECCIONAR BARRA DEL FUTBOLÍN
+      // Seleccionar barra del futbolín.
 
-      if (activity?.kind === 'football') {
+      if(activity?.kind==='football'){
 
-        let d = ray(
+        const d=ray(
 
-          eye, target, fov,
+          eye,target,fov,
 
           canvas,
 
-          e.clientX, e.clientY
+          e.clientX,e.clientY
         );
 
-        let t = (1.34 - eye[1]) / d[1];
+        const t=(1.34-eye[1])/d[1];
 
-        if (t > 0 && Number.isFinite(t)) {
+        if(t>0&&Number.isFinite(t)){
 
-          let q = inverse(
+          const q=inverse(
 
-            add(eye, mul(d, t)),
+            add(eye,mul(d,t)),
 
             activity
           );
 
-          let i = Math.round(
-            (q[2] + .87) / .35
+          const i=Math.round(
+            (q[2]+.87)/.35
           );
 
-          if (
+          if(
 
-            i >= 0 && i < 6 &&
+            i>=0&&i<6&&
 
-            Math.abs(q[0]) < 1.2 &&
+            Math.abs(q[0])<1.2&&
 
             Math.abs(
+              q[2]-(-.87+i*.35)
+            )<.16
+          ){
 
-              q[2] - (-.87 + i * .35)
+            gesture.rod=i;
 
-            ) < .16
-
-          ) {
-
-            gesture.rod = i;
-
-            $('rodSelect').value = i;
+            $('rodSelect').value=i;
 
             $('rodSelect').onchange();
           }
         }
       }
 
-    } else if (gesture) {
+    }else if(gesture){
 
-      gesture.pinch = true;
+      gesture.pinch=true;
     }
   };
 
-  canvas.onpointermove = e => {
+  canvas.onpointermove=e=>{
 
-    let p = pointers.get(e.pointerId);
+    if(mode==='cinema')return;
 
-    if (!p || !gesture) {
+    const p=pointers.get(e.pointerId);
 
-      // CAMBIAR PUNTERO SOBRE OBJETOS
+    if(!p||!gesture){
 
-      if (
+      if(
 
-        e.pointerType === 'mouse' &&
+        e.pointerType==='mouse'&&
 
-        !active &&
+        free()&&
 
-        !activity &&
+        !menuOpen&&
 
-        !menuOpen &&
+        !dirOpen&&
 
-        !dirOpen &&
+        document.pointerLockElement!==canvas
+      ){
 
-        document.pointerLockElement !== canvas
+        canvas.style.cursor=pick(
 
-      ) {
+          e.clientX,
 
-        canvas.style.cursor =
+          e.clientY,
 
-          pick(
+          mode==='walk'?4.2:Infinity
 
-            e.clientX,
-
-            e.clientY,
-
-            mode === 'walk' ? 4.2 : Infinity
-
-          )
-
-          ? 'pointer'
-
-          : 'default';
+        )?'pointer':'default';
       }
 
       return;
     }
 
-    let dx = e.clientX - p.x;
+    const dx=e.clientX-p.x;
 
-    let dy = e.clientY - p.y;
+    const dy=e.clientY-p.y;
 
-    gesture.total +=
+    gesture.total+=
 
-      Math.abs(dx) + Math.abs(dy);
+      Math.abs(dx)+Math.abs(dy);
 
-    // ZOOM CON DOS DEDOS
+    // Zoom táctil.
 
-    if (
+    if(pointers.size===2&&mode==='orbit'){
 
-      pointers.size === 2 &&
+      const q=[...pointers.entries()]
 
-      mode === 'orbit'
+        .find(([id])=>
+          id!==e.pointerId
+        )[1];
 
-    ) {
+      orbit.radius=clamp(
 
-      let q = [...pointers.entries()]
-
-        .find(([id]) => id !== e.pointerId)[1];
-
-      orbit.radius = clamp(
-
-        orbit.radius - (
+        orbit.radius-(
 
           Math.hypot(
-
-            e.clientX - q.x,
-
-            e.clientY - q.y
-
-          ) -
+            e.clientX-q.x,
+            e.clientY-q.y
+          )-
 
           Math.hypot(
-
-            p.x - q.x,
-
-            p.y - q.y
+            p.x-q.x,
+            p.y-q.y
           )
 
-        ) * .025,
+        )*.025,
 
-        5.8, 9.3
+        5.8,9.3
       );
 
-    } else if (
+    }else if(
 
-      pointers.size === 1 &&
+      pointers.size===1&&!gesture.pinch
 
-      !gesture.pinch
+    ){
 
-    ) {
+      if(mode==='orbit'){
 
-      // VISTA LIBRE
+        orbit.yaw-=dx*.004;
 
-      if (mode === 'orbit') {
+        orbit.pitch=clamp(
 
-        orbit.yaw -= dx * .004;
+          orbit.pitch+dy*.003,
 
-        orbit.pitch = clamp(
-
-          orbit.pitch + dy * .003,
-
-          .13, .37
+          .13,.37
         );
 
-      // PRIMERA PERSONA
+      }else if(mode==='walk'){
 
-      } else if (mode === 'walk') {
+        lookDelta(dx,dy);
 
-        lookDelta(dx, dy);
+      }else if(
 
-      // FUTBOLÍN
+        activity?.kind==='football'&&
 
-      } else if (
+        gesture.rod!==undefined
+      ){
 
-        activity?.kind === 'football' &&
+        const i=gesture.rod;
 
-        gesture.rod !== undefined
-
-      ) {
-
-        let i = gesture.rod;
-
-        let r = LIFE.getRod(i);
+        const r=LIFE.getRod(i);
 
         LIFE.setRod(
 
           i,
 
-          r.slide + dx * .004,
+          r.slide+dx*.004,
 
-          r.angle - dy * .04
+          r.angle-dy*.04
         );
 
-        let q = LIFE.getRod(i);
+        $('rodSelect').onchange();
 
-        $('rodSlide').value = q.slide;
+      }else if(activity?.kind==='seat'){
 
-        $('rodAngle').value = clamp(
+        seatYaw=clamp(
 
-          q.angle,
+          seatYaw+dx*.004,
 
-          -3.14, 3.14
-        );
-
-      // MIRAR ALREDEDOR SENTADO
-
-      } else if (activity?.kind === 'seat') {
-
-        seatYaw = clamp(
-
-          seatYaw + dx * .004,
-
-          -1.1, 1.1
+          -1.1,1.1
         );
       }
     }
 
-    p.x = e.clientX;
+    p.x=e.clientX;
 
-    p.y = e.clientY;
+    p.y=e.clientY;
   };
 
-  // ==========================================
-  // SELECCIÓN DIRECTA CON CLIC O TOQUE
-  // ==========================================
+  function release(e,click){
 
-  function release(e, click) {
+    if(!pointers.has(e.pointerId))return;
 
-    if (!pointers.has(e.pointerId)) return;
+    const valid=
 
-    let valid =
+      click&&
 
-      click &&
+      pointers.size===1&&
 
-      pointers.size === 1 &&
+      gesture&&
 
-      gesture &&
+      !gesture.pinch&&
 
-      !gesture.pinch &&
-
-      gesture.total < 9;
+      gesture.total<9;
 
     pointers.delete(e.pointerId);
 
-    if (!pointers.size) {
+    if(!pointers.size)gesture=null;
 
-      gesture = null;
-    }
+    if(valid&&!activity&&mode!=='cinema'){
 
-    if (valid && !activity) {
+      if(active&&!playing){
 
-      if (active) {
+        physical(e.clientX,e.clientY);
 
-        if (!playing) {
+      }else if(!active){
 
-          physical(
-            e.clientX,
-            e.clientY
-          );
-        }
+        activate(pick(
 
-      } else {
+          e.clientX,
 
-        activate(
+          e.clientY,
 
-          pick(
-
-            e.clientX,
-
-            e.clientY,
-
-            mode === 'walk' ? 4.2 : Infinity
-          )
-        );
+          mode==='walk'?4.2:Infinity
+        ));
       }
     }
   }
 
-  canvas.onpointerup = e => release(e, true);
+  canvas.onpointerup=e=>release(e,true);
 
-  canvas.onpointercancel = e => release(e, false);
+  canvas.onpointercancel=e=>release(e,false);
 
-  // ZOOM DE ORDENADOR
+  canvas.addEventListener(
 
-  canvas.addEventListener('wheel', e => {
+    'lostpointercapture',
+
+    e=>release(e,false)
+  );
+
+  canvas.addEventListener('wheel',e=>{
 
     e.preventDefault();
 
-    if (mode === 'orbit') {
+    if(mode==='orbit'){
 
-      orbit.radius = clamp(
+      orbit.radius=clamp(
 
-        orbit.radius + e.deltaY * .008,
+        orbit.radius+e.deltaY*.008,
 
-        5.8, 9.3
+        5.8,9.3
       );
     }
 
-  }, { passive: false });
+  },{passive:false});
 
   // ==========================================
-  // POINTER LOCK
+  // CAPTURA DEL RATÓN
   // ==========================================
 
-  document.addEventListener('mousemove', e => {
+  document.addEventListener('mousemove',e=>{
 
-    if (
+    if(
 
-      document.pointerLockElement === canvas &&
+      document.pointerLockElement===canvas&&
 
-      mode === 'walk' &&
+      exploring()
+    ){
 
-      !menuOpen &&
-
-      !dirOpen
-
-    ) {
-
-      lookDelta(
-        e.movementX,
-        e.movementY
-      );
+      lookDelta(e.movementX,e.movementY);
     }
   });
 
   document.addEventListener(
+
     'pointerlockchange',
-    () => {
+
+    ()=>{
 
       clearKeys();
 
-      $('lock').textContent =
+      $('lock').textContent=
 
-        document.pointerLockElement === canvas
+        document.pointerLockElement===canvas
 
-          ? 'Soltar ratón'
+          ?'Soltar ratón'
 
-          : 'Capturar ratón';
+          :'Capturar ratón';
     }
   );
 
   // ==========================================
-  // CONTROLES DE TECLADO
+  // TECLADO
   // ==========================================
 
-  window.addEventListener('keydown', e => {
+  window.addEventListener('keydown',e=>{
 
-    if (
+    if(mode==='cinema'){
 
-      e.ctrlKey ||
+      e.preventDefault();
 
-      e.altKey ||
+      return;
+    }
 
-      e.metaKey ||
+    if(
 
-      e.key === 'Tab' ||
+      e.ctrlKey||
 
-      ['INPUT', 'SELECT'].includes(
+      e.altKey||
+
+      e.metaKey||
+
+      e.key==='Tab'||
+
+      ['INPUT','SELECT'].includes(
         e.target.tagName
-      ) ||
-
-      (
-
-        e.target.tagName === 'BUTTON' &&
-
-        ['Enter', ' '].includes(e.key)
       )
+    )return;
 
-    ) return;
+    // Espacio lanza el papel.
 
-    let k = e.key.toLowerCase();
+    if(
 
-    if ([
+      e.key===' '&&
+
+      exploring()&&
+
+      secret.isHeld()
+    ){
+
+      e.preventDefault();
+
+      if(!e.repeat)launch();
+
+      return;
+    }
+
+    if(
+
+      e.target.tagName==='BUTTON'&&
+
+      ['Enter',' '].includes(e.key)
+    )return;
+
+    const k=e.key.toLowerCase();
+
+    if([
 
       ...K.flat(),
 
-      'enter',
+      'enter','escape','v',
 
-      'escape',
+      'e',' ','shift'
 
-      'v',
-
-      'e',
-
-      ' ',
-
-      'shift'
-
-    ].includes(k)) {
+    ].includes(k)){
 
       e.preventDefault();
     }
 
     keyboard.add(k);
 
-    if (e.repeat) return;
+    if(e.repeat)return;
 
-    // ESCAPE
+    if(k==='escape'){
 
-    if (k === 'escape') {
-
-      if (menuOpen || dirOpen) {
+      if(menuOpen||dirOpen){
 
         closeMenus();
 
@@ -2629,72 +2142,58 @@
 
         refresh();
 
-      } else if (activity) {
+      }else if(activity){
 
         exitZone();
 
-      } else if (playing) {
+      }else if(playing){
 
         stopGame();
 
-      } else if (active) {
+      }else if(active){
 
         leave();
 
-      } else if (
+      }else if(
 
-        document.pointerLockElement !== canvas
+        document.pointerLockElement!==canvas
+      ){
 
-      ) {
+        menuOpen=true;
 
-        menuOpen = true;
+        clearKeys();
 
         refresh();
       }
 
-    // INICIAR FUTURO JUEGO
+    }else if(
 
-    } else if (
+      k==='enter'&&active&&
 
-      k === 'enter' && active &&
-
-      (!playing || playing.end)
-
-    ) {
+      (!playing||playing.end)
+    ){
 
       start();
 
-    // CAMBIAR CÁMARA
-
-    } else if (k === 'v' && !active) {
+    }else if(k==='v'&&!active){
 
       changeView();
 
-    // INTERACTUAR
-
-    } else if (k === 'e' && !active) {
+    }else if(k==='e'&&!active){
 
       interact();
 
-    // SELECCIÓN DE JUEGOS
+    }else if(
 
-    } else if (
-
-      active && !playing &&
-
-      k === 'arrowleft'
-
-    ) {
+      active&&!playing&&k==='arrowleft'
+    ){
 
       navigate(-1);
 
-    } else if (
+    }else if(
 
-      active && !playing &&
-
-      k === 'arrowright'
-
-    ) {
+      active&&!playing&&k==='arrowright'
+    ){
 
       navigate(1);
     }
@@ -2704,45 +2203,45 @@
 
     'keyup',
 
-    e => keyboard.delete(
+    e=>keyboard.delete(
       e.key.toLowerCase()
     )
   );
 
-  window.addEventListener('blur', clearKeys);
+  window.addEventListener('blur',clearKeys);
 
   document.addEventListener(
 
     'visibilitychange',
 
-    () => {
+    ()=>{
 
-      if (document.hidden) clearKeys();
+      if(document.hidden)clearKeys();
     }
   );
 
   // ==========================================
-  // DIRECTORIO DE INSTALACIONES
+  // DIRECTORIO
   // ==========================================
 
-  for (let m of machines) {
+  for(const m of machines){
 
     screen(m);
 
-    let b = button(
+    const b=button(
 
       $('machines'),
 
       '',
 
-      () => focus(m)
+      ()=>focus(m)
     );
 
-    b.className = 'machine';
+    b.className='machine';
 
-    b.style.setProperty('--mc', m.c);
+    b.style.setProperty('--mc',m.c);
 
-    b.innerHTML = `
+    b.innerHTML=`
 
       <b>${m.tag}</b>
 
@@ -2753,23 +2252,24 @@
         <small>
 
           ${m.games.length
-            ? m.games.length + ' juegos'
-            : 'Sin juegos'}
+
+            ?m.games.length+' juegos'
+
+            :'Sin juegos'}
 
         </small>
 
       </span>
-
     `;
   }
 
-  let zTitle = document.createElement('small');
+  const zTitle=document.createElement('small');
 
-  zTitle.textContent = 'ZONAS INTERACTIVAS';
+  zTitle.textContent='ZONAS INTERACTIVAS';
 
   $('machines').append(zTitle);
 
-  for (let z of LIFE.zones) {
+  for(const z of LIFE.zones){
 
     button(
 
@@ -2777,61 +2277,55 @@
 
       z.title,
 
-      () => enterZone(z)
+      ()=>enterZone(z)
 
-    ).className = 'machine';
+    ).className='machine';
   }
 
   // ==========================================
-  // MENÚ GENERAL
+  // OPCIONES GENERALES
   // ==========================================
 
-  $('menuToggle').onclick = () => {
+  $('menuToggle').onclick=()=>{
+
+    if(mode==='cinema')return;
 
     unlock();
 
     clearKeys();
 
-    dirOpen = false;
+    dirOpen=false;
 
-    menuOpen = !menuOpen;
+    menuOpen=!menuOpen;
 
     refresh();
   };
 
-  $('view').onclick = changeView;
+  $('view').onclick=changeView;
 
-  $('lock').onclick = () => {
+  $('lock').onclick=()=>{
 
-    if (
-
-      mode !== 'walk' ||
-
-      active ||
-
-      activity
-
-    ) return;
+    if(!free()||mode!=='walk')return;
 
     closeMenus();
 
     refresh();
 
-    try {
+    try{
 
       canvas.requestPointerLock?.()
-        ?.catch(() => {});
+        ?.catch(()=>{});
 
-    } catch {}
+    }catch{}
   };
 
-  $('directoryToggle').onclick = () => {
+  $('directoryToggle').onclick=()=>{
 
-    if (!active && !activity) {
+    if(free()){
 
-      menuOpen = false;
+      menuOpen=false;
 
-      dirOpen = true;
+      dirOpen=true;
 
       clearKeys();
 
@@ -2839,7 +2333,7 @@
     }
   };
 
-  $('comfort').onchange = () => {
+  $('comfort').onchange=()=>
 
     document.body.classList.toggle(
 
@@ -2847,53 +2341,47 @@
 
       $('comfort').checked
     );
-  };
 
-  // ==========================================
-  // BOTONES CONTEXTUALES
-  // ==========================================
+  $('interact').onclick=interact;
 
-  $('interact').onclick = interact;
+  $('prev').onclick=()=>navigate(-1);
 
-  $('prev').onclick = () => navigate(-1);
+  $('next').onclick=()=>navigate(1);
 
-  $('next').onclick = () => navigate(1);
+  $('start').onclick=start;
 
-  $('start').onclick = start;
-
-  $('back').onclick = () => {
+  $('back').onclick=()=>{
 
     closeMenus();
 
-    if (activity) {
+    if(activity)
 
       exitZone();
 
-    } else {
+    else
 
       leave();
-    }
   };
 
-  $('restart').onclick = start;
+  $('restart').onclick=start;
 
-  $('gameView').onclick = () =>
+  $('gameView').onclick=()=>
 
     setCabinet(!cabinet);
 
-  $('exitGame').onclick = stopGame;
+  $('exitGame').onclick=stopGame;
 
-  $('sound').onclick = () => {
+  $('sound').onclick=()=>{
 
-    sound = !sound;
+    sound=!sound;
 
-    $('sound').textContent =
+    $('sound').textContent=
 
       sound
 
-        ? 'Sonido activado'
+        ?'Sonido activado'
 
-        : 'Sonido desactivado';
+        :'Sonido desactivado';
 
     $('sound').setAttribute(
 
@@ -2905,158 +2393,499 @@
     beep();
   };
 
-  $('full').onclick = () => {
+  $('full').onclick=()=>{
 
-    try {
+    try{
 
       (
 
         document.fullscreenElement
 
-          ? document.exitFullscreen()
+          ?document.exitFullscreen()
 
-          : document.documentElement.requestFullscreen?.()
+          :document.documentElement
+            .requestFullscreen?.()
 
-      )?.catch(() => {});
+      )?.catch(()=>{});
 
-    } catch {}
+    }catch{}
   };
 
   // ==========================================
-  // CÁMARA ORBITAL CON COLISIONES
+  // CÁMARA ORBITAL
   // ==========================================
 
-  function orbitEye() {
+  function orbitEye(){
 
-    let {
+    const {
 
-      center: c,
+      center:c,
 
-      yaw: a,
+      yaw:a,
 
-      pitch: p,
+      pitch:p
 
-      radius: r
+    }=orbit;
 
-    } = orbit;
+    let r=orbit.radius;
 
-    let d = [
+    const d=[
 
-      Math.sin(a) * Math.cos(p),
+      Math.sin(a)*Math.cos(p),
 
       Math.sin(p),
 
-      Math.cos(a) * Math.cos(p)
-
+      Math.cos(a)*Math.cos(p)
     ];
 
-    // PAREDES
+    for(const i of [0,2]){
 
-    for (let i of [0, 2]) {
+      if(Math.abs(d[i])>1e-6){
 
-      if (Math.abs(d[i]) > 1e-6) {
-
-        r = Math.min(
+        r=Math.min(
 
           r,
 
-          ((d[i] > 0 ? 8.35 : -8.35) - c[i]) /
-
-          d[i]
+          ((d[i]>0?8.35:-8.35)-c[i])/d[i]
         );
       }
     }
 
-    // TECHO
-
-    r = Math.min(
+    r=Math.min(
 
       r,
 
-      (4.30 - c[1]) / d[1]
+      (4.30-c[1])/d[1]
     );
 
-    // MÁQUINAS
+    for(const m of machines){
 
-    for (let m of machines) {
+      const o=inverse(c,m);
 
-      let o = inverse(c, m);
-
-      let v = sub(
-
-        inverse(add(c, d), m),
-
-        o
+      const v=sub(
+        inverse(add(c,d),m),o
       );
 
-      let t = hitBox(
-
-        o, v,
-
-        ...machineBounds(m)
+      const t=hitBox(
+        o,v,...bounds(m)
       );
 
-      if (t < r) {
-
-        r = Math.max(.5, t - .3);
-      }
+      if(t<r)
+        r=Math.max(.5,t-.3);
     }
 
-    // MOBILIARIO
+    for(const f of furniture){
 
-    for (let q of furniture) {
+      const t=hitBox(
 
-      let t = hitBox(
-
-        c, d,
+        c,d,
 
         [
-
-          q.x - q.w / 2 - .1,
-
+          f.x-f.w/2-.1,
           0,
-
-          q.z - q.d / 2 - .1
-
+          f.z-f.d/2-.1
         ],
 
         [
-
-          q.x + q.w / 2 + .1,
-
-          1.55,
-
-          q.z + q.d / 2 + .1
-
+          f.x+f.w/2+.1,
+          f.h||1.55,
+          f.z+f.d/2+.1
         ]
       );
 
-      if (t < r) {
-
-        r = Math.max(.5, t - .3);
-      }
+      if(t<r)
+        r=Math.max(.5,t-.3);
     }
 
-    return add(c, mul(d, r));
+    return add(c,mul(d,r));
   }
 
   // ==========================================
-  // GEOMETRÍAS DINÁMICAS
+  // CINEMÁTICA: RUTA HASTA LA SALIDA
   // ==========================================
 
-  function replaceMesh(old, g) {
+  function exitPath(start){
 
-    if (!old) return R.mesh(g);
+    const step=.30;
 
-    if (R.gl) {
+    const N=57;
 
-      let gl = R.gl;
+    const toP=(x,z)=>[
+
+      (x-28)*step,
+
+      1.72,
+
+      (z-28)*step
+    ];
+
+    const index=(x,z)=>z*N+x;
+
+    const valid=(x,z)=>
+
+      x>=0&&x<N&&z>=0&&z<N;
+
+    const goal=[28,54];
+
+    const goalId=index(...goal);
+
+    const parent=new Int32Array(N*N);
+
+    parent.fill(-2);
+
+    const queue=[];
+
+    const sx=clamp(
+
+      Math.round(start[0]/step)+28,
+
+      0,N-1
+    );
+
+    const sz=clamp(
+
+      Math.round(start[2]/step)+28,
+
+      0,N-1
+    );
+
+    // Comprobar un trayecto recto.
+
+    const clear=(a,b)=>{
+
+      const d=sub(b,a);
+
+      const n=Math.max(
+
+        1,
+
+        Math.ceil(Math.hypot(...d)/.10)
+      );
+
+      for(let i=0;i<=n;i++){
+
+        if(!canWalk(
+
+          add(a,mul(d,i/n))
+
+        ))return false;
+      }
+
+      return true;
+    };
+
+    // Buscar un punto inicial accesible.
+
+    for(let r=0;r<=3&&!queue.length;r++){
+
+      for(let x=sx-r;x<=sx+r;x++){
+
+        for(let z=sz-r;z<=sz+r;z++){
+
+          if(
+
+            valid(x,z)&&
+
+            clear(start,toP(x,z))
+          ){
+
+            const id=index(x,z);
+
+            parent[id]=-1;
+
+            queue.push(id);
+          }
+        }
+      }
+    }
+
+    // Búsqueda de ruta por cuadrícula.
+
+    for(
+
+      let i=0;
+
+      i<queue.length&&parent[goalId]===-2;
+
+      i++
+    ){
+
+      const id=queue[i];
+
+      const x=id%N;
+
+      const z=Math.floor(id/N);
+
+      for(const [dx,dz] of [
+
+        [1,0],
+
+        [-1,0],
+
+        [0,1],
+
+        [0,-1]
+
+      ]){
+
+        const X=x+dx;
+
+        const Z=z+dz;
+
+        if(!valid(X,Z))continue;
+
+        const q=index(X,Z);
+
+        if(
+
+          parent[q]!==-2||
+
+          !clear(toP(x,z),toP(X,Z))
+        )continue;
+
+        parent[q]=id;
+
+        queue.push(q);
+      }
+    }
+
+    if(parent[goalId]===-2)
+
+      return null;
+
+    const path=[];
+
+    for(let i=goalId;i>=0;i=parent[i]){
+
+      path.push(
+
+        toP(i%N,Math.floor(i/N))
+      );
+    }
+
+    path.reverse();
+
+    // Simplificar esquinas del recorrido.
+
+    const smooth=[];
+
+    let p=start;
+
+    for(let i=0;i<path.length;){
+
+      let j=path.length-1;
+
+      while(j>i&&!clear(p,path[j]))j--;
+
+      smooth.push(path[j]);
+
+      p=path[j];
+
+      i=j+1;
+    }
+
+    smooth.push([0,1.72,8.9]);
+
+    return smooth;
+  }
+
+  // ==========================================
+  // ACTIVACIÓN DE LA CINEMÁTICA
+  // ==========================================
+
+  function beginExit(){
+
+    closeMenus();
+
+    unlock();
+
+    clearKeys();
+
+    panel.hidden=true;
+
+    hand.hidden=true;
+
+    drinkTime=0;
+
+    if(playing)stopGame();
+
+    active=null;
+
+    activity=null;
+
+    mode='cinema';
+
+    const start=walk.pos.slice();
+
+    const path=exitPath(start);
+
+    // Alternativa si no existe ruta libre.
+
+    cinema={
+
+      p:path?start:[0,1.72,7.8],
+
+      path:path||[[0,1.72,8.9]],
+
+      i:0,
+
+      door:0,
+
+      yaw:walk.yaw
+    };
+
+    refresh();
+  }
+
+  function cinematic(dt){
+
+    const c=cinema;
+
+    let q=c.path[c.i];
+
+    if(q){
+
+      let d=sub(q,c.p);
+
+      let dist=Math.hypot(...d);
+
+      if(dist<.08){
+
+        c.i++;
+
+        q=c.path[c.i];
+
+        if(q){
+
+          d=sub(q,c.p);
+
+          dist=Math.hypot(...d);
+        }
+      }
+
+      if(q&&dist>0){
+
+        const dir=norm(d);
+
+        c.p=add(
+
+          c.p,
+
+          mul(
+            dir,
+            Math.min(dist,dt*3.7)
+          )
+        );
+
+        const y=Math.atan2(
+          dir[0],-dir[2]
+        );
+
+        const delta=Math.atan2(
+
+          Math.sin(y-c.yaw),
+
+          Math.cos(y-c.yaw)
+        );
+
+        c.yaw+=delta*(
+
+          1-Math.exp(-dt*7)
+        );
+      }
+    }
+
+    // Abrir automáticamente las puertas.
+
+    if(
+
+      c.p[2]>6.8&&
+
+      Math.abs(c.p[0])<1.6
+    ){
+
+      c.door=Math.min(
+        1,c.door+dt*1.6
+      );
+    }
+
+    // Fundido al atravesar la salida.
+
+    if(
+
+      c.p[2]>8.0&&
+
+      Math.abs(c.p[0])<1.6
+    ){
+
+      secret.fade.style.opacity=String(
+
+        clamp(
+          (c.p[2]-8.0)/.72,
+          0,1
+        )
+      );
+    }
+
+    // Entrar en la web oculta.
+
+    if(c.i>=c.path.length&&!c.navigated){
+
+      c.navigated=true;
+
+      secret.fade.style.opacity='1';
+
+      try{
+
+        sessionStorage.setItem(
+
+          'game101.secret.open',
+
+          '1'
+        );
+
+      }catch{}
+
+      location.assign('./hidden.html');
+    }
+
+    const bob=Math.sin(
+
+      c.p[0]*12+c.p[2]*12
+
+    )*.015;
+
+    const p=add(c.p,[0,bob,0]);
+
+    return [
+
+      p,
+
+      add(p,[
+
+        Math.sin(c.yaw),
+
+        0,
+
+        -Math.cos(c.yaw)
+      ])
+    ];
+  }
+
+  // ==========================================
+  // MODELOS DINÁMICOS
+  // ==========================================
+
+  function replaceMesh(old,g){
+
+    if(!old)return R.mesh(g);
+
+    if(R.gl){
+
+      const gl=R.gl;
 
       gl.bindBuffer(
-
-        gl.ARRAY_BUFFER,
-
-        old.buffer
+        gl.ARRAY_BUFFER,old.buffer
       );
 
       gl.bufferData(
@@ -3068,55 +2897,44 @@
         gl.DYNAMIC_DRAW
       );
 
-      old.count = g.data.length / 12;
+      old.count=g.data.length/12;
 
-    } else {
+    }else{
 
-      let m = R.mesh(g);
+      const m=R.mesh(g);
 
       R.meshes.pop();
 
-      old.triangles = m.triangles;
+      old.triangles=m.triangles;
     }
 
     return old;
   }
 
   // ==========================================
-  // BUCLE PRINCIPAL DE GAME 101
+  // BUCLE PRINCIPAL
   // ==========================================
 
-  function animate(t) {
+  function animate(t){
 
-    let dt = last
+    const dt=last
 
-      ? Math.min(.08, (t - last) / 1000)
+      ?Math.min(.08,(t-last)/1000)
 
-      : .016;
+      :.016;
 
-    last = t;
+    last=t;
 
-    frame++;
-
-    let k = keys();
+    const k=keys();
 
     pulse.clear();
 
-    // ========================================
     // FUTUROS VIDEOJUEGOS
-    // ========================================
 
-    if (playing) {
+    if(playing){
 
       spec().update(
-
-        playing,
-
-        dt,
-
-        k,
-
-        beep
+        playing,dt,k,beep
       );
 
       spec().draw(
@@ -3126,7 +2944,7 @@
         playing
       );
 
-      if (!cabinet) {
+      if(!cabinet){
 
         requestAnimationFrame(animate);
 
@@ -3137,515 +2955,398 @@
 
         .getContext('2d')
 
-        .drawImage(play, 0, 0);
+        .drawImage(play,0,0);
 
       R.update(active.screen);
     }
+
+    // Física del papel.
+
+    secret.step(dt);
 
     let dest;
 
     let look;
 
-    let desired = 1.35;
+    let desired=1.35;
 
-    // ========================================
-    // VISTA ORBITAL
-    // ========================================
+    // CINEMÁTICA
 
-    if (mode === 'orbit') {
+    if(mode==='cinema'){
 
-      dest = orbitEye();
+      [dest,look]=cinematic(dt);
 
-      look = orbit.center;
+      desired=1.12;
 
-      desired =
+    // VISTA LIBRE
 
-        innerWidth / innerHeight < .85
+    }else if(mode==='orbit'){
 
-          ? 1.5
+      dest=orbitEye();
 
-          : 1.35;
+      look=orbit.center;
 
-    // ========================================
+      desired=
+
+        innerWidth/innerHeight<.85
+
+          ?1.5
+
+          :1.35;
+
     // PRIMERA PERSONA
-    // ========================================
 
-    } else if (mode === 'walk') {
+    }else if(mode==='walk'){
 
-      let f = [
+      const f=[
 
         Math.sin(walk.yaw),
 
         0,
 
         -Math.cos(walk.yaw)
-
       ];
 
-      let r = [
+      const r=[
 
         Math.cos(walk.yaw),
 
         0,
 
         Math.sin(walk.yaw)
-
       ];
 
-      // TECLADO Y JOYSTICK ANALÓGICO
+      let a=
 
-      let a =
+        +(k.has('w')||k.has('arrowup'))-
 
-        +(k.has('w') || k.has('arrowup')) -
-
-        +(k.has('s') || k.has('arrowdown')) -
+        +(k.has('s')||k.has('arrowdown'))-
 
         joy[1];
 
-      let b =
+      let b=
 
-        +(k.has('d') || k.has('arrowright')) -
+        +(k.has('d')||k.has('arrowright'))-
 
-        +(k.has('a') || k.has('arrowleft')) +
+        +(k.has('a')||k.has('arrowleft'))+
 
         joy[0];
 
-      // PAUSAR MOVIMIENTO EN MENÚS
+      if(menuOpen||dirOpen){
 
-      if (menuOpen || dirOpen) {
+        a=b=0;
 
-        a = 0;
-
-        b = 0;
-
-        velocity = [0, 0, 0];
+        velocity=[0,0,0];
       }
 
-      // DIRECCIÓN DE MOVIMIENTO
-
-      let input = add(
-
-        mul(f, a),
-
-        mul(r, b)
+      const input=add(
+        mul(f,a),mul(r,b)
       );
 
-      let strength = Math.min(
+      const speed=
 
-        1,
+        Math.min(
+          1,Math.hypot(...input)
+        )*
 
-        Math.hypot(...input)
-      );
+        (k.has('shift')?4.8:2.8);
 
-      // CAMINAR O CORRER
-
-      let desiredVelocity = mul(
-
-        norm(input),
-
-        strength *
-
-        (k.has('shift') ? 4.8 : 2.8)
-      );
-
-      // ACELERACIÓN Y DESACELERACIÓN
-
-      velocity = mix(
+      velocity=mix(
 
         velocity,
 
-        desiredVelocity,
+        mul(norm(input),speed),
 
-        1 - Math.exp(-dt * 12)
+        1-Math.exp(-dt*12)
       );
 
-      let old = walk.pos.slice();
+      const old=walk.pos.slice();
 
-      // MOVIMIENTO CON COLISIONES
+      for(const i of [0,2]){
 
-      for (let i of [0, 2]) {
+        const q=walk.pos.slice();
 
-        let q = walk.pos.slice();
+        q[i]+=velocity[i]*dt;
 
-        q[i] += velocity[i] * dt;
+        if(canWalk(q))
 
-        if (canWalk(q)) {
+          walk.pos=q;
 
-          walk.pos = q;
+        else
 
-        } else {
-
-          velocity[i] = 0;
-        }
+          velocity[i]=0;
       }
 
-      // DISTANCIA RECORRIDA
+      const dist=Math.hypot(
 
-      let traveled = Math.hypot(
-
-        ...sub(walk.pos, old)
+        ...sub(walk.pos,old)
       );
 
-      stride += traveled * 6;
+      stride+=dist*6;
 
-      stepClock += traveled;
+      steps+=dist;
 
-      // SONIDO DE PASOS
+      if(steps>.75){
 
-      if (stepClock > .75) {
-
-        stepClock = 0;
+        steps=0;
 
         footstep();
       }
-
-      // ANIMACIÓN DE MANOS
 
       hands.classList.toggle(
 
         'moving',
 
-        traveled > .001
+        dist>.001
       );
 
-      // BALANCEO DE CÁMARA
-
-      dest = add(walk.pos, [
+      dest=add(walk.pos,[
 
         0,
 
         $('comfort').checked
 
-          ? 0
+          ?0
 
-          : Math.sin(stride) *
+          :Math.sin(stride)*
 
-            Math.min(.025, traveled * .5),
+            Math.min(.025,dist*.5),
 
         0
-
       ]);
 
-      look = add(dest, [
+      look=add(dest,[
 
-        Math.sin(walk.yaw) *
-
-          Math.cos(walk.pitch),
+        Math.sin(walk.yaw)*Math.cos(walk.pitch),
 
         Math.sin(walk.pitch),
 
-        -Math.cos(walk.yaw) *
-
-          Math.cos(walk.pitch)
-
+        -Math.cos(walk.yaw)*Math.cos(walk.pitch)
       ]);
 
-      desired = 1.23;
+      desired=1.23;
 
-    // ========================================
     // ZONAS INTERACTIVAS
-    // ========================================
 
-    } else if (activity) {
+    }else if(activity){
 
-      let z = activity;
+      if(activity.kind==='seat'){
 
-      // SENTADO
+        dest=transform(
 
-      if (z.kind === 'seat') {
+          [0,1.12,.32],
 
-        dest = transform(
-
-          [0, 1.12, .32],
-
-          z
+          activity
         );
 
-        look = transform([
+        look=transform([
 
-          Math.sin(seatYaw) * 3,
+          Math.sin(seatYaw)*3,
 
           1.36,
 
-          Math.cos(seatYaw) * 3
+          Math.cos(seatYaw)*3
 
-        ], z);
+        ],activity);
 
-        desired = 1.18;
+        desired=1.18;
 
-      // FUTBOLÍN O BILLAR
+      }else{
 
-      } else {
+        dest=transform(
 
-        dest = transform(
+          [0,2.4,2.6],
 
-          [0, 2.4, 2.6],
-
-          z
+          activity
         );
 
-        look = transform(
+        look=transform(
 
-          [0, 1.1, 0],
+          [0,1.1,0],
 
-          z
+          activity
         );
 
-        desired = .99;
+        desired=.99;
       }
 
-    // ========================================
-    // MÁQUINAS Y SIMULADORES
-    // ========================================
+    // MÁQUINAS
 
-    } else {
+    }else if(active){
 
-      let m = active;
+      if(active.kind){
 
-      if (m.kind) {
+        dest=transform(
 
-        dest = transform(
+          [0,1.45,.86],
 
-          [0, 1.45, .86],
-
-          m
+          active
         );
 
-        look = transform(
+        look=transform(
 
-          [0, 1.7, -.7],
+          [0,1.7,-.7],
 
-          m
+          active
         );
 
-        desired = 1.12;
+        desired=1.12;
 
-      } else {
+      }else{
 
-        let portrait =
+        const portrait=
 
-          innerWidth / innerHeight < .85;
+          innerWidth/innerHeight<.85;
 
-        dest = transform(
+        dest=transform(
 
-          [0, 2.07, portrait ? 4.1 : 3.05],
+          [0,2.07,portrait?4.1:3.05],
 
-          m
+          active
         );
 
-        look = transform(
+        look=transform(
 
-          [0, 1.96, .5],
+          [0,1.96,.5],
 
-          m
+          active
         );
 
-        desired = portrait ? 1.22 : 1.02;
+        desired=portrait?1.22:1.02;
       }
     }
 
-    // ========================================
     // TRANSICIONES DE CÁMARA
-    // ========================================
 
-    let f = 1 - Math.exp(-dt * 6);
+    const smooth=1-Math.exp(-dt*6);
 
-    eye =
+    const instant=
 
-      mode === 'walk'
+      mode==='walk'||mode==='cinema';
 
-        ? dest.slice()
+    eye=instant
 
-        : mix(eye, dest, f);
+      ?dest.slice()
 
-    // EVITAR CÁMARA DENTRO DE MÁQUINAS
+      :mix(eye,dest,smooth);
 
-    if (
+    target=instant
 
-      mode !== 'zone' &&
+      ?look.slice()
 
-      !active &&
+      :mix(target,look,smooth);
 
-      machines.some(m => {
+    if(mode!=='cinema'){
 
-        let q = inverse(eye, m);
+      eye[0]=clamp(
+        eye[0],-8.35,8.35
+      );
 
-        let [a, b] = machineBounds(m);
+      eye[1]=clamp(
+        eye[1],1.05,4.30
+      );
 
-        return q.every((v, i) =>
-
-          v > a[i] && v < b[i]
-        );
-      })
-
-    ) {
-
-      eye = dest.slice();
+      eye[2]=clamp(
+        eye[2],-8.35,8.35
+      );
     }
 
-    // LÍMITES DE LA SALA
+    if(Math.hypot(...sub(target,eye))<.08)
 
-    eye[0] = clamp(
-      eye[0], -8.35, 8.35
-    );
+      target=look.slice();
 
-    eye[1] = clamp(
-      eye[1], 1.05, 4.30
-    );
+    fov+=(desired-fov)*smooth;
 
-    eye[2] = clamp(
-      eye[2], -8.35, 8.35
-    );
-
-    target =
-
-      mode === 'walk'
-
-        ? look.slice()
-
-        : mix(target, look, f);
-
-    if (
-
-      Math.hypot(...sub(target, eye)) < .08
-
-    ) {
-
-      target = look.slice();
-    }
-
-    fov += (desired - fov) * f;
-
-    // ========================================
     // ANIMACIÓN DE BEBER
-    // ========================================
 
-    if (
+    if(
 
-      drinkTime > 0 &&
+      drinkTime>0&&
 
-      (drinkTime -= dt) <= 0
+      (drinkTime-=dt)<=0
+    ){
 
-    ) {
+      hand.hidden=true;
 
-      hand.hidden = true;
-
-      drinkTime = 0;
+      drinkTime=0;
     }
 
-    // ========================================
-    // FÍSICA DE LAS INSTALACIONES
-    // ========================================
+    // ANIMACIONES Y FÍSICA
 
     LIFE.physics(dt);
 
-    crowdClock += dt;
+    crowdClock+=dt;
 
-    tableClock += dt;
+    tableClock+=dt;
 
-    // ========================================
-    // VISITANTES AUTÓNOMOS
-    // ========================================
+    if(
 
-    if (
+      !crowdMesh||
 
-      !crowdMesh ||
+      crowdClock>(R.gl?.09:.25)
+    ){
 
-      crowdClock > (R.gl ? .09 : .25)
+      const g=new Geometry();
 
-    ) {
+      LIFE.crowd(g,crowdClock);
 
-      let g = new Geometry();
+      crowdClock=0;
 
-      LIFE.crowd(g, crowdClock);
-
-      crowdClock = 0;
-
-      crowdMesh = replaceMesh(
-
-        crowdMesh,
-
-        g
+      crowdMesh=replaceMesh(
+        crowdMesh,g
       );
     }
 
-    // ========================================
-    // ELEMENTOS MÓVILES
-    // ========================================
+    if(
 
-    if (
+      !tableMesh||
 
-      !tableMesh ||
+      tableClock>(R.gl?.055:.15)
+    ){
 
-      tableClock > (R.gl ? .055 : .15)
-
-    ) {
-
-      let g = new Geometry();
+      const g=new Geometry();
 
       LIFE.tables(g);
 
-      tableClock = 0;
+      tableClock=0;
 
-      tableMesh = replaceMesh(
-
-        tableMesh,
-
-        g
+      tableMesh=replaceMesh(
+        tableMesh,g
       );
     }
 
-    // ========================================
-    // NUEVO INDICADOR DE INTERACCIÓN
-    // ========================================
+    // INDICADORES CONTEXTUALES
 
-    if (
+    const ready=
 
-      mode === 'walk' &&
+      exploring()&&!!aimed();
 
-      !menuOpen &&
-
-      !dirOpen
-
-    ) {
-
-      let ready = !!aimed();
-
-      $('cross').classList.toggle(
-
-        'ready',
-
-        ready
-      );
-
-      $('interact').classList.toggle(
-
-        'ready',
-
-        ready
-      );
-
-      $('interact').disabled = !ready;
-
-    } else {
-
-      $('cross').classList.remove('ready');
-
-      $('interact').classList.remove('ready');
-    }
-
-    // ========================================
-    // RENDERIZAR ESCENARIO
-    // ========================================
-
-    R.draw(
-
-      eye,
-
-      target,
-
-      fov
+    $('cross').classList.toggle(
+      'ready',ready
     );
+
+    $('interact').classList.toggle(
+      'ready',ready
+    );
+
+    $('interact').disabled=!ready;
+
+    hands.hidden=
+
+      !exploring()||secret.isHeld();
+
+    // Papel, interruptor y puertas.
+
+    secret.draw(
+
+      dt,
+
+      exploring(),
+
+      cinema?.door||0
+    );
+
+    R.draw(eye,target,fov);
 
     requestAnimationFrame(animate);
   }
@@ -3654,27 +3355,31 @@
   // INICIAR GAME 101
   // ==========================================
 
+  window.addEventListener('pageshow',e=>{
+
+    if(e.persisted&&mode==='cinema')
+
+      location.reload();
+  });
+
   refresh();
 
   requestAnimationFrame(animate);
 
-  // ==========================================
   // FUNCIONAMIENTO OFFLINE
-  // ==========================================
 
-  if (
+  if(
 
-    'serviceWorker' in navigator &&
+    'serviceWorker' in navigator&&
 
-    location.protocol !== 'file:'
-
-  ) {
+    location.protocol!=='file:'
+  ){
 
     navigator.serviceWorker
 
       .register('./sw.js')
 
-      .catch(() => {});
+      .catch(()=>{});
   }
 
 })();
