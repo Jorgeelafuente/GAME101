@@ -1,10 +1,15 @@
-/* GAME 101 V0.4 - Funcionamiento offline */
+/* ==========================================
+
+   GAME 101 V0.5
+   FUNCIONAMIENTO OFFLINE
+
+========================================== */
 
 'use strict';
 
-const CACHE='game101-v04-2';
+const CACHE = 'game101-v05-1';
 
-const FILES=[
+const FILES = [
 
   './',
 
@@ -18,63 +23,63 @@ const FILES=[
 
   './games.js',
 
-  './extras.js',
-
-  './racing.js',
-
   './scene04.js',
 
   './world.js',
 
   './sw.js'
+
 ];
 
 // ==========================================
-// INSTALACIÓN DE LA NUEVA VERSIÓN
+// INSTALAR NUEVA VERSIÓN
 // ==========================================
 
-self.addEventListener('install',e=>{
+self.addEventListener('install', e => {
 
   e.waitUntil(
 
     caches.open(CACHE)
 
-      .then(c=>c.addAll(
+      .then(c => c.addAll(
 
-        FILES.map(file=>
+        FILES.map(file =>
 
-          new Request(file,{
-            cache:'reload'
+          new Request(file, {
+
+            cache: 'reload'
+
           })
         )
       ))
 
-      .then(()=>self.skipWaiting())
+      .then(() => self.skipWaiting())
   );
 });
 
 // ==========================================
-// ELIMINAR VERSIONES ANTERIORES
+// ELIMINAR CACHÉS ANTIGUAS
 // ==========================================
 
-self.addEventListener('activate',e=>{
+self.addEventListener('activate', e => {
 
   e.waitUntil(
 
     caches.keys()
 
-      .then(keys=>Promise.all(
+      .then(keys => Promise.all(
 
-        keys.filter(k=>
+        keys.filter(k =>
 
-          k.startsWith('game101-')&&
+          k.startsWith('game101-') &&
 
-          k!==CACHE
+          k !== CACHE
 
-        ).map(k=>caches.delete(k))
+        ).map(k => caches.delete(k))
+
       ))
 
-      .then(()=>self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
@@ -82,33 +87,44 @@ self.addEventListener('activate',e=>{
 // CARGA DE ARCHIVOS
 // ==========================================
 
-self.addEventListener('fetch',e=>{
+self.addEventListener('fetch', e => {
 
-  if(
+  const url = new URL(e.request.url);
 
-    e.request.method!=='GET'||
+  if (
 
-    new URL(e.request.url).origin!==location.origin
+    e.request.method !== 'GET' ||
 
-  )return;
+    url.origin !== location.origin ||
+
+    !url.href.startsWith(self.registration.scope)
+
+  ) return;
 
   e.respondWith(
 
-    caches.match(e.request)
+    caches.open(CACHE)
 
-      .then(hit=>
+      .then(cache =>
 
-        hit||
+        cache.match(e.request)
 
-        fetch(e.request)
+          .then(hit =>
 
-          .catch(()=>
+            hit ||
 
-            e.request.mode==='navigate'
+            fetch(e.request)
 
-              ?caches.match('./index.html')
+              .catch(() =>
 
-              :Response.error()
+                e.request.mode === 'navigate'
+
+                  ? cache.match('./index.html')
+                      .then(page => page || Response.error())
+
+                  : Response.error()
+
+              )
           )
       )
   );
