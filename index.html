@@ -1,8 +1,6 @@
 <!doctype html>
 <html lang="es">
-
 <head>
-
   <meta charset="utf-8">
 
   <meta name="viewport"
@@ -15,6 +13,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="life.css">
   <link rel="stylesheet" href="hud06.css">
+  <link rel="stylesheet" href="room07.css">
 
 </head>
 
@@ -24,16 +23,11 @@
     aria-label="Salón recreativo">
   </canvas>
 
-  <!-- INTERFAZ PRINCIPAL -->
-
   <header>
 
     <div class="brand">
-
       GAME <i>101</i>
-
       <small>ARCADE LIFE</small>
-
     </div>
 
     <nav>
@@ -57,8 +51,6 @@
     </nav>
 
   </header>
-
-  <!-- MENÚ DE OPCIONES -->
 
   <aside id="settings" class="panel" hidden>
 
@@ -108,15 +100,14 @@
     <small>
 
       WASD / flechas · Mayús correr ·
-      E interactuar · V cámara · Esc volver.
+      E interactuar · Espacio lanzar ·
+      V cámara · Esc volver.
 
       En móvil: joystick y arrastrar para mirar.
 
     </small>
 
   </aside>
-
-  <!-- DIRECTORIO -->
 
   <aside id="directory" class="panel" hidden>
 
@@ -126,11 +117,7 @@
 
   </aside>
 
-  <!-- PUNTO DE MIRA -->
-
   <div id="cross" aria-hidden="true"></div>
-
-  <!-- CONTROLES DEL SALÓN -->
 
   <div id="walkControls">
 
@@ -145,14 +132,10 @@
       class="hudIcon"
       aria-label="Interactuar"
       title="Interactuar">
-
       ✋
-
     </button>
 
   </div>
-
-  <!-- CONTROLES DE FUTUROS JUEGOS -->
 
   <section id="cabUI" hidden>
 
@@ -206,9 +189,7 @@
   </section>
 
   <footer>
-
     <span id="quality"></span>
-
   </footer>
 
   <div id="error" class="panel" hidden>
@@ -218,31 +199,17 @@
 
   </div>
 
-  <!-- MOTOR GRÁFICO -->
-
   <script src="engine.js" defer></script>
-
-  <!-- REGISTRO DE VIDEOJUEGOS -->
 
   <script src="games.js" defer></script>
 
-  <!--
-
-    FUTUROS VIDEOJUEGOS ORIGINALES
-
-    Los archivos de nuestros videojuegos
-    se cargarán aquí.
-
-  -->
-
-  <!-- ESCENARIO -->
+  <!-- Cargar aquí los futuros juegos originales. -->
 
   <script src="scene04.js" defer></script>
 
-  <!-- CONTROL GENERAL -->
+  <script src="room07.js" defer></script>
 
   <script src="world.js" defer></script>
 
 </body>
-
 </html>
