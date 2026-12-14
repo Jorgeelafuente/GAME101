@@ -1,79 +1,73 @@
-/* GAME 101 V0.4 - Arcade Life
-   Cámaras, interacción y controles
-*/
+/* ==========================================
+
+   GAME 101 V0.5 - ARCADE LIFE
+
+   Motor general del salón.
+   Cámaras, movimiento, interacciones.
+   Preparado para videojuegos originales.
+
+========================================== */
 
 'use strict';
 
-(()=>{
+(() => {
 
-  const $=id=>document.getElementById(id);
+  const $ = id => document.getElementById(id);
 
-  const E=G101;
+  const E = G101;
 
   const {
-    Geometry,
-    add,
-    sub,
-    mul,
-    norm,
-    mix,
-    clamp,
-    transform,
-    inverse,
-    ray,
-    hitBox
-  }=E;
+    Geometry, add, sub, mul, norm,
+    mix, clamp, transform, inverse,
+    ray, hitBox
+  } = E;
 
-  let canvas=$('scene');
-
+  let canvas = $('scene');
   let R;
 
   // ==========================================
-  // INICIAR MOTOR GRÁFICO
+  // MOTOR GRÁFICO
   // ==========================================
 
-  try{
+  try {
 
-    R=new E.Renderer(canvas);
+    R = new E.Renderer(canvas);
 
-  }catch{
+  } catch {
 
-    let c=canvas.cloneNode();
+    let c = canvas.cloneNode();
 
     canvas.replaceWith(c);
+    canvas = c;
 
-    canvas=c;
+    try {
 
-    try{
+      R = new E.SoftwareRenderer(canvas);
 
-      R=new E.SoftwareRenderer(canvas);
+    } catch {
 
-    }catch{
-
-      $('error').hidden=false;
-
+      $('error').hidden = false;
       return;
     }
   }
 
-  $('quality').textContent=
-    (R.gl?'WEBGL':'CANVAS')+' / V0.4';
+  $('quality').textContent =
+    (R.gl ? 'WEBGL' : 'CANVAS') + ' / V0.5';
 
   // ==========================================
-  // JUGADORES Y CONTROLES
+  // CONTROLES GENERALES
   // ==========================================
 
-  const P=[
-
+  const P = [
     '#50f5e5',
     '#ff638f',
     '#ffcf69',
     '#ac87ff'
   ];
 
-  const K=[
+  const K = [
 
-    ['a','d','w','s'],
+    ['a', 'd', 'w', 's'],
 
     [
       'arrowleft',
@@ -82,87 +76,56 @@
       'arrowdown'
     ],
 
-    ['j','l','i','k'],
+    ['j', 'l', 'i', 'k'],
 
-    ['f','h','t','g']
+    ['f', 'h', 't', 'g']
+
   ];
 
   // ==========================================
-  // CONFIGURACIÓN DE LAS SIETE MÁQUINAS
+  // CONFIGURACIÓN DE LAS ESTACIONES
   // ==========================================
 
-  const machines=[
+  const machines = [
 
     [
-      'SOLO',
-      '1P',
-      '#38e8e3',
-      -4.7,-6.3,0,1.75,
-
-      'breaker memory meteor1 reflex1'
+      'SOLO', '1P', '#38e8e3',
+      -4.7, -6.3, 0, 1.75
     ],
 
     [
-      'DUO',
-      '2P',
-      '#69ed9a',
-      0,-6.3,0,2.05,
-
-      'defense ttt reflex2 turbo2 meteor2 quiz2'
+      'DUO', '2P', '#69ed9a',
+      0, -6.3, 0, 2.05
     ],
 
     [
-      'TRIO',
-      '3P',
-      '#ffce66',
-      4.7,-6.3,0,2.3,
-
-      'sprint reflex3 turbo3 meteor3 quiz3 bomb3 spy3 mime3 taboo3'
+      'TRIO', '3P', '#ffce66',
+      4.7, -6.3, 0, 2.3
     ],
 
     [
-      'PARTY',
-      '4P',
-      '#b08aff',
-      -7.9,-.2,Math.PI/2,2.5,
-
-      'arena reflex4 turbo4 meteor4 quiz4 bomb4 spy4 mime4 taboo4'
+      'PARTY', '4P', '#b08aff',
+      -7.9, -.2, Math.PI / 2, 2.5
     ],
 
     [
-      'BATTLE',
-      'VS',
-      '#ff639b',
-      7.9,-.2,-Math.PI/2,2,
-
-      'pong ttt reflex2 turbo2 meteor2'
+      'BATTLE', 'VS', '#ff639b',
+      7.9, -.2, -Math.PI / 2, 2
     ],
 
     [
-      'CAR CLUB',
-      'CAR',
-      '#ff935e',
-      -7.3,-3.6,Math.PI/2,1.85,
-
-      'carTraffic carSlalom',
-
-      'car'
+      'CAR CLUB', 'CAR', '#ff935e',
+      -7.3, -3.6, Math.PI / 2,
+      1.85, 'car'
     ],
 
     [
-      'MOTO CLUB',
-      'MOTO',
-      '#61d8fc',
-      7.3,-3.6,-Math.PI/2,1.85,
-
-      'bikeTraffic bikeSlalom',
-
-      'bike'
+      'MOTO CLUB', 'MOTO', '#61d8fc',
+      7.3, -3.6, -Math.PI / 2,
+      1.85, 'bike'
     ]
 
-  ].map(([
-    name,tag,c,x,z,rot,w,games,kind
-  ])=>({
+  ].map(([name, tag, c, x, z, rot, w, kind]) => ({
 
     name,
     tag,
@@ -171,113 +134,102 @@
     z,
     rot,
     w,
-
-    games:games.split(' '),
-
     kind,
 
-    index:0
+    index: 0,
+
+    games: GAME101.forStation(
+      kind ? tag : name
+    )
+
   }));
 
   // ==========================================
-  // TEXTURAS GENERADAS MEDIANTE CÓDIGO
+  // TEXTURAS
   // ==========================================
 
-  function text(c,s,x,y,n,col='#fff'){
+  function text(c, s, x, y, n, col = '#fff') {
 
-    c.font=`900 ${n}px system-ui`;
+    c.font = `900 ${n}px system-ui`;
 
-    c.textAlign='center';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = col;
 
-    c.textBaseline='middle';
-
-    c.fillStyle=col;
-
-    c.fillText(s,x,y);
+    c.fillText(s, x, y);
   }
 
   function texture(
-    m,x,y,z,w,h,title,sub,col,layer=3
-  ){
+    m, x, y, z, w, h,
+    title, sub, col, layer = 3
+  ) {
 
-    let c=document.createElement('canvas');
+    let c = document.createElement('canvas');
 
-    c.width=640;
+    c.width = 640;
+    c.height = 360;
 
-    c.height=360;
+    let ctx = c.getContext('2d');
 
-    let ctx=c.getContext('2d');
-
-    let g=ctx.createLinearGradient(
-      0,0,640,360
+    let g = ctx.createLinearGradient(
+      0, 0, 640, 360
     );
 
-    g.addColorStop(0,'#273b50');
+    g.addColorStop(0, '#273b50');
+    g.addColorStop(.55, '#101827');
+    g.addColorStop(1, '#080d17');
 
-    g.addColorStop(.55,'#101827');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 640, 360);
 
-    g.addColorStop(1,'#080d17');
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 7;
 
-    ctx.fillStyle=g;
+    ctx.strokeRect(12, 12, 616, 336);
 
-    ctx.fillRect(0,0,640,360);
+    for (let i = 0; i < 8; i++) {
 
-    ctx.strokeStyle=col;
-
-    ctx.lineWidth=7;
-
-    ctx.strokeRect(12,12,616,336);
-
-    for(let i=0;i<8;i++){
-
-      ctx.strokeStyle=col+'44';
+      ctx.strokeStyle = col + '44';
 
       ctx.beginPath();
 
-      ctx.moveTo(i*100-200,360);
-
-      ctx.lineTo(i*100+80,0);
+      ctx.moveTo(i * 100 - 200, 360);
+      ctx.lineTo(i * 100 + 80, 0);
 
       ctx.stroke();
     }
 
-    ctx.shadowColor=col;
-
-    ctx.shadowBlur=15;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 15;
 
     text(
-      ctx,
-      title,
-      320,145,
-      title.length>13?47:70,
+      ctx, title,
+      320, 145,
+      title.length > 13 ? 47 : 70,
       col
     );
 
-    ctx.shadowBlur=0;
+    ctx.shadowBlur = 0;
 
-    text(
-      ctx,sub,
-      320,248,27
-    );
+    text(ctx, sub, 320, 248, 27);
 
-    let a=new Geometry();
+    let a = new Geometry();
 
-    a.place=m;
+    a.place = m;
+    a.layer = layer;
 
-    a.layer=layer;
+    a.plane(x, y, z, w, h);
 
-    a.plane(x,y,z,w,h);
-
-    return R.mesh(a,c);
+    return R.mesh(a, c);
   }
 
   // ==========================================
-  // CONSTRUIR SALÓN
+  // CONSTRUIR ENTORNO
   // ==========================================
 
-  let geo=new Geometry();
+  let geo = new Geometry();
 
-  let furniture=[];
+  let furniture = [];
 
   LIFE.build(
     geo,
@@ -289,120 +241,110 @@
   R.mesh(geo);
 
   // ==========================================
-  // ESTADO GENERAL
+  // ESTADO DEL SALÓN
   // ==========================================
 
-  let mode='orbit';
+  let mode = 'orbit';
+  let returnMode = 'orbit';
 
-  let returnMode='orbit';
+  let active = null;
+  let playing = null;
+  let activity = null;
 
-  let active=null;
-
-  let playing=null;
-
-  let activity=null;
-
-  let dirOpen=
+  let dirOpen =
     !matchMedia('(pointer:coarse)').matches;
 
-  let sound=false;
+  let sound = false;
+  let audio = null;
+  let cabinet = false;
 
-  let audio=null;
+  let orbit = {
 
-  let cabinet=false;
+    yaw: 0,
+    pitch: .25,
+    radius: 8.7,
 
-  // CÁMARA ORBITAL
+    center: [0, 1.75, -.7]
 
-  let orbit={
-
-    yaw:0,
-
-    pitch:.25,
-
-    radius:8.7,
-
-    center:[0,1.75,-.7]
   };
 
-  // PRIMERA PERSONA
+  let walk = {
 
-  let walk={
+    pos: [0, 1.72, 6.6],
 
-    pos:[0,1.72,6.6],
+    yaw: 0,
+    pitch: 0
 
-    yaw:0,
-
-    pitch:0
   };
 
-  let eye=[0,4,8];
+  let eye = [0, 4, 8];
 
-  let target=orbit.center.slice();
+  let target = orbit.center.slice();
 
-  let fov=1.35;
+  let fov = 1.35;
 
-  let keyboard=new Set();
+  let keyboard = new Set();
 
-  let held=new Map();
+  let held = new Map();
 
-  let pulse=new Set();
+  let pulse = new Set();
 
-  let pointers=new Map();
+  let pointers = new Map();
 
-  let gesture=null;
+  let gesture = null;
 
-  let last=0;
+  let last = 0;
+  let frame = 0;
 
-  let frame=0;
+  let crowdClock = 0;
+  let tableClock = 0;
 
-  let crowdClock=0;
+  let crowdMesh = null;
+  let tableMesh = null;
 
-  let tableClock=0;
+  let drinkTime = 0;
+  let seatYaw = 0;
 
-  let crowdMesh=null;
+  // VIDEOJUEGO SELECCIONADO
 
-  let tableMesh=null;
+  const spec = () =>
 
-  let drinkTime=0;
-
-  let seatYaw=0;
-
-  const spec=()=>active
-
-    ?GAMES[active.games[active.index]]
-
-    :null;
+    active
+      ? GAME101.get(
+          active.games[active.index]
+        )
+      : null;
 
   // ==========================================
-  // SONIDOS ELECTRÓNICOS
+  // SISTEMA DE SONIDO
   // ==========================================
 
-  function beep(freq=450){
+  function beep(freq = 450) {
 
-    if(!sound)
-      return;
+    if (!sound) return;
 
-    try{
+    try {
 
-      audio??=new AudioContext();
+      audio ??= new AudioContext();
 
       audio.resume();
 
-      let o=audio.createOscillator();
+      let o = audio.createOscillator();
 
-      let g=audio.createGain();
+      let g = audio.createGain();
 
-      o.type='triangle';
+      o.type = 'triangle';
 
-      o.frequency.value=freq;
+      o.frequency.value = freq;
 
       g.gain.setValueAtTime(
-        .035,audio.currentTime
+        .035,
+        audio.currentTime
       );
 
       g.gain.exponentialRampToValueAtTime(
         .001,
-        audio.currentTime+.09
+        audio.currentTime + .09
       );
 
       o.connect(g);
@@ -411,31 +353,29 @@
 
       o.start();
 
-      o.stop(audio.currentTime+.1);
+      o.stop(audio.currentTime + .1);
 
-    }catch{}
+    } catch {}
   }
 
   // ==========================================
-  // GESTIÓN DE TECLAS
+  // SISTEMA DE TECLAS
   // ==========================================
 
-  function clearKeys(){
+  function clearKeys() {
 
     keyboard.clear();
-
     held.clear();
-
     pulse.clear();
 
     document.querySelectorAll('.pressed')
 
-      .forEach(b=>
+      .forEach(b =>
         b.classList.remove('pressed')
       );
   }
 
-  function keys(){
+  function keys() {
 
     return new Set([
 
@@ -443,73 +383,111 @@
 
       ...Array.from(
         held.values(),
-        v=>v.key
+        v => v.key
       ),
 
       ...pulse
+
     ]);
   }
 
   // ==========================================
-  // MENÚ DE LAS RECREATIVAS
+  // PANTALLAS DE LAS MÁQUINAS
   // ==========================================
 
-  function screen(m){
+  function screen(m) {
 
-    let ctx=m.screen.canvas.getContext('2d');
+    let ctx = m.screen.canvas.getContext('2d');
 
-    ctx.fillStyle='#081321';
+    ctx.fillStyle = '#081321';
 
-    ctx.fillRect(0,0,640,360);
+    ctx.fillRect(0, 0, 640, 360);
 
-    ctx.fillStyle=m.c;
+    ctx.fillStyle = m.c;
 
-    ctx.fillRect(0,0,640,8);
+    ctx.fillRect(0, 0, 640, 8);
 
     text(
       ctx,
-      m.name+' / SELECT GAME',
-      320,34,25,m.c
+      m.name + ' / SELECT GAME',
+      320, 34, 25, m.c
     );
 
-    let start=clamp(
+    // MÁQUINA SIN VIDEOJUEGOS
 
-      m.index-2,
+    if (!m.games.length) {
+
+      text(
+        ctx,
+        'GAME 101',
+        320, 105, 42, m.c
+      );
+
+      text(
+        ctx,
+        'SIN JUEGOS INSTALADOS',
+        320, 190, 28
+      );
+
+      text(
+        ctx,
+        'Preparada para nuevos titulos',
+        320, 238, 20, '#9fb5cb'
+      );
+
+      text(
+        ctx,
+        'FREE PLAY / PROXIMAMENTE',
+        320, 330, 16, m.c
+      );
+
+      R.update(m.screen);
+
+      return;
+    }
+
+    // CATÁLOGO DE FUTUROS VIDEOJUEGOS
+
+    let start = clamp(
+
+      m.index - 2,
 
       0,
 
-      Math.max(0,m.games.length-5)
+      Math.max(0, m.games.length - 5)
+
     );
 
-    m.games.slice(start,start+5)
+    m.games.slice(start, start + 5)
 
-      .forEach((id,j)=>{
+      .forEach((id, j) => {
 
-        let sel=start+j===m.index;
+        let sel = start + j === m.index;
 
-        ctx.fillStyle=sel
+        ctx.fillStyle = sel
 
-          ?'#34556b'
-
-          :'#15283d';
+          ? '#34556b'
+          : '#15283d';
 
         ctx.fillRect(
-          25,60+j*51,590,46
+          25, 60 + j * 51, 590, 46
         );
 
         text(
 
           ctx,
 
-          (sel?'▶ ':'')+GAMES[id].title,
+          (sel ? '▶ ' : '') +
+            GAME101.get(id).title,
 
           320,
 
-          83+j*51,
+          83 + j * 51,
 
           23,
 
-          sel?m.c:'#d4e4ee'
+          sel ? m.c : '#d4e4ee'
+
         );
       });
 
@@ -517,9 +495,10 @@
 
       ctx,
 
-      `${m.index+1} / ${m.games.length}    ◀ SELECT ▶    START`,
+      `${m.index + 1} / ${m.games.length}    ◀ SELECT ▶    START`,
 
-      320,334,18,m.c
+      320, 334, 18, m.c
+
     );
 
     R.update(m.screen);
@@ -529,15 +508,13 @@
   // PANEL DE ZONAS INTERACTIVAS
   // ==========================================
 
-  const panel=document.createElement('section');
+  const panel = document.createElement('section');
 
-  panel.id='zonePanel';
+  panel.id = 'zonePanel';
+  panel.className = 'panel';
+  panel.hidden = true;
 
-  panel.className='panel';
-
-  panel.hidden=true;
-
-  panel.innerHTML=`
+  panel.innerHTML = `
 
     <small>ZONA LIBRE</small>
 
@@ -550,19 +527,19 @@
     <button id="zoneExit">
       Levantarse / salir
     </button>
+
   `;
 
   document.body.append(panel);
 
-  // MANO CON BEBIDA
+  // MANO Y BEBIDA
 
-  const hand=document.createElement('div');
+  const hand = document.createElement('div');
 
-  hand.id='drinkHand';
+  hand.id = 'drinkHand';
+  hand.hidden = true;
 
-  hand.hidden=true;
-
-  hand.innerHTML=`
+  hand.innerHTML = `
 
     <div class="sleeve"></div>
 
@@ -571,19 +548,20 @@
     <div class="can">
       101<br>COLA
     </div>
+
   `;
 
   document.body.append(hand);
 
   // MANOS EN PRIMERA PERSONA
 
-  const hands=document.createElement('div');
+  const hands = document.createElement('div');
 
-  hands.id='walkHands';
+  hands.id = 'walkHands';
 
-  hands.hidden=true;
+  hands.hidden = true;
 
-  hands.innerHTML='<i></i><i></i>';
+  hands.innerHTML = '<i></i><i></i>';
 
   document.body.append(hands);
 
@@ -591,15 +569,13 @@
   // FUNCIONES DE INTERFAZ
   // ==========================================
 
-  function button(parent,label,fn){
+  function button(parent, label, fn) {
 
-    let b=document.createElement('button');
+    let b = document.createElement('button');
 
-    b.type='button';
-
-    b.textContent=label;
-
-    b.onclick=fn;
+    b.type = 'button';
+    b.textContent = label;
+    b.onclick = fn;
 
     parent.append(b);
 
@@ -607,26 +583,23 @@
   }
 
   function slider(
-    parent,label,min,max,value,fn
-  ){
+    parent, label, min, max, value, fn
+  ) {
 
-    let l=document.createElement('label');
+    let l = document.createElement('label');
 
-    l.textContent=label;
+    l.textContent = label;
 
-    let a=document.createElement('input');
+    let a = document.createElement('input');
 
-    a.type='range';
+    a.type = 'range';
 
-    a.min=min;
+    a.min = min;
+    a.max = max;
+    a.step = .01;
+    a.value = value;
 
-    a.max=max;
-
-    a.step=.01;
-
-    a.value=value;
-
-    a.oninput=()=>fn(+a.value);
+    a.oninput = () => fn(+a.value);
 
     l.append(a);
 
@@ -636,48 +609,46 @@
   }
 
   // ==========================================
-  // ACCEDER A UNA ZONA
+  // INTERACCIONES CON LAS ZONAS
   // ==========================================
 
-  function enterZone(z){
+  function enterZone(z) {
 
-    if(active||activity||!z)
-      return;
+    if (active || activity || !z) return;
 
     clearKeys();
 
-    returnMode=mode;
+    returnMode = mode;
 
-    activity=z;
+    activity = z;
 
-    mode='zone';
+    mode = 'zone';
 
-    seatYaw=0;
+    seatYaw = 0;
 
-    panel.hidden=false;
+    panel.hidden = false;
 
-    $('zoneTitle').textContent=z.title;
+    $('zoneTitle').textContent = z.title;
 
-    let a=$('zoneActions');
+    let a = $('zoneActions');
 
     a.replaceChildren();
 
     // SENTARSE Y BEBER
 
-    if(z.kind==='seat'){
+    if (z.kind === 'seat') {
 
-      $('zoneHelp').textContent=
+      $('zoneHelp').textContent =
 
         'Arrastra para mirar. Puedes beber y levantarte cuando quieras.';
 
-      button(a,'Beber',()=>{
+      button(a, 'Beber', () => {
 
-        if(drinkTime)
-          return;
+        if (drinkTime) return;
 
-        drinkTime=2.2;
+        drinkTime = 2.2;
 
-        hand.hidden=false;
+        hand.hidden = false;
 
         hand.classList.remove('sip');
 
@@ -686,184 +657,160 @@
         hand.classList.add('sip');
 
         beep(260);
+
       });
 
     // FUTBOLÍN LIBRE
 
-    }else if(z.kind==='football'){
+    } else if (z.kind === 'football') {
 
-      $('zoneHelp').textContent=
+      $('zoneHelp').textContent =
 
         'Elige una barra, deslízala y gírala. Sin puntos ni tiempo.';
 
-      let select=document.createElement('select');
+      let select =
+        document.createElement('select');
 
-      for(let i=0;i<6;i++){
+      for (let i = 0; i < 6; i++) {
 
         select.add(
-          new Option('Barra '+(i+1),i)
+          new Option('Barra ' + (i + 1), i)
         );
       }
 
-      select.id='rodSelect';
+      select.id = 'rodSelect';
 
       a.append(select);
 
-      let slide=0;
+      let slide = 0;
+      let angle = 0;
 
-      let angle=0;
+      let x = slider(
 
-      let x=slider(
+        a, 'Desplazar', -.18, .18, 0,
 
-        a,
+        v => {
 
-        'Desplazar',
+          slide = v;
 
-        -.18,.18,0,
-
-        v=>{
-
-          slide=v;
-
-          angle=LIFE.getRod(
+          angle = LIFE.getRod(
             +select.value
           ).angle;
 
           LIFE.setRod(
-            +select.value,
-            slide,
-            angle
+            +select.value, slide, angle
           );
         }
       );
 
-      let y=slider(
+      let y = slider(
 
-        a,
+        a, 'Girar', -3.14, 3.14, 0,
 
-        'Girar',
+        v => {
 
-        -3.14,3.14,0,
+          angle = v;
 
-        v=>{
-
-          angle=v;
-
-          slide=LIFE.getRod(
+          slide = LIFE.getRod(
             +select.value
           ).slide;
 
           LIFE.setRod(
-            +select.value,
-            slide,
-            angle
+            +select.value, slide, angle
           );
         }
       );
 
-      x.id='rodSlide';
+      x.id = 'rodSlide';
 
-      y.id='rodAngle';
+      y.id = 'rodAngle';
 
-      select.onchange=()=>{
+      select.onchange = () => {
 
-        let q=LIFE.getRod(
-          +select.value
-        );
+        let q = LIFE.getRod(+select.value);
 
-        slide=q.slide;
+        slide = q.slide;
+        angle = q.angle;
 
-        angle=q.angle;
+        x.value = slide;
 
-        x.value=slide;
-
-        y.value=clamp(
-          angle,-3.14,3.14
+        y.value = clamp(
+          angle, -3.14, 3.14
         );
       };
 
-      button(a,'Girar rápido',()=>{
+      select.onchange();
 
-        let q=LIFE.getRod(
-          +select.value
-        );
+      button(a, 'Girar rápido', () => {
 
-        angle=q.angle+Math.PI;
+        let q = LIFE.getRod(+select.value);
 
-        slide=q.slide;
+        angle = q.angle + Math.PI;
+
+        slide = q.slide;
 
         LIFE.setRod(
-
-          +select.value,
-
-          slide,
-
-          angle
+          +select.value, slide, angle
         );
 
-        y.value=clamp(
-          angle,-3.14,3.14
+        y.value = clamp(
+          angle, -3.14, 3.14
         );
       });
 
     // BILLAR LIBRE
 
-    }else{
+    } else {
 
-      $('zoneHelp').textContent=
+      $('zoneHelp').textContent =
 
         'Elige dirección y golpea la bola blanca. Las bolas rebotan y chocan.';
 
-      let a0=0;
+      let a0 = 0;
 
       slider(
         a,
         'Dirección',
-        -3.14,3.14,0,
-        v=>a0=v
+        -3.14, 3.14, 0,
+        v => a0 = v
       );
 
       button(
-
         a,
-
         'Golpear',
-
-        ()=>LIFE.strike(a0)
+        () => LIFE.strike(a0)
       );
     }
 
     refresh();
   }
 
-  // SALIR DE UNA ZONA
+  function exitZone() {
 
-  function exitZone(){
+    if (!activity) return;
 
-    if(!activity)
-      return;
+    activity = null;
 
-    activity=null;
+    panel.hidden = true;
 
-    panel.hidden=true;
+    hand.hidden = true;
 
-    hand.hidden=true;
+    drinkTime = 0;
 
-    drinkTime=0;
+    mode = returnMode;
 
-    mode=returnMode;
+    if (mode === 'walk') {
 
-    if(mode==='walk'){
+      eye = walk.pos.slice();
 
-      eye=walk.pos.slice();
-
-      target=add(eye,[
+      target = add(eye, [
 
         Math.sin(walk.yaw),
 
         0,
 
         -Math.cos(walk.yaw)
+
       ]);
     }
 
@@ -872,105 +819,116 @@
     refresh();
   }
 
-  $('zoneExit').onclick=exitZone;
+  $('zoneExit').onclick = exitZone;
 
   // ==========================================
   // ACTUALIZAR INTERFAZ
   // ==========================================
 
-  function refresh(){
+  function refresh() {
 
-    let focus=!!active;
+    let focus = !!active;
 
-    hands.hidden=mode!=='walk';
+    hands.hidden = mode !== 'walk';
 
-    $('directory').hidden=
+    $('directory').hidden =
 
-      focus||!!activity||!dirOpen;
+      focus || !!activity || !dirOpen;
 
-    $('cabUI').hidden=
+    $('cabUI').hidden =
 
-      !focus||!!playing;
+      !focus || !!playing;
 
-    $('cross').hidden=
+    $('cross').hidden = mode !== 'walk';
 
-      mode!=='walk';
+    $('walkControls').hidden = mode !== 'walk';
 
-    $('walkControls').hidden=
+    $('hint').hidden = true;
 
-      mode!=='walk';
+    $('view').textContent =
 
-    $('hint').hidden=true;
+      mode === 'walk'
 
-    $('view').textContent=
+        ? 'Vista libre'
 
-      mode==='walk'
+        : 'Primera persona';
 
-        ?'Vista libre'
-
-        :'Primera persona';
-
-    $('status').textContent=
+    $('status').textContent =
 
       activity
 
-        ?activity.title
+        ? activity.title
 
-        :focus
+        : focus
 
-          ?active.name+' / '+(
+          ? active.name + ' / ' + (
 
-            playing
+              playing
 
-              ?'EN PARTIDA'
+                ? 'EN PARTIDA'
 
-              :'SELECT GAME'
-          )
+                : spec()
 
-          :mode==='walk'
+                  ? 'SELECT GAME'
 
-            ?'WASD · ARRASTRA · E'
+                  : 'SIN JUEGOS'
+            )
 
-            :'GIRA · ZOOM · SELECCIONA';
+          : mode === 'walk'
 
-    $('prev').disabled=
+            ? 'WASD · ARRASTRA · E'
 
-      $('next').disabled=
+            : 'GIRA · ZOOM · SELECCIONA';
 
-        !focus||active.games.length<2;
+    $('prev').disabled =
 
-    if(focus){
+      $('next').disabled =
 
-      $('tag').textContent=
+        !focus || active.games.length < 2;
 
-        active.tag+' / '+active.name;
+    // DESACTIVAR INICIO SI NO HAY JUEGOS
 
-      $('name').textContent=spec().title;
+    $('start').disabled = !spec();
 
-      $('name').style.color=active.c;
+    $('start').textContent =
 
-      $('instructions').textContent=
+      spec() ? 'JUGAR' : 'PRÓXIMAMENTE';
 
-        spec().help;
+    if (focus) {
+
+      $('tag').textContent =
+
+        active.tag + ' / ' + active.name;
+
+      $('name').textContent =
+
+        spec()?.title || 'Sin juegos instalados';
+
+      $('name').style.color = active.c;
+
+      $('instructions').textContent =
+
+        spec()?.help ||
+
+        'Estación preparada para nuestros futuros juegos originales.';
     }
   }
 
   // ==========================================
-  // ENTRAR EN UNA MÁQUINA
+  // ACCESO A LAS MÁQUINAS
   // ==========================================
 
-  function focus(m){
+  function focus(m) {
 
-    if(!m||active||activity)
-      return;
+    if (!m || active || activity) return;
 
     clearKeys();
 
-    returnMode=mode;
+    returnMode = mode;
 
-    mode='focus';
+    mode = 'focus';
 
-    active=m;
+    active = m;
 
     screen(m);
 
@@ -979,16 +937,15 @@
     beep();
   }
 
-  function navigate(n){
+  function navigate(n) {
 
-    if(!active||playing)
-      return;
+    if (!spec() || playing) return;
 
-    active.index=(
+    active.index = (
 
-      active.index+n+active.games.length
+      active.index + n + active.games.length
 
-    )%active.games.length;
+    ) % active.games.length;
 
     screen(active);
 
@@ -997,35 +954,34 @@
     beep(330);
   }
 
-  function leave(){
+  function leave() {
 
-    if(!active)
-      return;
+    if (!active) return;
 
-    if(playing){
+    if (playing) {
 
       stopGame();
-
       return;
     }
 
-    let m=active;
+    let m = active;
 
-    active=null;
+    active = null;
 
-    mode=returnMode;
+    mode = returnMode;
 
-    if(mode==='walk'){
+    if (mode === 'walk') {
 
-      eye=walk.pos.slice();
+      eye = walk.pos.slice();
 
-      target=add(eye,[
+      target = add(eye, [
 
         Math.sin(walk.yaw),
 
         0,
 
         -Math.cos(walk.yaw)
+
       ]);
     }
 
@@ -1037,107 +993,98 @@
   }
 
   // ==========================================
-  // CONTROLES MULTITÁCTILES
+  // CONTROLES TÁCTILES
   // ==========================================
 
-  function bindKey(b,key){
+  function bindKey(b, key) {
 
-    b.type='button';
+    b.type = 'button';
 
-    b.onpointerdown=e=>{
+    b.onpointerdown = e => {
 
       e.preventDefault();
 
       b.setPointerCapture(e.pointerId);
 
-      held.set(
-        e.pointerId,
-        {key,b}
-      );
+      held.set(e.pointerId, { key, b });
 
       pulse.add(key);
 
       b.classList.add('pressed');
     };
 
-    let up=e=>{
+    let up = e => {
 
-      if(held.get(e.pointerId)?.b!==b)
+      if (held.get(e.pointerId)?.b !== b) {
         return;
+      }
 
       held.delete(e.pointerId);
 
-      if(![...held.values()].some(
-        v=>v.b===b
-      )){
+      if (![...held.values()].some(
+        v => v.b === b
+      )) {
 
         b.classList.remove('pressed');
       }
     };
 
-    for(let ev of [
+    for (let ev of [
 
       'pointerup',
-
       'pointercancel',
-
       'lostpointercapture'
 
-    ]){
+    ]) {
 
-      b.addEventListener(ev,up);
+      b.addEventListener(ev, up);
     }
   }
 
-  // CREAR MANDOS
+  function pad(parent, i, type) {
 
-  function pad(parent,i,type){
+    let opts = [
 
-    let opts=[
+      ['◀', 'left', K[i][0]],
 
-      ['◀','left',K[i][0]],
+      ['▶', 'right', K[i][1]],
 
-      ['▶','right',K[i][1]],
+      ['▲', 'up', K[i][2]],
 
-      ['▲','up',K[i][2]],
+      ['▼', 'down', K[i][3]]
 
-      ['▼','down',K[i][3]]
     ];
 
-    // JUEGOS DE UN SOLO BOTÓN
+    if (type === 'one') {
 
-    if(type==='one'){
+      let b = document.createElement('button');
 
-      let b=document.createElement('button');
+      b.textContent = 'PULSAR';
 
-      b.textContent='PULSAR';
+      b.className = 'tapKey';
 
-      b.className='tapKey';
-
-      bindKey(b,K[i][2]);
+      bindKey(b, K[i][2]);
 
       parent.append(b);
 
       return;
     }
 
-    // JUEGOS DE MOVIMIENTO LIBRE
+    let p = document.createElement('div');
 
-    let p=document.createElement('div');
+    p.className = 'pad';
 
-    p.className='pad';
+    for (let [label, cl, key] of opts) {
 
-    for(let [label,cl,key] of opts){
+      let b = document.createElement('button');
 
-      let b=document.createElement('button');
+      b.textContent = label;
 
-      b.textContent=label;
+      b.className = cl;
 
-      b.className=cl;
+      b.setAttribute('aria-label', cl);
 
-      b.setAttribute('aria-label',cl);
-
-      bindKey(b,key);
+      bindKey(b, key);
 
       p.append(b);
     }
@@ -1145,106 +1092,100 @@
     parent.append(p);
   }
 
-  // MANDO DE PRIMERA PERSONA
+  // MANDO DE MOVIMIENTO DEL SALÓN
 
-  $('walkPad').className='';
+  $('walkPad').className = '';
 
-  pad($('walkPad'),0,'dirs');
+  pad($('walkPad'), 0, 'dirs');
 
   // ==========================================
-  // CONTROLES SOBRE LA PANTALLA DE JUEGO
+  // INFRAESTRUCTURA DE FUTUROS VIDEOJUEGOS
   // ==========================================
 
-  let stage=$('stage');
+  let stage = $('stage');
 
-  let play=$('playScreen');
+  let play = $('playScreen');
 
-  const overlay=document.createElement('div');
+  const overlay = document.createElement('div');
 
-  overlay.id='touchZones';
+  overlay.id = 'touchZones';
 
-  overlay.hidden=true;
+  overlay.hidden = true;
 
   stage.append(overlay);
 
-  function makePads(){
+  function makePads() {
 
-    let s=spec();
+    let s = spec();
 
-    let p=$('pads');
+    let p = $('pads');
 
-    let split=
+    let split =
 
-      s.touch==='horizontal'||
+      s.touch === 'horizontal' ||
 
-      s.touch==='vertical';
+      s.touch === 'vertical';
 
     p.replaceChildren();
 
-    p.hidden=split||s.touch==='direct';
+    p.hidden = split || s.touch === 'direct';
 
     p.style.setProperty(
-      '--players',
-      s.players
+      '--players', s.players
     );
 
     overlay.replaceChildren();
 
-    overlay.hidden=!split;
+    overlay.hidden = !split;
 
-    overlay.className=s.touch||'';
+    overlay.className = s.touch || '';
 
-    // DIVIDIR LA PANTALLA EN ZONAS TÁCTILES
+    // DIVISIÓN DE LA PANTALLA TÁCTIL
 
-    if(split){
+    if (split) {
 
-      for(let i=0;i<s.players;i++){
+      for (let i = 0; i < s.players; i++) {
 
-        let b=document.createElement('div');
+        let b = document.createElement('div');
 
-        b.className='touchPlayer';
+        b.className = 'touchPlayer';
 
-        b.style.setProperty(
-          '--pc',
-          P[i]
-        );
+        b.style.setProperty('--pc', P[i]);
 
-        b.innerHTML=`
+        b.innerHTML = `
 
           <span>
-            P${i+1} ${s.touch==='horizontal'?'◀':'▲'}
+            P${i + 1}
+            ${s.touch === 'horizontal' ? '◀' : '▲'}
           </span>
 
           <span>
-            ${s.touch==='horizontal'?'▶':'▼'} P${i+1}
+            ${s.touch === 'horizontal' ? '▶' : '▼'}
+            P${i + 1}
           </span>
+
         `;
 
         overlay.append(b);
       }
 
-    // MANDOS INDEPENDIENTES CENTRADOS
+    } else if (!p.hidden) {
 
-    }else if(!p.hidden){
+      for (let i = 0; i < s.players; i++) {
 
-      for(let i=0;i<s.players;i++){
+        let b = document.createElement('div');
 
-        let b=document.createElement('div');
+        b.className = 'playerPad';
 
-        b.className='playerPad';
+        b.style.setProperty('--pc', P[i]);
 
-        b.style.setProperty(
-          '--pc',
-          P[i]
-        );
+        let l = document.createElement('small');
 
-        let l=document.createElement('small');
-
-        l.textContent='PLAYER '+(i+1);
+        l.textContent = 'PLAYER ' + (i + 1);
 
         b.append(l);
 
-        pad(b,i,s.touch||'dirs');
+        pad(b, i, s.touch || 'dirs');
 
         p.append(b);
       }
@@ -1253,72 +1194,63 @@
     resizeStage();
   }
 
-  // AJUSTAR EL TAMAÑO DEL JUEGO
+  function resizeStage() {
 
-  function resizeStage(){
+    if ($('gameUI').hidden || cabinet) return;
 
-    if($('gameUI').hidden||cabinet)
-      return;
+    let r = stage.getBoundingClientRect();
 
-    let r=stage.getBoundingClientRect();
-
-    let w=Math.max(
+    let w = Math.max(
 
       1,
 
-      Math.min(
-        r.width,
-        r.height*16/9
-      )
+      Math.min(r.width, r.height * 16 / 9)
+
     );
 
-    play.style.width=w+'px';
+    play.style.width = w + 'px';
 
-    play.style.height=w*9/16+'px';
+    play.style.height = w * 9 / 16 + 'px';
 
-    overlay.style.width=w+'px';
+    overlay.style.width = w + 'px';
 
-    overlay.style.height=w*9/16+'px';
+    overlay.style.height = w * 9 / 16 + 'px';
   }
 
-  new ResizeObserver(resizeStage)
-    .observe(stage);
+  new ResizeObserver(resizeStage).observe(stage);
 
-  // DETECTAR ZONA TOCADA POR EL JUGADOR
+  function gameTouch(e) {
 
-  function gameTouch(e){
+    if (!playing) return;
 
-    if(!playing)
-      return;
+    let s = spec();
 
-    let s=spec();
+    let r = play.getBoundingClientRect();
 
-    let r=play.getBoundingClientRect();
+    let x = clamp(
 
-    let x=clamp(
+      (e.clientX - r.left) / r.width,
 
-      (e.clientX-r.left)/r.width,
+      0, .999999
 
-      0,.999999
     );
 
-    let y=clamp(
+    let y = clamp(
 
-      (e.clientY-r.top)/r.height,
+      (e.clientY - r.top) / r.height,
 
-      0,.999999
+      0, .999999
+
     );
 
-    // JUEGOS TÁCTILES DIRECTOS
+    if (s.tap) {
 
-    if(s.tap){
-
-      if(e.type==='pointerdown'){
+      if (e.type === 'pointerdown') {
 
         s.tap(
           playing,
-          x*640,
-          y*360
+          x * 640,
+          y * 360
         );
 
         beep(440);
@@ -1327,142 +1259,128 @@
       return;
     }
 
-    if(![
+    if (![
+
       'horizontal',
       'vertical'
-    ].includes(s.touch))
-      return;
 
-    // IDENTIFICAR AL JUGADOR
+    ].includes(s.touch)) return;
 
-    let i=Math.floor(x*s.players);
+    let i = Math.floor(x * s.players);
 
-    let local=x*s.players-i;
+    let local = x * s.players - i;
 
-    // IZQUIERDA/DERECHA O ARRIBA/ABAJO
+    let key =
 
-    let key=
+      s.touch === 'horizontal'
 
-      s.touch==='horizontal'
+        ? K[i][local < .5 ? 0 : 1]
 
-        ?K[i][local<.5?0:1]
+        : K[i][y < .5 ? 2 : 3];
 
-        :K[i][y<.5?2:3];
-
-    if(held.get(e.pointerId)?.key!==key)
+    if (held.get(e.pointerId)?.key !== key) {
 
       pulse.add(key);
+    }
 
     held.set(
       e.pointerId,
-      {key,b:play}
+      { key, b: play }
     );
   }
 
-  play.onpointerdown=e=>{
+  play.onpointerdown = e => {
 
     e.preventDefault();
 
-    play.setPointerCapture(
-      e.pointerId
-    );
+    play.setPointerCapture(e.pointerId);
 
     gameTouch(e);
   };
 
-  play.onpointermove=e=>{
+  play.onpointermove = e => {
 
-    if(play.hasPointerCapture(e.pointerId))
+    if (play.hasPointerCapture(e.pointerId)) {
 
       gameTouch(e);
+    }
   };
 
-  for(let ev of [
+  for (let ev of [
 
     'pointerup',
-
     'pointercancel',
-
     'lostpointercapture'
 
-  ]){
+  ]) {
 
     play.addEventListener(
       ev,
-      e=>held.delete(e.pointerId)
+      e => held.delete(e.pointerId)
     );
   }
 
-  // ==========================================
-  // GESTIÓN DE PARTIDAS
-  // ==========================================
+  function setCabinet(v) {
 
-  function setCabinet(v){
+    cabinet = v;
 
-    cabinet=v;
+    $('gameUI').classList.toggle('cabinet', v);
 
-    $('gameUI').classList.toggle(
-      'cabinet',v
-    );
+    $('gameView').textContent =
 
-    $('gameView').textContent=
-
-      v?'Ampliar':'Vista máquina';
+      v ? 'Ampliar' : 'Vista máquina';
 
     clearKeys();
 
-    if(!v)
-      requestAnimationFrame(resizeStage);
+    if (!v) requestAnimationFrame(resizeStage);
   }
 
-  function start(){
+  function start() {
 
-    if(!active)
-      return;
+    // IMPEDIR INICIAR MÁQUINAS VACÍAS
+
+    if (!spec()) return;
 
     clearKeys();
 
-    playing=spec().create();
+    playing = spec().create();
 
-    $('gameUI').hidden=false;
+    $('gameUI').hidden = false;
 
     setCabinet(false);
 
-    $('gameTitle').textContent=
+    $('gameTitle').textContent = spec().title;
 
-      spec().title;
+    $('gameView').hidden =
 
-    $('gameView').hidden=
+      spec().touch === 'direct' ||
 
-      spec().touch==='direct'||
+      matchMedia('(pointer:coarse)').matches ||
 
-      matchMedia('(pointer:coarse)').matches||
+      innerWidth < 850;
 
-      innerWidth<850;
+    $('gameHelp').textContent =
 
-    $('gameHelp').textContent=
-
-      spec().help+
+      spec().help +
 
       (
 
-        spec().touch==='horizontal'
+        spec().touch === 'horizontal'
 
-          ?' · Toca izquierda/derecha de tu zona.'
+          ? ' · Toca izquierda/derecha de tu zona.'
 
-          :spec().touch==='vertical'
+          : spec().touch === 'vertical'
 
-            ?' · Toca arriba/abajo de tu lado.'
+            ? ' · Toca arriba/abajo de tu lado.'
 
-            :''
+            : ''
+
       );
 
     makePads();
 
     spec().draw(
-
       play.getContext('2d'),
-
       playing
     );
 
@@ -1471,15 +1389,15 @@
     beep(680);
   }
 
-  function stopGame(){
+  function stopGame() {
 
-    playing=null;
+    playing = null;
 
     setCabinet(false);
 
     clearKeys();
 
-    $('gameUI').hidden=true;
+    $('gameUI').hidden = true;
 
     screen(active);
 
@@ -1487,153 +1405,141 @@
   }
 
   // ==========================================
-  // DETECCIÓN DE OBJETOS INTERACTIVOS
+  // DETECCIÓN DE OBJETOS 3D
   // ==========================================
 
-  function machineBounds(m){
+  function machineBounds(m) {
 
     return [
 
       [
-        -m.w/2,
+        -m.w / 2,
         0,
-        m.kind?-1.35:-.65
+        m.kind ? -1.35 : -.65
       ],
 
       [
-        m.w/2,
-        m.kind?2.65:3.14,
-        m.kind?1.5:1
+        m.w / 2,
+        m.kind ? 2.65 : 3.14,
+        m.kind ? 1.5 : 1
       ]
+
     ];
   }
 
-  function pick(x,y,limit=Infinity){
+  function pick(x, y, limit = Infinity) {
 
-    let d=ray(
-      eye,target,fov,canvas,x,y
+    let d = ray(
+      eye, target, fov, canvas, x, y
     );
 
-    let best=null;
+    let best = null;
 
-    // DETECTAR MÁQUINAS
+    for (let m of machines) {
 
-    for(let m of machines){
+      let o = inverse(eye, m);
 
-      let o=inverse(eye,m);
-
-      let v=sub(
-        inverse(add(eye,d),m),
-        o
+      let v = sub(
+        inverse(add(eye, d), m), o
       );
 
-      let t=hitBox(
-
-        o,v,
-
-        ...machineBounds(m)
+      let t = hitBox(
+        o, v, ...machineBounds(m)
       );
 
-      if(t<limit){
+      if (t < limit) {
 
-        limit=t;
-
-        best=m;
+        limit = t;
+        best = m;
       }
     }
 
-    // DETECTAR ZONAS
+    for (let z of LIFE.zones) {
 
-    for(let z of LIFE.zones){
+      let o = inverse(eye, z);
 
-      let o=inverse(eye,z);
-
-      let v=sub(
-        inverse(add(eye,d),z),
-        o
+      let v = sub(
+        inverse(add(eye, d), z), o
       );
 
-      let t=hitBox(
+      let t = hitBox(
 
-        o,v,
+        o, v,
 
-        z.kind==='seat'
+        z.kind === 'seat'
 
-          ?[-1.6,0,-.7]
+          ? [-1.6, 0, -.7]
+          : [-.8, 0, -1.25],
 
-          :[-.8,0,-1.25],
+        z.kind === 'seat'
 
-        z.kind==='seat'
+          ? [1.6, 1.4, .7]
+          : [.8, 1.45, 1.25]
 
-          ?[1.6,1.4,.7]
-
-          :[.8,1.45,1.25]
       );
 
-      if(t<limit){
+      if (t < limit) {
 
-        limit=t;
-
-        best=z;
+        limit = t;
+        best = z;
       }
     }
 
     return best;
   }
 
-  function activate(o){
+  function activate(o) {
 
-    if(!o)
-      return;
+    if (!o) return;
 
-    if(o.id)
+    if (o.id) {
 
       enterZone(o);
 
-    else
+    } else {
 
       focus(o);
+    }
   }
 
-  function interact(){
+  function interact() {
 
-    if(active||activity)
-      return;
+    if (active || activity) return;
 
-    let o=pick(
+    let o = pick(
 
-      canvas.clientWidth/2,
+      canvas.clientWidth / 2,
 
-      canvas.clientHeight/2,
+      canvas.clientHeight / 2,
 
-      mode==='walk'?4.2:Infinity
+      mode === 'walk' ? 4.2 : Infinity
+
     );
 
-    if(!o&&mode==='walk'){
+    if (!o && mode === 'walk') {
 
-      o=[
+      o = [
 
         ...machines,
-
         ...LIFE.zones
 
-      ].filter(o=>
+      ].filter(o =>
 
         Math.hypot(
-          walk.pos[0]-o.x,
-          walk.pos[2]-o.z
-        )<2.7
+          walk.pos[0] - o.x,
+          walk.pos[2] - o.z
+        ) < 2.7
 
-      ).sort((a,b)=>
-
-        Math.hypot(
-          walk.pos[0]-a.x,
-          walk.pos[2]-a.z
-        )-
+      ).sort((a, b) =>
 
         Math.hypot(
-          walk.pos[0]-b.x,
-          walk.pos[2]-b.z
+          walk.pos[0] - a.x,
+          walk.pos[2] - a.z
+        ) -
+
+        Math.hypot(
+          walk.pos[0] - b.x,
+          walk.pos[2] - b.z
         )
 
       )[0];
@@ -1643,132 +1549,118 @@
   }
 
   // ==========================================
-  // BOTONES FÍSICOS DE LAS MÁQUINAS
+  // BOTONES FÍSICOS
   // ==========================================
 
-  function physical(x,y){
+  function physical(x, y) {
 
-    if(!active.buttons)
-      return;
+    if (!active.buttons) return;
 
-    let d=ray(
-      eye,target,fov,canvas,x,y
+    let d = ray(
+      eye, target, fov, canvas, x, y
     );
 
-    let o=inverse(eye,active);
+    let o = inverse(eye, active);
 
-    let v=sub(
-
-      inverse(add(eye,d),active),
-
+    let v = sub(
+      inverse(add(eye, d), active),
       o
     );
 
-    let best=Infinity;
+    let best = Infinity;
 
     let act;
 
-    for(let [a,c,k] of active.buttons){
+    for (let [a, c, k] of active.buttons) {
 
-      let t=hitBox(
+      let t = hitBox(
 
-        o,v,
+        o, v,
 
-        [a-.12,1.37,.64],
+        [a - .12, 1.37, .64],
 
-        [a+.12,1.57,.94]
+        [a + .12, 1.57, .94]
+
       );
 
-      if(t<best){
+      if (t < best) {
 
-        best=t;
-
-        act=k;
+        best = t;
+        act = k;
       }
     }
 
-    if(act==='prev')
-      navigate(-1);
+    if (act === 'prev') navigate(-1);
 
-    if(act==='next')
-      navigate(1);
+    if (act === 'next') navigate(1);
 
-    if(act==='start')
-      start();
+    if (act === 'start') start();
 
-    if(act==='back')
-      leave();
+    if (act === 'back') leave();
   }
 
   // ==========================================
-  // COLISIONES DEL JUGADOR
+  // COLISIONES
   // ==========================================
 
-  function canWalk(p){
+  function canWalk(p) {
 
-    // PAREDES
+    if (
 
-    if(
+      Math.abs(p[0]) > 8.35 ||
 
-      Math.abs(p[0])>8.35||
+      Math.abs(p[2]) > 8.35
 
-      Math.abs(p[2])>8.35
+    ) return false;
 
-    )return false;
+    if (furniture.some(f =>
 
-    // MOBILIARIO
+      Math.abs(p[0] - f.x) < f.w / 2 + .24 &&
 
-    if(furniture.some(f=>
+      Math.abs(p[2] - f.z) < f.d / 2 + .24
 
-      Math.abs(p[0]-f.x)<f.w/2+.24&&
+    )) return false;
 
-      Math.abs(p[2]-f.z)<f.d/2+.24
+    return !machines.some(m => {
 
-    ))return false;
+      let q = inverse(p, m);
 
-    // MÁQUINAS
-
-    return !machines.some(m=>{
-
-      let q=inverse(p,m);
-
-      let [a,b]=machineBounds(m);
+      let [a, b] = machineBounds(m);
 
       return (
 
-        Math.abs(q[0])<m.w/2+.24&&
+        Math.abs(q[0]) < m.w / 2 + .24 &&
 
-        q[2]>a[2]-.24&&
+        q[2] > a[2] - .24 &&
 
-        q[2]<b[2]+.24
+        q[2] < b[2] + .24
+
       );
     });
   }
 
-  // ==========================================
-  // CAMBIAR PERSPECTIVA
-  // ==========================================
+  function changeView() {
 
-  function changeView(){
-
-    if(activity){
+    if (activity) {
 
       exitZone();
-
       return;
     }
 
-    if(active)
-      return;
+    if (active) return;
 
     clearKeys();
 
-    mode=mode==='orbit'
-      ?'walk'
-      :'orbit';
+    mode = mode === 'orbit'
 
-    if(mode==='walk')
-      dirOpen=false;
+      ? 'walk'
+
+      : 'orbit';
+
+    if (mode === 'walk') {
+
+      dirOpen = false;
+    }
 
     refresh();
   }
@@ -1777,235 +1669,234 @@
   // RATÓN Y PANTALLA TÁCTIL
   // ==========================================
 
-  canvas.onpointerdown=e=>{
+  canvas.onpointerdown = e => {
 
-    canvas.setPointerCapture(
-      e.pointerId
-    );
+    canvas.setPointerCapture(e.pointerId);
 
-    pointers.set(
-      e.pointerId,
-      {
-        x:e.clientX,
-        y:e.clientY
-      }
-    );
+    pointers.set(e.pointerId, {
 
-    if(pointers.size===1){
+      x: e.clientX,
+      y: e.clientY
 
-      gesture={
+    });
 
-        total:0,
+    if (pointers.size === 1) {
 
-        pinch:false
+      gesture = {
+
+        total: 0,
+        pinch: false
+
       };
 
-      // SELECCIONAR BARRA DEL FUTBOLÍN
+      // DETECTAR BARRAS DEL FUTBOLÍN
 
-      if(activity?.kind==='football'){
+      if (activity?.kind === 'football') {
 
-        let d=ray(
-          eye,target,fov,
-          canvas,e.clientX,e.clientY
+        let d = ray(
+          eye, target, fov,
+          canvas, e.clientX, e.clientY
         );
 
-        let t=(1.34-eye[1])/d[1];
+        let t = (1.34 - eye[1]) / d[1];
 
-        if(t>0&&Number.isFinite(t)){
+        if (t > 0 && Number.isFinite(t)) {
 
-          let q=inverse(
-
-            add(eye,mul(d,t)),
-
+          let q = inverse(
+            add(eye, mul(d, t)),
             activity
           );
 
-          let i=Math.round(
-            (q[2]+.87)/.35
+          let i = Math.round(
+            (q[2] + .87) / .35
           );
 
-          if(
+          if (
 
-            i>=0&&i<6&&
+            i >= 0 && i < 6 &&
 
-            Math.abs(q[0])<1.2&&
+            Math.abs(q[0]) < 1.2 &&
 
-            Math.abs(q[2]-(-.87+i*.35))<.16
+            Math.abs(
+              q[2] - (-.87 + i * .35)
+            ) < .16
 
-          ){
+          ) {
 
-            gesture.rod=i;
+            gesture.rod = i;
 
-            $('rodSelect').value=i;
+            $('rodSelect').value = i;
 
             $('rodSelect').onchange();
           }
         }
       }
 
-    }else if(gesture){
+    } else if (gesture) {
 
-      gesture.pinch=true;
+      gesture.pinch = true;
     }
   };
 
-  canvas.onpointermove=e=>{
+  canvas.onpointermove = e => {
 
-    let p=pointers.get(e.pointerId);
+    let p = pointers.get(e.pointerId);
 
-    if(!p||!gesture)
-      return;
+    if (!p || !gesture) return;
 
-    let dx=e.clientX-p.x;
+    let dx = e.clientX - p.x;
 
-    let dy=e.clientY-p.y;
+    let dy = e.clientY - p.y;
 
-    gesture.total+=
+    gesture.total +=
+      Math.abs(dx) + Math.abs(dy);
 
-      Math.abs(dx)+Math.abs(dy);
+    // ZOOM TÁCTIL
 
-    // ZOOM CON DOS DEDOS
+    if (
 
-    if(pointers.size===2&&mode==='orbit'){
+      pointers.size === 2 &&
 
-      let q=[...pointers.entries()]
+      mode === 'orbit'
 
-        .find(([id])=>
-          id!==e.pointerId
-        )[1];
+    ) {
 
-      orbit.radius=clamp(
+      let q = [...pointers.entries()]
 
-        orbit.radius-(
+        .find(([id]) => id !== e.pointerId)[1];
 
-          Math.hypot(
-            e.clientX-q.x,
-            e.clientY-q.y
-          )-
+      orbit.radius = clamp(
+
+        orbit.radius - (
 
           Math.hypot(
-            p.x-q.x,
-            p.y-q.y
+            e.clientX - q.x,
+            e.clientY - q.y
+          ) -
+
+          Math.hypot(
+            p.x - q.x,
+            p.y - q.y
           )
 
-        )*.025,
+        ) * .025,
 
-        5.8,9.3
+        5.8, 9.3
+
       );
 
-    }else if(
+    } else if (
 
-      pointers.size===1&&!gesture.pinch
+      pointers.size === 1 &&
 
-    ){
+      !gesture.pinch
 
-      // ROTACIÓN DE LA VISTA LIBRE
+    ) {
 
-      if(mode==='orbit'){
+      // CÁMARA ORBITAL
 
-        orbit.yaw-=dx*.004;
+      if (mode === 'orbit') {
 
-        orbit.pitch=clamp(
+        orbit.yaw -= dx * .004;
 
-          orbit.pitch+dy*.003,
+        orbit.pitch = clamp(
 
-          .13,.37
+          orbit.pitch + dy * .003,
+
+          .13, .37
+
         );
 
-      // MIRAR EN PRIMERA PERSONA
+      // PRIMERA PERSONA
 
-      }else if(mode==='walk'){
+      } else if (mode === 'walk') {
 
-        walk.yaw+=dx*.004;
+        walk.yaw += dx * .004;
 
-        walk.pitch=clamp(
+        walk.pitch = clamp(
 
-          walk.pitch-dy*.004,
+          walk.pitch - dy * .004,
 
-          -.63,.63
+          -.63, .63
+
         );
 
-      // ARRASTRAR BARRA DEL FUTBOLÍN
+      // FUTBOLÍN
 
-      }else if(
+      } else if (
 
-        activity?.kind==='football'&&
+        activity?.kind === 'football' &&
 
-        gesture.rod!==undefined
+        gesture.rod !== undefined
 
-      ){
+      ) {
 
-        let i=gesture.rod;
+        let i = gesture.rod;
 
-        let r=LIFE.getRod(i);
+        let r = LIFE.getRod(i);
 
         LIFE.setRod(
 
           i,
 
-          r.slide+dx*.004,
+          r.slide + dx * .004,
 
-          r.angle-dy*.04
+          r.angle - dy * .04
+
         );
 
-        let q=LIFE.getRod(i);
+        let q = LIFE.getRod(i);
 
-        $('rodSlide').value=q.slide;
+        $('rodSlide').value = q.slide;
 
-        $('rodAngle').value=clamp(
-
-          q.angle,
-
-          -3.14,3.14
+        $('rodAngle').value = clamp(
+          q.angle, -3.14, 3.14
         );
 
-      // MIRAR ALREDEDOR SENTADO
+      // PERSPECTIVA SENTADO
 
-      }else if(activity?.kind==='seat'){
+      } else if (activity?.kind === 'seat') {
 
-        seatYaw=clamp(
+        seatYaw = clamp(
 
-          seatYaw+dx*.004,
+          seatYaw + dx * .004,
 
-          -1.1,1.1
+          -1.1, 1.1
+
         );
       }
     }
 
-    p.x=e.clientX;
+    p.x = e.clientX;
 
-    p.y=e.clientY;
+    p.y = e.clientY;
   };
 
-  // SOLTAR RATÓN O DEDO
+  function release(e, click) {
 
-  function release(e,click){
+    if (!pointers.has(e.pointerId)) return;
 
-    if(!pointers.has(e.pointerId))
-      return;
+    let valid =
 
-    let valid=
+      click &&
 
-      click&&
+      pointers.size === 1 &&
 
-      pointers.size===1&&
+      gesture &&
 
-      gesture&&
+      !gesture.pinch &&
 
-      !gesture.pinch&&
-
-      gesture.total<9;
+      gesture.total < 9;
 
     pointers.delete(e.pointerId);
 
-    if(!pointers.size)
-      gesture=null;
+    if (!pointers.size) gesture = null;
 
-    if(valid&&!activity){
+    if (valid && !activity) {
 
-      if(active){
+      if (active) {
 
-        if(!playing){
+        if (!playing) {
 
           physical(
             e.clientX,
@@ -2013,7 +1904,7 @@
           );
         }
 
-      }else{
+      } else {
 
         activate(
 
@@ -2023,138 +1914,119 @@
 
             e.clientY,
 
-            mode==='walk'?4.8:Infinity
+            mode === 'walk' ? 4.8 : Infinity
+
           )
         );
       }
     }
   }
 
-  canvas.onpointerup=e=>
-    release(e,true);
+  canvas.onpointerup = e => release(e, true);
 
-  canvas.onpointercancel=e=>
-    release(e,false);
+  canvas.onpointercancel = e => release(e, false);
 
-  canvas.addEventListener(
+  canvas.addEventListener('wheel', e => {
 
-    'wheel',
+    e.preventDefault();
 
-    e=>{
+    if (mode === 'orbit') {
 
-      e.preventDefault();
+      orbit.radius = clamp(
 
-      if(mode==='orbit'){
+        orbit.radius + e.deltaY * .008,
 
-        orbit.radius=clamp(
+        5.8, 9.3
 
-          orbit.radius+e.deltaY*.008,
+      );
+    }
 
-          5.8,9.3
-        );
-      }
-    },
-
-    {passive:false}
-  );
+  }, { passive: false });
 
   // ==========================================
-  // CONTROLES DE TECLADO
+  // TECLADO
   // ==========================================
 
-  window.addEventListener('keydown',e=>{
+  window.addEventListener('keydown', e => {
 
-    if(
+    if (
 
-      e.ctrlKey||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
 
-      e.altKey||
+      e.key === 'Tab' ||
 
-      e.metaKey||
-
-      e.key==='Tab'||
-
-      ['INPUT','SELECT'].includes(
+      ['INPUT', 'SELECT'].includes(
         e.target.tagName
       )
 
-    )return;
+    ) return;
 
-    let k=e.key.toLowerCase();
+    let k = e.key.toLowerCase();
 
-    if([
+    if ([
 
       ...K.flat(),
 
       'enter',
-
       'escape',
-
       'v',
-
       'e',
-
       ' '
 
-    ].includes(k)){
+    ].includes(k)) {
 
       e.preventDefault();
     }
 
     keyboard.add(k);
 
-    if(e.repeat)
-      return;
+    if (e.repeat) return;
 
-    if(k==='escape'){
+    if (k === 'escape') {
 
-      if(activity)
+      if (activity) exitZone();
 
-        exitZone();
+      else if (playing) stopGame();
 
-      else if(playing)
+      else if (active) leave();
 
-        stopGame();
+    } else if (
 
-      else if(active)
+      k === 'enter' && active &&
 
-        leave();
+      (!playing || playing.end)
 
-    }else if(
-
-      k==='enter'&&active&&
-
-      (!playing||playing.end)
-
-    ){
+    ) {
 
       start();
 
-    }else if(k==='v'&&!active){
+    } else if (k === 'v' && !active) {
 
       changeView();
 
-    }else if(k==='e'&&!active){
+    } else if (k === 'e' && !active) {
 
       interact();
 
-    }else if(
+    } else if (
 
-      active&&!playing&&
+      active && !playing &&
 
-      k==='arrowleft'
+      k === 'arrowleft'
 
-    ){
+    ) {
 
       navigate(-1);
 
-    }else if(
+    } else if (
 
-      active&&!playing&&
+      active && !playing &&
 
-      k==='arrowright'
+      k === 'arrowright'
 
-    ){
+    ) {
 
       navigate(1);
     }
@@ -2164,51 +2036,48 @@
 
     'keyup',
 
-    e=>keyboard.delete(
+    e => keyboard.delete(
       e.key.toLowerCase()
     )
+
   );
 
-  window.addEventListener(
-    'blur',
-    clearKeys
-  );
+  window.addEventListener('blur', clearKeys);
 
   document.addEventListener(
 
     'visibilitychange',
 
-    ()=>{
+    () => {
 
-      if(document.hidden)
-        clearKeys();
+      if (document.hidden) clearKeys();
     }
+
   );
 
   // ==========================================
-  // DIRECTORIO DE MÁQUINAS Y ZONAS
+  // DIRECTORIO
   // ==========================================
 
-  for(let m of machines){
+  for (let m of machines) {
 
     screen(m);
 
-    let b=button(
+    let b = button(
 
       $('machines'),
 
       '',
 
-      ()=>focus(m)
+      () => focus(m)
+
     );
 
-    b.className='machine';
+    b.className = 'machine';
 
-    b.style.setProperty(
-      '--mc',m.c
-    );
+    b.style.setProperty('--mc', m.c);
 
-    b.innerHTML=`
+    b.innerHTML = `
 
       <b>${m.tag}</b>
 
@@ -2217,20 +2086,25 @@
         ${m.name}
 
         <small>
-          ${m.games.length} juegos
+
+          ${m.games.length
+            ? m.games.length + ' juegos'
+            : 'Sin juegos'}
+
         </small>
 
       </span>
+
     `;
   }
 
-  let zTitle=document.createElement('small');
+  let zTitle = document.createElement('small');
 
-  zTitle.textContent='ZONAS INTERACTIVAS';
+  zTitle.textContent = 'ZONAS INTERACTIVAS';
 
   $('machines').append(zTitle);
 
-  for(let z of LIFE.zones){
+  for (let z of LIFE.zones) {
 
     button(
 
@@ -2238,167 +2112,162 @@
 
       z.title,
 
-      ()=>enterZone(z)
+      () => enterZone(z)
 
-    ).className='machine';
+    ).className = 'machine';
   }
 
   // ==========================================
   // BOTONES GENERALES
   // ==========================================
 
-  $('view').onclick=changeView;
+  $('view').onclick = changeView;
 
-  $('directoryToggle').onclick=()=>{
+  $('directoryToggle').onclick = () => {
 
-    if(!active&&!activity){
+    if (!active && !activity) {
 
-      dirOpen=!dirOpen;
+      dirOpen = !dirOpen;
 
       refresh();
     }
   };
 
-  $('interact').onclick=interact;
+  $('interact').onclick = interact;
 
-  $('prev').onclick=()=>navigate(-1);
+  $('prev').onclick = () => navigate(-1);
 
-  $('next').onclick=()=>navigate(1);
+  $('next').onclick = () => navigate(1);
 
-  $('start').onclick=start;
+  $('start').onclick = start;
 
-  $('back').onclick=leave;
+  $('back').onclick = leave;
 
-  $('restart').onclick=start;
+  $('restart').onclick = start;
 
-  $('gameView').onclick=()=>
+  $('gameView').onclick = () =>
 
     setCabinet(!cabinet);
 
-  $('exitGame').onclick=stopGame;
+  $('exitGame').onclick = stopGame;
 
-  $('sound').onclick=()=>{
+  $('sound').onclick = () => {
 
-    sound=!sound;
+    sound = !sound;
 
-    $('sound').textContent=
+    $('sound').textContent =
 
-      '♪ '+(sound?'ON':'OFF');
+      '♪ ' + (sound ? 'ON' : 'OFF');
 
     beep();
   };
 
-  $('full').onclick=()=>{
+  $('full').onclick = () => {
 
-    try{
+    try {
 
       (
 
         document.fullscreenElement
 
-          ?document.exitFullscreen()
+          ? document.exitFullscreen()
 
-          :document.documentElement.requestFullscreen?.()
+          : document.documentElement.requestFullscreen?.()
 
-      )?.catch(()=>{});
+      )?.catch(() => {});
 
-    }catch{}
+    } catch {}
   };
 
   // ==========================================
-  // CÁMARA ORBITAL DENTRO DEL RECINTO
+  // LÍMITES DE LA CÁMARA
   // ==========================================
 
-  function orbitEye(){
+  function orbitEye() {
 
     let {
 
-      center:c,
+      center: c,
 
-      yaw:a,
+      yaw: a,
 
-      pitch:p,
+      pitch: p,
 
-      radius:r
+      radius: r
 
-    }=orbit;
+    } = orbit;
 
-    let d=[
+    let d = [
 
-      Math.sin(a)*Math.cos(p),
+      Math.sin(a) * Math.cos(p),
 
       Math.sin(p),
 
-      Math.cos(a)*Math.cos(p)
+      Math.cos(a) * Math.cos(p)
+
     ];
 
-    // LÍMITES DE PAREDES
+    for (let i of [0, 2]) {
 
-    for(let i of [0,2]){
+      if (Math.abs(d[i]) > 1e-6) {
 
-      if(Math.abs(d[i])>1e-6){
-
-        r=Math.min(
+        r = Math.min(
 
           r,
 
-          ((d[i]>0?8.35:-8.35)-c[i])/d[i]
+          ((d[i] > 0 ? 8.35 : -8.35) - c[i]) / d[i]
+
         );
       }
     }
 
-    // LÍMITE DEL TECHO
-
-    r=Math.min(
+    r = Math.min(
 
       r,
 
-      (4.30-c[1])/d[1]
+      (4.30 - c[1]) / d[1]
+
     );
 
-    // EVITAR ATRAVESAR RECREATIVAS
+    for (let m of machines) {
 
-    for(let m of machines){
+      let o = inverse(c, m);
 
-      let o=inverse(c,m);
-
-      let v=sub(
-
-        inverse(add(c,d),m),
-
-        o
+      let v = sub(
+        inverse(add(c, d), m), o
       );
 
-      let t=hitBox(
+      let t = hitBox(
 
-        o,v,
+        o, v,
 
         ...machineBounds(m)
+
       );
 
-      if(t<r)
-        r=Math.max(.5,t-.3);
+      if (t < r) {
+
+        r = Math.max(.5, t - .3);
+      }
     }
 
-    return add(c,mul(d,r));
+    return add(c, mul(d, r));
   }
 
   // ==========================================
-  // ACTUALIZAR MODELOS DINÁMICOS
+  // ACTUALIZAR GEOMETRÍAS DINÁMICAS
   // ==========================================
 
-  function replaceMesh(old,g){
+  function replaceMesh(old, g) {
 
-    if(!old)
-      return R.mesh(g);
+    if (!old) return R.mesh(g);
 
-    if(R.gl){
+    if (R.gl) {
 
-      let gl=R.gl;
+      let gl = R.gl;
 
       gl.bindBuffer(
-        gl.ARRAY_BUFFER,
-        old.buffer
+        gl.ARRAY_BUFFER, old.buffer
       );
 
       gl.bufferData(
@@ -2408,68 +2277,58 @@
         new Float32Array(g.data),
 
         gl.DYNAMIC_DRAW
+
       );
 
-      old.count=g.data.length/12;
+      old.count = g.data.length / 12;
 
-    }else{
+    } else {
 
-      let m=R.mesh(g);
+      let m = R.mesh(g);
 
       R.meshes.pop();
 
-      old.triangles=m.triangles;
+      old.triangles = m.triangles;
     }
 
     return old;
   }
 
   // ==========================================
-  // BUCLE PRINCIPAL DE GAME 101
+  // BUCLE PRINCIPAL
   // ==========================================
 
-  function animate(t){
+  function animate(t) {
 
-    let dt=Math.min(
+    let dt = Math.min(
 
       .05,
 
-      (t-last)/1000||.016
+      (t - last) / 1000 || .016
+
     );
 
-    last=t;
+    last = t;
 
     frame++;
 
-    let k=keys();
+    let k = keys();
 
     pulse.clear();
 
-    // ACTUALIZAR PARTIDA
+    // MOTOR DE FUTUROS VIDEOJUEGOS
 
-    if(playing){
+    if (playing) {
 
       spec().update(
-
-        playing,
-
-        dt,
-
-        k,
-
-        beep
+        playing, dt, k, beep
       );
 
       spec().draw(
-
-        play.getContext('2d'),
-
-        playing
+        play.getContext('2d'), playing
       );
 
-      // PAUSAR EL SALÓN EN PANTALLA AMPLIADA
-
-      if(!cabinet){
+      if (!cabinet) {
 
         requestAnimationFrame(animate);
 
@@ -2480,7 +2339,7 @@
 
         .getContext('2d')
 
-        .drawImage(play,0,0);
+        .drawImage(play, 0, 0);
 
       R.update(active.screen);
     }
@@ -2489,380 +2348,360 @@
 
     let look;
 
-    let desired=1.35;
+    let desired = 1.35;
 
     // ========================================
     // VISTA LIBRE
     // ========================================
 
-    if(mode==='orbit'){
+    if (mode === 'orbit') {
 
-      dest=orbitEye();
+      dest = orbitEye();
 
-      look=orbit.center;
+      look = orbit.center;
 
-      desired=
+      desired =
 
-        innerWidth/innerHeight<.85
+        innerWidth / innerHeight < .85
 
-          ?1.5
+          ? 1.5
 
-          :1.35;
+          : 1.35;
 
     // ========================================
     // PRIMERA PERSONA
     // ========================================
 
-    }else if(mode==='walk'){
+    } else if (mode === 'walk') {
 
-      let f=[
+      let f = [
 
         Math.sin(walk.yaw),
 
         0,
 
         -Math.cos(walk.yaw)
+
       ];
 
-      let r=[
+      let r = [
 
         Math.cos(walk.yaw),
 
         0,
 
         Math.sin(walk.yaw)
+
       ];
 
-      let a=
+      let a =
 
-        +(k.has('w')||k.has('arrowup'))-
+        +(k.has('w') || k.has('arrowup')) -
 
-        +(k.has('s')||k.has('arrowdown'));
+        +(k.has('s') || k.has('arrowdown'));
 
-      let b=
+      let b =
 
-        +(k.has('d')||k.has('arrowright'))-
+        +(k.has('d') || k.has('arrowright')) -
 
-        +(k.has('a')||k.has('arrowleft'));
+        +(k.has('a') || k.has('arrowleft'));
 
       hands.classList.toggle(
-
-        'moving',
-
-        !!(a||b)
+        'moving', !!(a || b)
       );
 
-      if(a||b){
+      if (a || b) {
 
-        let v=mul(
+        let v = mul(
 
           norm(
-            add(mul(f,a),mul(r,b))
+            add(mul(f, a), mul(r, b))
           ),
 
-          dt*3.3
+          dt * 3.3
+
         );
 
-        for(let i of [0,2]){
+        for (let i of [0, 2]) {
 
-          let q=walk.pos.slice();
+          let q = walk.pos.slice();
 
-          q[i]+=v[i];
+          q[i] += v[i];
 
-          if(canWalk(q))
+          if (canWalk(q)) {
 
-            walk.pos=q;
+            walk.pos = q;
+          }
         }
       }
 
-      // BALANCEO AL CAMINAR
-
-      dest=add(walk.pos,[
+      dest = add(walk.pos, [
 
         0,
 
-        a||b
-          ?Math.sin(t*.012)*.025
-          :0,
+        a || b
+
+          ? Math.sin(t * .012) * .025
+
+          : 0,
 
         0
+
       ]);
 
-      look=add(dest,[
+      look = add(dest, [
 
-        Math.sin(walk.yaw)*
+        Math.sin(walk.yaw) *
           Math.cos(walk.pitch),
 
         Math.sin(walk.pitch),
 
-        -Math.cos(walk.yaw)*
+        -Math.cos(walk.yaw) *
           Math.cos(walk.pitch)
+
       ]);
 
-      desired=1.23;
+      desired = 1.23;
 
-      // DETECTAR OBJETO CERCANO
+      if (frame % 6 === 0) {
 
-      if(frame%6===0){
+        let m = pick(
 
-        let m=pick(
+          canvas.clientWidth / 2,
 
-          canvas.clientWidth/2,
-
-          canvas.clientHeight/2,
+          canvas.clientHeight / 2,
 
           4.2
+
         );
 
-        $('hint').hidden=!m;
+        $('hint').hidden = !m;
 
-        $('hint').textContent=
+        $('hint').textContent =
 
           m
 
-            ?'ENTRAR / '+(m.title||m.name)
+            ? 'ENTRAR / ' + (m.title || m.name)
 
-            :'';
+            : '';
       }
 
     // ========================================
     // ZONAS INTERACTIVAS
     // ========================================
 
-    }else if(activity){
+    } else if (activity) {
 
-      let z=activity;
+      let z = activity;
 
-      // PERSPECTIVA SENTADO
+      if (z.kind === 'seat') {
 
-      if(z.kind==='seat'){
-
-        dest=transform(
-
-          [0,1.12,.32],
-
-          z
+        dest = transform(
+          [0, 1.12, .32], z
         );
 
-        look=transform(
+        look = transform([
 
-          [
+          Math.sin(seatYaw) * 3,
 
-            Math.sin(seatYaw)*3,
+          1.36,
 
-            1.36,
+          Math.cos(seatYaw) * 3
 
-            Math.cos(seatYaw)*3
-          ],
+        ], z);
 
-          z
+        desired = 1.18;
+
+      } else {
+
+        dest = transform(
+          [0, 2.4, 2.6], z
         );
 
-        desired=1.18;
-
-      // FUTBOLÍN Y BILLAR
-
-      }else{
-
-        dest=transform(
-
-          [0,2.4,2.6],
-
-          z
+        look = transform(
+          [0, 1.1, 0], z
         );
 
-        look=transform(
-
-          [0,1.1,0],
-
-          z
-        );
-
-        desired=.99;
+        desired = .99;
       }
 
     // ========================================
-    // VISTA DE LA RECREATIVA
+    // MÁQUINAS Y SIMULADORES
     // ========================================
 
-    }else{
+    } else {
 
-      let m=active;
+      let m = active;
 
-      // SIMULADOR DE CONDUCCIÓN
+      if (m.kind) {
 
-      if(m.kind){
-
-        dest=transform(
-
-          [0,1.45,.86],
-
-          m
+        dest = transform(
+          [0, 1.45, .86], m
         );
 
-        look=transform(
-
-          [0,1.7,-.7],
-
-          m
+        look = transform(
+          [0, 1.7, -.7], m
         );
 
-        desired=1.12;
+        desired = 1.12;
 
-      // RECREATIVA CLÁSICA
+      } else {
 
-      }else{
+        let portrait =
+          innerWidth / innerHeight < .85;
 
-        let portrait=
+        dest = transform(
 
-          innerWidth/innerHeight<.85;
-
-        dest=transform(
-
-          [0,2.07,portrait?4.1:3.05],
+          [0, 2.07, portrait ? 4.1 : 3.05],
 
           m
+
         );
 
-        look=transform(
-
-          [0,1.96,.5],
-
-          m
+        look = transform(
+          [0, 1.96, .5], m
         );
 
-        desired=portrait?1.22:1.02;
+        desired = portrait ? 1.22 : 1.02;
       }
     }
 
     // ========================================
-    // TRANSICIONES SUAVES DE CÁMARA
+    // TRANSICIONES DE CÁMARA
     // ========================================
 
-    let f=1-Math.exp(
+    let f = 1 - Math.exp(
 
-      -dt*(mode==='walk'?20:6)
+      -dt * (mode === 'walk' ? 20 : 6)
+
     );
 
-    eye=mix(eye,dest,f);
+    eye = mix(eye, dest, f);
 
-    if(
+    if (
 
-      mode!=='zone'&&
+      mode !== 'zone' &&
 
-      !active&&
+      !active &&
 
-      machines.some(m=>{
+      machines.some(m => {
 
-        let q=inverse(eye,m);
+        let q = inverse(eye, m);
 
-        let [a,b]=machineBounds(m);
+        let [a, b] = machineBounds(m);
 
-        return q.every((v,i)=>
+        return q.every((v, i) =>
 
-          v>a[i]&&v<b[i]
+          v > a[i] && v < b[i]
+
         );
       })
 
-    ){
+    ) {
 
-      eye=dest.slice();
+      eye = dest.slice();
     }
 
-    // IMPEDIR SALIR DEL SALÓN
-
-    eye[0]=clamp(
-      eye[0],-8.35,8.35
+    eye[0] = clamp(
+      eye[0], -8.35, 8.35
     );
 
-    eye[1]=clamp(
-      eye[1],1.05,4.30
+    eye[1] = clamp(
+      eye[1], 1.05, 4.30
     );
 
-    eye[2]=clamp(
-      eye[2],-8.35,8.35
+    eye[2] = clamp(
+      eye[2], -8.35, 8.35
     );
 
-    target=mix(
-      target,look,f
-    );
+    target = mix(target, look, f);
 
-    if(Math.hypot(...sub(target,eye))<.08){
+    if (
 
-      target=look.slice();
+      Math.hypot(...sub(target, eye)) < .08
+
+    ) {
+
+      target = look.slice();
     }
 
-    fov+=(desired-fov)*f;
+    fov += (desired - fov) * f;
 
     // ========================================
-    // ANIMACIÓN DE BEBER
+    // BEBER
     // ========================================
 
-    if(drinkTime>0&&(drinkTime-=dt)<=0){
+    if (
 
-      hand.hidden=true;
+      drinkTime > 0 &&
 
-      drinkTime=0;
+      (drinkTime -= dt) <= 0
+
+    ) {
+
+      hand.hidden = true;
+
+      drinkTime = 0;
     }
 
     // ========================================
-    // FÍSICA DE LAS MESAS
+    // FÍSICA DE LAS INSTALACIONES
     // ========================================
 
     LIFE.physics(dt);
 
-    crowdClock+=dt;
+    crowdClock += dt;
 
-    tableClock+=dt;
+    tableClock += dt;
 
     // ========================================
-    // ANIMACIÓN DE PERSONAJES
+    // VISITANTES AUTÓNOMOS
     // ========================================
 
-    if(
+    if (
 
-      !crowdMesh||
+      !crowdMesh ||
 
-      crowdClock>(R.gl ? .09 : .25)
+      crowdClock > (R.gl ? .09 : .25)
 
-    ){
+    ) {
 
-      let g=new Geometry();
+      let g = new Geometry();
 
-      LIFE.crowd(g,crowdClock);
+      LIFE.crowd(g, crowdClock);
 
-      crowdClock=0;
+      crowdClock = 0;
 
-      crowdMesh=replaceMesh(
-        crowdMesh,g
+      crowdMesh = replaceMesh(
+        crowdMesh, g
       );
     }
 
     // ========================================
-    // ANIMACIÓN DE FUTBOLÍN Y BILLAR
+    // FUTBOLÍN Y BILLAR
     // ========================================
 
-    if(
+    if (
 
-      !tableMesh||
+      !tableMesh ||
 
-      tableClock>(R.gl ? .055 : .15)
+      tableClock > (R.gl ? .055 : .15)
 
-    ){
+    ) {
 
-      let g=new Geometry();
+      let g = new Geometry();
 
       LIFE.tables(g);
 
-      tableClock=0;
+      tableClock = 0;
 
-      tableMesh=replaceMesh(
-        tableMesh,g
+      tableMesh = replaceMesh(
+        tableMesh, g
       );
     }
 
     // ========================================
-    // RENDERIZAR ESCENA
+    // RENDERIZAR SALÓN
     // ========================================
 
     R.draw(
@@ -2882,23 +2721,21 @@
 
   requestAnimationFrame(animate);
 
-  // ==========================================
-  // FUNCIONAMIENTO SIN CONEXIÓN
-  // ==========================================
+  // FUNCIONAMIENTO OFFLINE
 
-  if(
+  if (
 
-    'serviceWorker' in navigator&&
+    'serviceWorker' in navigator &&
 
-    location.protocol!=='file:'
+    location.protocol !== 'file:'
 
-  ){
+  ) {
 
     navigator.serviceWorker
 
       .register('./sw.js')
 
-      .catch(()=>{});
+      .catch(() => {});
   }
 
 })();
