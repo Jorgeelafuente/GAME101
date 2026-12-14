@@ -1,20 +1,29 @@
-/* GAME 101 V0.7
-   Control general del salón */
+/* ==========================================
+
+   GAME 101 V0.8
+   ARCADE EVOLUTION
+
+   Control general del salón recreativo
+
+========================================== */
 
 'use strict';
 
 (() => {
 
-  const $=id=>document.getElementById(id);
+  const $ = id => document.getElementById(id);
 
-  const E=G101;
+  const E = G101;
 
   const {
-    Geometry,add,sub,mul,norm,mix,
-    clamp,transform,inverse,ray,hitBox
-  }=E;
+    Geometry, add, sub, mul, norm,
+    mix, clamp, transform, inverse,
+    ray, hitBox
+  } = E;
 
-  let canvas=$('scene'),R;
+  let canvas = $('scene');
+
+  let R;
 
   // ==========================================
   // MOTOR GRÁFICO
@@ -22,199 +31,301 @@
 
   try {
 
-    R=new E.Renderer(canvas);
+    R = new E.Renderer(canvas);
 
-  }catch{
+  } catch {
 
-    const c=canvas.cloneNode();
+    const c = canvas.cloneNode();
 
     canvas.replaceWith(c);
 
-    canvas=c;
+    canvas = c;
 
-    try{
+    try {
 
-      R=new E.SoftwareRenderer(canvas);
+      R = new E.SoftwareRenderer(canvas);
 
-    }catch{
+    } catch {
 
-      $('error').hidden=false;
+      $('error').hidden = false;
 
       return;
     }
   }
 
-  $('quality').textContent=
-    (R.gl?'WEBGL':'CANVAS')+' / V0.7';
+  const upgraded = ROOM08.upgradeRenderer(R);
 
-  try{
+  $('quality').textContent =
+
+    (
+      upgraded
+        ? 'WEBGL HD'
+        : R.gl
+          ? 'WEBGL'
+          : 'CANVAS'
+    ) + ' / V0.8';
+
+  try {
+
     sessionStorage.removeItem(
       'game101.secret.open'
     );
-  }catch{}
 
-  const colors=[
+  } catch {}
+
+  // ==========================================
+  // CONFIGURACIÓN DE CONTROLES
+  // ==========================================
+
+  const colors = [
+
     '#50f5e5',
     '#ff638f',
     '#ffcf69',
     '#ac87ff'
+
   ];
 
-  const K=[
-    ['a','d','w','s'],
-    ['arrowleft','arrowright','arrowup','arrowdown'],
-    ['j','l','i','k'],
-    ['f','h','t','g']
+  const K = [
+
+    ['a', 'd', 'w', 's'],
+
+    [
+      'arrowleft',
+      'arrowright',
+      'arrowup',
+      'arrowdown'
+    ],
+
+    ['j', 'l', 'i', 'k'],
+
+    ['f', 'h', 't', 'g']
+
   ];
 
   // ==========================================
   // MÁQUINAS RECREATIVAS
   // ==========================================
 
-  const machines=[
+  const machines = [
 
-    ['SOLO','1P','#38e8e3',
-      -4.7,-6.3,0,1.75],
+    [
+      'SOLO', '1P', '#38e8e3',
+      -4.7, -6.3, 0, 1.75
+    ],
 
-    ['DUO','2P','#69ed9a',
-      0,-6.3,0,2.05],
+    [
+      'DUO', '2P', '#69ed9a',
+      0, -6.3, 0, 2.05
+    ],
 
-    ['TRIO','3P','#ffce66',
-      4.7,-6.3,0,2.3],
+    [
+      'TRIO', '3P', '#ffce66',
+      4.7, -6.3, 0, 2.3
+    ],
 
-    ['PARTY','4P','#b08aff',
-      -7.9,-.2,Math.PI/2,2.5],
+    [
+      'PARTY', '4P', '#b08aff',
+      -7.9, -.2, Math.PI / 2, 2.5
+    ],
 
-    ['BATTLE','VS','#ff639b',
-      7.9,-.2,-Math.PI/2,2],
+    [
+      'BATTLE', 'VS', '#ff639b',
+      7.9, -.2, -Math.PI / 2, 2
+    ],
 
-    ['CAR CLUB','CAR','#ff935e',
-      -7.3,-3.6,Math.PI/2,1.85,'car'],
+    [
+      'CAR CLUB', 'CAR', '#ff935e',
+      -7.3, -3.6, Math.PI / 2,
+      1.85, 'car'
+    ],
 
-    ['MOTO CLUB','MOTO','#61d8fc',
-      7.3,-3.6,-Math.PI/2,1.85,'bike']
+    [
+      'MOTO CLUB', 'MOTO', '#61d8fc',
+      7.3, -3.6, -Math.PI / 2,
+      1.85, 'bike'
+    ]
 
-  ].map(([name,tag,c,x,z,rot,w,kind])=>({
+  ].map(([name, tag, c, x, z, rot, w, kind]) => ({
 
-    name,tag,c,x,z,rot,w,kind,
+    name,
+    tag,
+    c,
+    x,
+    z,
+    rot,
+    w,
+    kind,
 
-    index:0,
+    index: 0,
 
-    games:GAME101.forStation(
-      kind?tag:name
+    games: GAME101.forStation(
+      kind ? tag : name
     )
+
   }));
 
   // ==========================================
   // CONSTRUIR SALÓN
   // ==========================================
 
-  const furniture=[];
+  const furniture = [];
 
-  const geo=new Geometry();
+  const geo = new Geometry();
 
-  const texture=(...args)=>
-    ROOM07.texture(R,...args);
+  const texture = (...args) => {
+
+    if (
+      args[6] === 'DRINKS' &&
+      Math.abs(args[0].x + 7.3) < .03
+    ) {
+
+      return null;
+    }
+
+    if (args[7] === 'GAME 101 / FREE PLAY') {
+
+      args[7] = 'GAME 101 / 1 € POR PARTIDA';
+    }
+
+    return ROOM07.texture(R, ...args);
+  };
 
   LIFE.build(
-    geo,texture,machines,furniture
+    geo,
+    texture,
+    machines,
+    furniture
   );
 
   ROOM07.decorate(
-    geo,machines,furniture,texture
+    geo,
+    machines,
+    furniture,
+    texture
+  );
+
+  ROOM08.decorate(
+    geo,
+    machines,
+    furniture,
+    texture,
+    R
   );
 
   R.mesh(geo);
 
   // ==========================================
-  // ESTADO GENERAL
+  // ESTADO DEL JUGADOR
   // ==========================================
 
-  let mode='walk';
+  let mode = 'walk';
 
-  let returnMode='walk';
+  let returnMode = 'walk';
 
-  let active=null;
+  let active = null;
 
-  let activity=null;
+  let activity = null;
 
-  let playing=null;
+  let playing = null;
 
-  let menuOpen=false;
+  let menuOpen = false;
 
-  let dirOpen=false;
+  let dirOpen = false;
 
-  let sound=false;
+  let sound = false;
 
-  let audio=null;
+  let audio = null;
 
-  let cabinet=false;
+  let cabinet = false;
 
-  let walk={
+  // PRIMERA PERSONA
 
-    pos:[0,1.72,6.6],
+  let walk = {
 
-    yaw:0,
+    pos: [0, 1.72, 6.6],
 
-    pitch:0
+    yaw: 0,
+
+    pitch: 0
+
   };
 
-  let orbit={
+  // CÁMARA ORBITAL
 
-    yaw:0,
+  let orbit = {
 
-    pitch:.25,
+    yaw: 0,
 
-    radius:8.7,
+    pitch: .25,
 
-    center:[0,1.75,-.7]
+    radius: 8.7,
+
+    center: [0, 1.75, -.7]
+
   };
 
-  let eye=walk.pos.slice();
+  let eye = walk.pos.slice();
 
-  let target=[0,1.72,5.6];
+  let target = [0, 1.72, 5.6];
 
-  let fov=1.23;
+  let fov = 1.23;
 
-  let velocity=[0,0,0];
+  // CONTROLES Y MOVIMIENTO
 
-  let joy=[0,0];
+  let velocity = [0, 0, 0];
 
-  let joyId=null;
+  let joy = [0, 0];
 
-  let stride=0;
+  let joyId = null;
 
-  let steps=0;
+  let stride = 0;
 
-  let keyboard=new Set();
+  let steps = 0;
 
-  let held=new Map();
+  let keyboard = new Set();
 
-  let pulse=new Set();
+  let held = new Map();
 
-  let pointers=new Map();
+  let pulse = new Set();
 
-  let gesture=null;
+  let pointers = new Map();
 
-  let last=0;
+  let gesture = null;
 
-  let crowdClock=0;
+  // ANIMACIONES
 
-  let tableClock=0;
+  let last = 0;
 
-  let crowdMesh=null;
+  let crowdClock = 0;
 
-  let tableMesh=null;
+  let tableClock = 0;
 
-  let drinkTime=0;
+  let crowdMesh = null;
 
-  let seatYaw=0;
+  let tableMesh = null;
 
-  let cinema=null;
+  let drinkTime = 0;
 
-  // MÓDULO DEL MECANISMO OCULTO
+  let seatYaw = 0;
 
-  const secret=ROOM07.create(
+  let cinema = null;
+
+  // LANZAMIENTO Y TRAYECTORIA
+
+  let aiming = false;
+
+  let aimPointer = null;
+
+  let aimSource = null;
+
+  let aimClock = 1;
+
+  let aimPoints = null;
+
+  // MECANISMO OCULTO
+
+  const secret = ROOM07.create(
 
     R,
 
@@ -225,72 +336,77 @@
     beginExit
   );
 
-  const spec=()=>active
+  const spec = () =>
 
-    ?GAME101.get(
-      active.games[active.index]
-    )
+    active
 
-    :null;
+      ? GAME101.get(
+          active.games[active.index]
+        )
 
-  const free=()=>
+      : null;
 
-    !active&&
-    !activity&&
-    mode!=='cinema'&&
+  const free = () =>
+
+    !active &&
+    !activity &&
+    mode !== 'cinema' &&
     !playing;
 
-  const exploring=()=>
+  const exploring = () =>
 
-    free()&&
-    mode==='walk'&&
-    !menuOpen&&
+    free() &&
+    mode === 'walk' &&
+    !menuOpen &&
     !dirOpen;
 
-  const viewDir=()=>
+  const viewDir = () =>
+    norm(sub(target, eye));
 
-    norm(sub(target,eye));
+  // PANTALLA DE FUTUROS JUEGOS
 
-  const stage=$('stage');
+  const stage = $('stage');
 
-  const play=$('playScreen');
+  const play = $('playScreen');
 
-  const overlay=document.createElement('div');
+  const overlay = document.createElement('div');
 
-  overlay.id='touchZones';
+  overlay.id = 'touchZones';
 
-  overlay.hidden=true;
+  overlay.hidden = true;
 
   stage.append(overlay);
 
   // ==========================================
-  // AUDIO LOCAL
+  // SISTEMA DE AUDIO
   // ==========================================
 
-  function beep(freq=450){
+  function beep(freq = 450) {
 
-    if(!sound)return;
+    if (!sound) return;
 
-    try{
+    try {
 
-      audio??=new AudioContext();
+      audio ??= new AudioContext();
 
       audio.resume();
 
-      const o=audio.createOscillator();
+      const o = audio.createOscillator();
 
-      const g=audio.createGain();
+      const g = audio.createGain();
 
-      o.type='triangle';
+      o.type = 'triangle';
 
-      o.frequency.value=freq;
+      o.frequency.value = freq;
 
       g.gain.setValueAtTime(
-        .035,audio.currentTime
+        .035,
+        audio.currentTime
       );
 
       g.gain.exponentialRampToValueAtTime(
-        .001,audio.currentTime+.09
+        .001,
+        audio.currentTime + .09
       );
 
       o.connect(g);
@@ -299,49 +415,53 @@
 
       o.start();
 
-      o.stop(audio.currentTime+.1);
+      o.stop(audio.currentTime + .1);
 
-    }catch{}
+    } catch {}
   }
 
-  function footstep(){
+  // SONIDO DE PASOS
 
-    if(
-      !sound||
-      !audio||
-      audio.state!=='running'
-    )return;
+  function footstep() {
 
-    const len=Math.floor(
-      audio.sampleRate*.065
+    if (
+      !sound ||
+      !audio ||
+      audio.state !== 'running'
+    ) return;
+
+    const len = Math.floor(
+      audio.sampleRate * .065
     );
 
-    const b=audio.createBuffer(
-      1,len,audio.sampleRate
+    const b = audio.createBuffer(
+      1, len, audio.sampleRate
     );
 
-    const d=b.getChannelData(0);
+    const d = b.getChannelData(0);
 
-    for(let i=0;i<len;i++){
+    for (let i = 0; i < len; i++) {
 
-      d[i]=(Math.random()*2-1)*
+      d[i] =
 
-        (1-i/len)**2;
+        (Math.random() * 2 - 1) *
+
+        (1 - i / len) ** 2;
     }
 
-    const n=audio.createBufferSource();
+    const n = audio.createBufferSource();
 
-    const f=audio.createBiquadFilter();
+    const f = audio.createBiquadFilter();
 
-    const g=audio.createGain();
+    const g = audio.createGain();
 
-    n.buffer=b;
+    n.buffer = b;
 
-    f.type='lowpass';
+    f.type = 'lowpass';
 
-    f.frequency.value=420;
+    f.frequency.value = 420;
 
-    g.gain.value=.08;
+    g.gain.value = .08;
 
     n.connect(f);
 
@@ -356,7 +476,9 @@
   // GESTIÓN DE CONTROLES
   // ==========================================
 
-  function clearKeys(){
+  function clearKeys() {
+
+    cancelAim();
 
     keyboard.clear();
 
@@ -366,160 +488,171 @@
 
     pointers.clear();
 
-    gesture=null;
+    gesture = null;
 
-    velocity=[0,0,0];
+    velocity = [0, 0, 0];
 
-    joy=[0,0];
+    joy = [0, 0];
 
-    joyId=null;
+    joyId = null;
 
-    $('stick').style.transform=
+    $('stick').style.transform =
 
       'translate(-50%, -50%)';
 
     document.querySelectorAll('.pressed')
 
-      .forEach(b=>
+      .forEach(b =>
         b.classList.remove('pressed')
       );
   }
 
-  const keys=()=>new Set([
+  const keys = () => new Set([
 
     ...keyboard,
 
     ...Array.from(
-      held.values(),v=>v.key
+      held.values(),
+      v => v.key
     ),
 
     ...pulse
+
   ]);
 
-  function unlock(){
+  function unlock() {
 
-    if(document.pointerLockElement===canvas){
+    if (document.pointerLockElement === canvas) {
 
       document.exitPointerLock?.();
     }
   }
 
-  function closeMenus(){
+  function closeMenus() {
 
-    menuOpen=false;
+    menuOpen = false;
 
-    dirOpen=false;
+    dirOpen = false;
   }
 
   // ==========================================
   // PANTALLAS DE LAS MÁQUINAS
   // ==========================================
 
-  function text(c,s,x,y,n,col='#fff'){
+  function text(c, s, x, y, n, col = '#fff') {
 
-    c.font=`800 ${n}px system-ui`;
+    c.font = `800 ${n}px system-ui`;
 
-    c.textAlign='center';
+    c.textAlign = 'center';
 
-    c.textBaseline='middle';
+    c.textBaseline = 'middle';
 
-    c.fillStyle=col;
+    c.fillStyle = col;
 
-    c.fillText(s,x,y);
+    c.fillText(s, x, y);
   }
 
-  function screen(m){
+  function screen(m) {
 
-    const c=m.screen.canvas.getContext('2d');
+    const c = m.screen.canvas.getContext('2d');
 
-    const bg=c.createLinearGradient(
-      0,0,640,360
+    const bg = c.createLinearGradient(
+      0, 0, 640, 360
     );
 
-    bg.addColorStop(0,'#152438');
+    bg.addColorStop(0, '#152438');
 
-    bg.addColorStop(1,'#080e17');
+    bg.addColorStop(1, '#080e17');
 
-    c.fillStyle=bg;
+    c.fillStyle = bg;
 
-    c.fillRect(0,0,640,360);
+    c.fillRect(0, 0, 640, 360);
 
-    c.fillStyle=m.c;
+    c.fillStyle = m.c;
 
-    c.fillRect(0,0,640,7);
+    c.fillRect(0, 0, 640, 7);
 
     text(
-      c,m.name,320,36,26,m.c
+      c, m.name,
+      320, 36, 26, m.c
     );
 
-    if(!m.games.length){
+    // MÁQUINAS VACÍAS
 
-      c.strokeStyle=m.c;
+    if (!m.games.length) {
 
-      c.lineWidth=2;
+      c.strokeStyle = m.c;
 
-      c.strokeRect(278,84,84,53);
+      c.lineWidth = 2;
 
-      c.strokeRect(305,137,30,7);
+      c.strokeRect(278, 84, 84, 53);
+
+      c.strokeRect(305, 137, 30, 7);
 
       text(
-        c,'SIN JUEGOS INSTALADOS',
-        320,192,27
+        c,
+        'SIN JUEGOS INSTALADOS',
+        320, 192, 27
       );
 
       text(
-        c,'Próximamente',
-        320,237,19,'#9fb5cb'
+        c,
+        'Próximamente',
+        320, 237, 19, '#9fb5cb'
       );
 
       text(
-        c,'GAME 101  /  FREE PLAY',
-        320,327,15,m.c
+        c,
+        'GAME 101  /  1 € POR PARTIDA',
+        320, 327, 15, m.c
       );
 
-    }else{
+    } else {
 
-      const start=clamp(
+      // CATÁLOGO DE FUTUROS JUEGOS
 
-        m.index-2,
+      const start = clamp(
+
+        m.index - 2,
 
         0,
 
-        Math.max(0,m.games.length-5)
+        Math.max(0, m.games.length - 5)
       );
 
-      m.games.slice(start,start+5)
+      m.games.slice(start, start + 5)
 
-        .forEach((id,j)=>{
+        .forEach((id, j) => {
 
-          const selected=
+          const selected =
+            start + j === m.index;
 
-            start+j===m.index;
+          c.fillStyle =
 
-          c.fillStyle=selected
+            selected
 
-            ?'#34556b'
+              ? '#34556b'
 
-            :'#15283d';
+              : '#15283d';
 
           c.fillRect(
-            25,60+j*51,590,46
+            25, 60 + j * 51, 590, 46
           );
 
           text(
 
             c,
 
-            (selected?'▶ ':'')+
+            (selected ? '▶ ' : '') +
               GAME101.get(id).title,
 
             320,
 
-            83+j*51,
+            83 + j * 51,
 
             23,
 
-            selected?m.c:'#d4e4ee'
+            selected ? m.c : '#d4e4ee'
           );
         });
 
@@ -527,9 +660,9 @@
 
         c,
 
-        `${m.index+1} / ${m.games.length}    ◀ SELECT ▶    START`,
+        `${m.index + 1} / ${m.games.length}    ◀ SELECT ▶    1 € / PARTIDA`,
 
-        320,334,18,m.c
+        320, 334, 18, m.c
       );
     }
 
@@ -537,18 +670,18 @@
   }
 
   // ==========================================
-  // ZONAS INTERACTIVAS
+  // INTERFAZ DE ZONAS INTERACTIVAS
   // ==========================================
 
-  const panel=document.createElement('section');
+  const panel = document.createElement('section');
 
-  panel.id='zonePanel';
+  panel.id = 'zonePanel';
 
-  panel.className='panel';
+  panel.className = 'panel';
 
-  panel.hidden=true;
+  panel.hidden = true;
 
-  panel.innerHTML=`
+  panel.innerHTML = `
 
     <small>ZONA LIBRE</small>
 
@@ -566,13 +699,15 @@
 
   document.body.append(panel);
 
-  const hand=document.createElement('div');
+  // MANO CON BEBIDA
 
-  hand.id='drinkHand';
+  const hand = document.createElement('div');
 
-  hand.hidden=true;
+  hand.id = 'drinkHand';
 
-  hand.innerHTML=`
+  hand.hidden = true;
+
+  hand.innerHTML = `
 
     <div class="sleeve"></div>
 
@@ -586,25 +721,31 @@
 
   document.body.append(hand);
 
-  const hands=document.createElement('div');
+  // MANOS DEL JUGADOR
 
-  hands.id='walkHands';
+  const hands = document.createElement('div');
 
-  hands.hidden=true;
+  hands.id = 'walkHands';
 
-  hands.innerHTML='<i></i><i></i>';
+  hands.hidden = true;
+
+  hands.innerHTML = '<i></i><i></i>';
 
   document.body.append(hands);
 
-  function button(parent,label,fn){
+  // ==========================================
+  // GENERADORES DE CONTROLES
+  // ==========================================
 
-    const b=document.createElement('button');
+  function button(parent, label, fn) {
 
-    b.type='button';
+    const b = document.createElement('button');
 
-    b.textContent=label;
+    b.type = 'button';
 
-    b.onclick=fn;
+    b.textContent = label;
+
+    b.onclick = fn;
 
     parent.append(b);
 
@@ -612,26 +753,31 @@
   }
 
   function slider(
-    parent,label,min,max,value,fn
-  ){
+    parent,
+    label,
+    min,
+    max,
+    value,
+    fn
+  ) {
 
-    const l=document.createElement('label');
+    const l = document.createElement('label');
 
-    const a=document.createElement('input');
+    const a = document.createElement('input');
 
-    l.textContent=label;
+    l.textContent = label;
 
-    a.type='range';
+    a.type = 'range';
 
-    a.min=min;
+    a.min = min;
 
-    a.max=max;
+    a.max = max;
 
-    a.step=.01;
+    a.step = .01;
 
-    a.value=value;
+    a.value = value;
 
-    a.oninput=()=>fn(+a.value);
+    a.oninput = () => fn(+a.value);
 
     l.append(a);
 
@@ -644,78 +790,85 @@
   // ACTUALIZAR INTERFAZ
   // ==========================================
 
-  function refresh(){
+  function refresh() {
 
-    const f=free();
+    const f = free();
 
-    const explore=exploring();
+    const explore = exploring();
 
-    $('settings').hidden=!menuOpen;
+    $('settings').hidden = !menuOpen;
 
-    $('menuToggle').hidden=
-
-      mode==='cinema';
+    $('menuToggle').hidden = mode === 'cinema';
 
     $('menuToggle').setAttribute(
-
       'aria-expanded',
-
       String(menuOpen)
     );
 
-    $('directory').hidden=
+    $('directory').hidden =
 
-      !f||!dirOpen;
+      !f || !dirOpen;
 
-    $('cabUI').hidden=
+    $('cabUI').hidden =
 
-      !active||!!playing||!spec();
+      !active || !!playing || !spec();
 
-    $('cross').hidden=!explore;
+    $('cross').hidden = !explore;
 
-    $('walkControls').hidden=!explore;
+    $('walkControls').hidden = !explore;
 
-    hands.hidden=
+    hands.hidden =
 
-      !explore||secret.isHeld();
+      !explore || secret.isHeld();
 
-    $('back').hidden=
+    $('back').hidden =
 
-      f||mode==='cinema';
+      f || mode === 'cinema';
 
-    $('view').disabled=!f;
+    $('view').disabled = !f;
 
-    $('directoryToggle').disabled=!f;
+    $('directoryToggle').disabled = !f;
 
-    $('lock').disabled=
+    $('lock').disabled =
 
-      !f||
-      mode!=='walk'||
+      !f ||
+
+      mode !== 'walk' ||
+
       !canvas.requestPointerLock;
 
-    $('prev').disabled=
+    $('prev').disabled =
 
-      $('next').disabled=
+      $('next').disabled =
 
-        !active||active.games.length<2;
+        !active || active.games.length < 2;
 
-    $('start').disabled=!spec();
+    $('start').disabled = !spec();
+
+    $('start').title = 'Jugar · 1 €';
+
+    $('start').setAttribute(
+
+      'aria-label',
+
+      'Iniciar juego por 1 euro virtual'
+    );
 
     document.body.classList.toggle(
 
       'cinematic',
 
-      mode==='cinema'
+      mode === 'cinema'
     );
   }
 
   // ==========================================
-  // ACCESO A LAS INSTALACIONES
+  // ACCESO A LAS ZONAS
   // ==========================================
 
-  function enterZone(z){
+  function enterZone(z) {
 
-    if(!free())return;
+    if (!free()) return;
 
     closeMenus();
 
@@ -723,72 +876,72 @@
 
     clearKeys();
 
-    returnMode=mode;
+    hand.hidden = true;
 
-    activity=z;
+    drinkTime = 0;
 
-    mode='zone';
+    returnMode = mode;
 
-    seatYaw=0;
+    activity = z;
 
-    panel.hidden=false;
+    mode = 'zone';
 
-    $('zoneTitle').textContent=z.title;
+    seatYaw = 0;
 
-    const a=$('zoneActions');
+    panel.hidden = false;
+
+    $('zoneTitle').textContent = z.title;
+
+    const a = $('zoneActions');
 
     a.replaceChildren();
 
-    // SENTARSE Y BEBER
+    a.classList.remove('vendor08');
 
-    if(z.kind==='seat'){
+    // ZONA DE DESCANSO
 
-      button(a,'Beber',()=>{
+    if (z.kind === 'seat') {
 
-        if(drinkTime)return;
+      button(a, 'Beber', drink);
 
-        drinkTime=2.2;
+    // MÁQUINA EXPENDEDORA
 
-        hand.hidden=false;
+    } else if (z.kind === 'vending') {
 
-        hand.classList.remove('sip');
-
-        void hand.offsetWidth;
-
-        hand.classList.add('sip');
-
-        beep(260);
-      });
+      ROOM08.vendorUI(a, beep);
 
     // FUTBOLÍN
 
-    }else if(z.kind==='football'){
+    } else if (z.kind === 'football') {
 
-      const select=
+      const select =
 
         document.createElement('select');
 
-      select.id='rodSelect';
+      select.id = 'rodSelect';
 
-      for(let i=0;i<6;i++){
+      for (let i = 0; i < 6; i++) {
 
         select.add(
 
-          new Option('Barra '+(i+1),i)
+          new Option(
+            'Barra ' + (i + 1),
+            i
+          )
         );
       }
 
       a.append(select);
 
-      const x=slider(
+      const x = slider(
 
         a,
 
         'Desplazar',
 
-        -.18,.18,0,
+        -.18, .18, 0,
 
-        v=>LIFE.setRod(
+        v => LIFE.setRod(
 
           +select.value,
 
@@ -798,15 +951,15 @@
         )
       );
 
-      const y=slider(
+      const y = slider(
 
         a,
 
         'Girar',
 
-        -3.14,3.14,0,
+        -3.14, 3.14, 0,
 
-        v=>LIFE.setRod(
+        v => LIFE.setRod(
 
           +select.value,
 
@@ -816,33 +969,37 @@
         )
       );
 
-      x.id='rodSlide';
+      x.id = 'rodSlide';
 
-      y.id='rodAngle';
+      y.id = 'rodAngle';
 
-      select.onchange=()=>{
+      select.onchange = () => {
 
-        const r=LIFE.getRod(
+        const r = LIFE.getRod(
           +select.value
         );
 
-        x.value=r.slide;
+        x.value = r.slide;
 
-        y.value=clamp(
-          r.angle,-3.14,3.14
+        y.value = clamp(
+          r.angle,
+          -3.14,
+          3.14
         );
       };
 
       select.onchange();
 
-      button(a,'Girar rápido',()=>{
+      button(a, 'Girar rápido', () => {
 
-        const i=+select.value;
+        const i = +select.value;
 
-        const r=LIFE.getRod(i);
+        const r = LIFE.getRod(i);
 
         LIFE.setRod(
-          i,r.slide,r.angle+Math.PI
+          i,
+          r.slide,
+          r.angle + Math.PI
         );
 
         select.onchange();
@@ -850,15 +1007,19 @@
 
     // BILLAR
 
-    }else{
+    } else {
 
-      let angle=0;
+      let angle = 0;
 
       slider(
+
         a,
+
         'Dirección',
-        -3.14,3.14,0,
-        v=>angle=v
+
+        -3.14, 3.14, 0,
+
+        v => angle = v
       );
 
       button(
@@ -867,37 +1028,104 @@
 
         'Golpear',
 
-        ()=>LIFE.strike(angle)
+        () => LIFE.strike(angle)
       );
     }
 
     refresh();
   }
 
-  function exitZone(){
+  // ==========================================
+  // CONSUMIR BEBIDA
+  // ==========================================
 
-    if(!activity)return;
+  function drink() {
 
-    activity=null;
+    if (
+      drinkTime ||
 
-    panel.hidden=true;
+      secret.isHeld() ||
 
-    hand.hidden=true;
+      (
+        !exploring() &&
+        activity?.kind !== 'seat'
+      )
+    ) return;
 
-    drinkTime=0;
+    const d = ROOM08.consume();
 
-    mode=returnMode;
+    if (!d) {
+
+      ROOM08.toast(
+        'Compra una bebida en la expendedora'
+      );
+
+      return;
+    }
+
+    const can = hand.querySelector('.can');
+
+    can.textContent = '101 ' + d.label;
+
+    can.style.background =
+
+      `linear-gradient(
+        90deg,
+        #0007,
+        transparent 35%,
+        #fff4 50%,
+        #0005
+      ),${d.color}`;
+
+    drinkTime = 2.2;
+
+    hand.hidden = false;
+
+    hand.classList.remove('sip');
+
+    void hand.offsetWidth;
+
+    hand.classList.add('sip');
+
+    beep(260);
+  }
+
+  ROOM08.drinkButton.onclick = drink;
+
+  // SALIR DE UNA ZONA
+
+  function exitZone() {
+
+    if (!activity) return;
+
+    activity = null;
+
+    panel.hidden = true;
+
+    hand.hidden = true;
+
+    drinkTime = 0;
+
+    mode = returnMode;
 
     clearKeys();
 
     refresh();
   }
 
-  $('zoneExit').onclick=exitZone;
+  $('zoneExit').onclick = exitZone;
 
-  function focus(m){
+  // ==========================================
+  // ACCEDER A UNA MÁQUINA
+  // ==========================================
 
-    if(!m||!free())return;
+  function focus(m) {
+
+    if (!m || !free()) return;
+
+    hand.hidden = true;
+
+    drinkTime = 0;
 
     closeMenus();
 
@@ -905,11 +1133,11 @@
 
     clearKeys();
 
-    returnMode=mode;
+    returnMode = mode;
 
-    active=m;
+    active = m;
 
-    mode='focus';
+    mode = 'focus';
 
     screen(m);
 
@@ -918,15 +1146,19 @@
     beep();
   }
 
-  function navigate(n){
+  function navigate(n) {
 
-    if(!spec()||playing)return;
+    if (!spec() || playing) return;
 
-    active.index=(
+    active.index = (
 
-      active.index+n+active.games.length
+      active.index +
 
-    )%active.games.length;
+      n +
+
+      active.games.length
+
+    ) % active.games.length;
 
     screen(active);
 
@@ -935,22 +1167,22 @@
     beep(330);
   }
 
-  function leave(){
+  function leave() {
 
-    if(!active)return;
+    if (!active) return;
 
-    if(playing){
+    if (playing) {
 
       stopGame();
 
       return;
     }
 
-    const m=active;
+    const m = active;
 
-    active=null;
+    active = null;
 
-    mode=returnMode;
+    mode = returnMode;
 
     clearKeys();
 
@@ -960,65 +1192,67 @@
   }
 
   // ==========================================
-  // JOYSTICK DEL SALÓN
+  // JOYSTICK ANALÓGICO
   // ==========================================
 
-  const joyBox=$('joystick');
+  const joyBox = $('joystick');
 
-  function joystick(e){
+  function joystick(e) {
 
-    const r=joyBox.getBoundingClientRect();
+    const r = joyBox.getBoundingClientRect();
 
-    let x=
+    let x =
 
-      (e.clientX-r.left-r.width/2)/
+      (e.clientX - r.left - r.width / 2) /
 
-      (r.width*.34);
+      (r.width * .34);
 
-    let y=
+    let y =
 
-      (e.clientY-r.top-r.height/2)/
+      (e.clientY - r.top - r.height / 2) /
 
-      (r.height*.34);
+      (r.height * .34);
 
-    const d=Math.hypot(x,y);
+    const d = Math.hypot(x, y);
 
-    const s=Math.max(1,d);
+    const s = Math.max(1, d);
 
-    x/=s;
+    x /= s;
 
-    y/=s;
+    y /= s;
 
-    joy=d<.12?[0,0]:[x,y];
+    joy = d < .12 ? [0, 0] : [x, y];
 
-    $('stick').style.transform=
+    $('stick').style.transform =
 
       `translate(
-        calc(-50% + ${x*r.width*.34}px),
-        calc(-50% + ${y*r.height*.34}px)
+        calc(-50% + ${x * r.width * .34}px),
+        calc(-50% + ${y * r.height * .34}px)
       )`;
   }
 
-  joyBox.onpointerdown=e=>{
+  joyBox.onpointerdown = e => {
 
-    if(joyId!==null)return;
+    if (joyId !== null) return;
 
     e.preventDefault();
 
-    joyId=e.pointerId;
+    joyId = e.pointerId;
 
     joyBox.setPointerCapture(e.pointerId);
 
     joystick(e);
   };
 
-  joyBox.onpointermove=e=>{
+  joyBox.onpointermove = e => {
 
-    if(e.pointerId===joyId)
+    if (e.pointerId === joyId) {
+
       joystick(e);
+    }
   };
 
-  for(const ev of [
+  for (const ev of [
 
     'pointerup',
 
@@ -1026,17 +1260,17 @@
 
     'lostpointercapture'
 
-  ]){
+  ]) {
 
-    joyBox.addEventListener(ev,e=>{
+    joyBox.addEventListener(ev, e => {
 
-      if(e.pointerId===joyId){
+      if (e.pointerId === joyId) {
 
-        joyId=null;
+        joyId = null;
 
-        joy=[0,0];
+        joy = [0, 0];
 
-        $('stick').style.transform=
+        $('stick').style.transform =
 
           'translate(-50%, -50%)';
       }
@@ -1044,25 +1278,25 @@
   }
 
   // ==========================================
-  // INFRAESTRUCTURA DE FUTUROS JUEGOS
+  // CONTROLES DE FUTUROS VIDEOJUEGOS
   // ==========================================
 
-  function bindKey(b,key){
+  function bindKey(b, key) {
 
-    b.onpointerdown=e=>{
+    b.onpointerdown = e => {
 
       e.preventDefault();
 
       b.setPointerCapture(e.pointerId);
 
-      held.set(e.pointerId,{key,b});
+      held.set(e.pointerId, { key, b });
 
       pulse.add(key);
 
       b.classList.add('pressed');
     };
 
-    for(const ev of [
+    for (const ev of [
 
       'pointerup',
 
@@ -1070,18 +1304,20 @@
 
       'lostpointercapture'
 
-    ]){
+    ]) {
 
-      b.addEventListener(ev,e=>{
+      b.addEventListener(ev, e => {
 
-        if(held.get(e.pointerId)?.b!==b)
+        if (held.get(e.pointerId)?.b !== b) {
+
           return;
+        }
 
         held.delete(e.pointerId);
 
-        if(![...held.values()].some(
-          v=>v.b===b
-        )){
+        if (![...held.values()].some(
+          v => v.b === b
+        )) {
 
           b.classList.remove('pressed');
         }
@@ -1089,111 +1325,123 @@
     }
   }
 
-  function makePads(){
+  function makePads() {
 
-    const s=spec();
+    const s = spec();
 
-    const p=$('pads');
+    const p = $('pads');
 
-    const split=[
+    const split = [
 
-      'horizontal','vertical'
+      'horizontal',
+
+      'vertical'
 
     ].includes(s.touch);
 
     p.replaceChildren();
 
-    p.hidden=split||s.touch==='direct';
+    p.hidden = split || s.touch === 'direct';
 
     p.style.setProperty(
-      '--players',s.players
+      '--players',
+      s.players
     );
 
     overlay.replaceChildren();
 
-    overlay.hidden=!split;
+    overlay.hidden = !split;
 
-    overlay.className=s.touch;
+    overlay.className = s.touch;
 
-    for(let i=0;i<s.players;i++){
+    for (let i = 0; i < s.players; i++) {
 
-      if(split){
+      if (split) {
 
-        const b=document.createElement('div');
+        const b = document.createElement('div');
 
-        b.className='touchPlayer';
+        b.className = 'touchPlayer';
 
         b.style.setProperty(
-          '--pc',colors[i]
+          '--pc',
+          colors[i]
         );
 
-        b.innerHTML=`
+        b.innerHTML = `
 
           <span>
-            P${i+1}
-            ${s.touch==='horizontal'?'◀':'▲'}
+            P${i + 1}
+            ${s.touch === 'horizontal' ? '◀' : '▲'}
           </span>
 
           <span>
-            ${s.touch==='horizontal'?'▶':'▼'}
-            P${i+1}
+            ${s.touch === 'horizontal' ? '▶' : '▼'}
+            P${i + 1}
           </span>
+
         `;
 
         overlay.append(b);
 
-      }else if(!p.hidden){
+      } else if (!p.hidden) {
 
-        const b=document.createElement('div');
+        const b = document.createElement('div');
 
-        b.className='playerPad';
+        b.className = 'playerPad';
 
         b.style.setProperty(
-          '--pc',colors[i]
+          '--pc',
+          colors[i]
         );
 
-        const l=document.createElement('small');
+        const l = document.createElement('small');
 
-        l.textContent='PLAYER '+(i+1);
+        l.textContent = 'PLAYER ' + (i + 1);
 
         b.append(l);
 
-        if(s.touch==='one'){
+        if (s.touch === 'one') {
 
-          const key=button(
-            b,'PULSAR',()=>{}
+          const key = button(
+
+            b,
+
+            'PULSAR',
+
+            () => {}
           );
 
-          key.className='tapKey';
+          key.className = 'tapKey';
 
-          bindKey(key,K[i][2]);
+          bindKey(key, K[i][2]);
 
-        }else{
+        } else {
 
-          const pad=document.createElement('div');
+          const pad = document.createElement('div');
 
-          pad.className='pad';
+          pad.className = 'pad';
 
-          ['left','right','up','down']
+          ['left', 'right', 'up', 'down']
 
-            .forEach((cl,j)=>{
+            .forEach((cl, j) => {
 
-              const key=button(
+              const key = button(
 
                 pad,
 
-                ['◀','▶','▲','▼'][j],
+                ['◀', '▶', '▲', '▼'][j],
 
-                ()=>{}
+                () => {}
               );
 
-              key.className=cl;
+              key.className = cl;
 
               key.setAttribute(
-                'aria-label',cl
+                'aria-label',
+                cl
               );
 
-              bindKey(key,K[i][j]);
+              bindKey(key, K[i][j]);
             });
 
           b.append(pad);
@@ -1206,60 +1454,71 @@
     resizeStage();
   }
 
-  function resizeStage(){
+  // AJUSTAR PANTALLA DE JUEGO
 
-    if($('gameUI').hidden||cabinet)
+  function resizeStage() {
+
+    if ($('gameUI').hidden || cabinet) {
+
       return;
+    }
 
-    const r=stage.getBoundingClientRect();
+    const r = stage.getBoundingClientRect();
 
-    const w=Math.max(
+    const w = Math.max(
 
       1,
 
-      Math.min(r.width,r.height*16/9)
+      Math.min(
+        r.width,
+        r.height * 16 / 9
+      )
     );
 
-    play.style.width=
+    play.style.width =
 
-      overlay.style.width=w+'px';
+      overlay.style.width = w + 'px';
 
-    play.style.height=
+    play.style.height =
 
-      overlay.style.height=w*9/16+'px';
+      overlay.style.height = w * 9 / 16 + 'px';
   }
 
   new ResizeObserver(resizeStage)
     .observe(stage);
 
-  function gameTouch(e){
+  // CONTROL TÁCTIL DE JUEGOS
 
-    if(!playing)return;
+  function gameTouch(e) {
 
-    const s=spec();
+    if (!playing) return;
 
-    const r=play.getBoundingClientRect();
+    const s = spec();
 
-    const x=clamp(
+    const r = play.getBoundingClientRect();
 
-      (e.clientX-r.left)/r.width,
+    const x = clamp(
 
-      0,.999999
+      (e.clientX - r.left) / r.width,
+
+      0, .999999
     );
 
-    const y=clamp(
+    const y = clamp(
 
-      (e.clientY-r.top)/r.height,
+      (e.clientY - r.top) / r.height,
 
-      0,.999999
+      0, .999999
     );
 
-    if(s.tap){
+    if (s.tap) {
 
-      if(e.type==='pointerdown'){
+      if (e.type === 'pointerdown') {
 
         s.tap(
-          playing,x*640,y*360
+          playing,
+          x * 640,
+          y * 360
         );
 
         beep(440);
@@ -1268,32 +1527,40 @@
       return;
     }
 
-    if(![
+    if (![
 
-      'horizontal','vertical'
+      'horizontal',
 
-    ].includes(s.touch))return;
+      'vertical'
 
-    const i=Math.floor(x*s.players);
+    ].includes(s.touch)) return;
 
-    const local=x*s.players-i;
+    const i = Math.floor(x * s.players);
 
-    const key=s.touch==='horizontal'
+    const local = x * s.players - i;
 
-      ?K[i][local<.5?0:1]
+    const key =
 
-      :K[i][y<.5?2:3];
+      s.touch === 'horizontal'
 
-    if(held.get(e.pointerId)?.key!==key)
+        ? K[i][local < .5 ? 0 : 1]
+
+        : K[i][y < .5 ? 2 : 3];
+
+    if (held.get(e.pointerId)?.key !== key) {
 
       pulse.add(key);
+    }
 
     held.set(
-      e.pointerId,{key,b:play}
+
+      e.pointerId,
+
+      { key, b: play }
     );
   }
 
-  play.onpointerdown=e=>{
+  play.onpointerdown = e => {
 
     e.preventDefault();
 
@@ -1302,14 +1569,15 @@
     gameTouch(e);
   };
 
-  play.onpointermove=e=>{
+  play.onpointermove = e => {
 
-    if(play.hasPointerCapture(e.pointerId))
+    if (play.hasPointerCapture(e.pointerId)) {
 
       gameTouch(e);
+    }
   };
 
-  for(const ev of [
+  for (const ev of [
 
     'pointerup',
 
@@ -1317,34 +1585,70 @@
 
     'lostpointercapture'
 
-  ]){
+  ]) {
 
     play.addEventListener(
-      ev,e=>held.delete(e.pointerId)
+
+      ev,
+
+      e => held.delete(e.pointerId)
     );
   }
 
-  function setCabinet(v){
+  function setCabinet(v) {
 
-    cabinet=v;
+    cabinet = v;
 
     $('gameUI').classList.toggle(
-      'cabinet',v
+      'cabinet',
+      v
     );
 
-    $('gameView').textContent=
+    $('gameView').textContent =
 
-      v?'Ampliar':'Vista máquina';
+      v ? 'Ampliar' : 'Vista máquina';
 
     clearKeys();
 
-    if(!v)
+    if (!v) {
+
       requestAnimationFrame(resizeStage);
+    }
   }
 
-  function start(){
+  // ==========================================
+  // INICIAR JUEGO Y COBRAR 1 EURO
+  // ==========================================
 
-    if(!spec())return;
+  function start() {
+
+    if (!spec()) return;
+
+    if (!ROOM08.pay()) return;
+
+    let next;
+
+    try {
+
+      next = spec().create();
+
+      if (!next || typeof next !== 'object') {
+
+        throw Error('Estado inválido');
+      }
+
+    } catch (e) {
+
+      ROOM08.refund();
+
+      ROOM08.toast(
+        'No se pudo iniciar el juego'
+      );
+
+      console.error(e);
+
+      return;
+    }
 
     closeMenus();
 
@@ -1352,27 +1656,31 @@
 
     clearKeys();
 
-    playing=spec().create();
+    playing = next;
 
-    $('gameUI').hidden=false;
+    $('gameUI').hidden = false;
 
     setCabinet(false);
 
-    $('gameTitle').textContent=
+    $('gameTitle').textContent =
 
       spec().title;
 
-    $('gameHelp').textContent=
+    $('restart').textContent =
+
+      'Reiniciar · 1 €';
+
+    $('gameHelp').textContent =
 
       spec().help;
 
-    $('gameView').hidden=
+    $('gameView').hidden =
 
-      spec().touch==='direct'||
+      spec().touch === 'direct' ||
 
-      matchMedia('(pointer:coarse)').matches||
+      matchMedia('(pointer:coarse)').matches ||
 
-      innerWidth<850;
+      innerWidth < 850;
 
     makePads();
 
@@ -1388,13 +1696,13 @@
     beep(680);
   }
 
-  function stopGame(){
+  function stopGame() {
 
-    playing=null;
+    playing = null;
 
     setCabinet(false);
 
-    $('gameUI').hidden=true;
+    $('gameUI').hidden = true;
 
     screen(active);
 
@@ -1402,170 +1710,210 @@
   }
 
   // ==========================================
-  // SELECCIÓN TRIDIMENSIONAL
+  // SELECCIÓN DE OBJETOS TRIDIMENSIONALES
   // ==========================================
 
-  function bounds(m){
+  function bounds(m) {
 
     return [
 
       [
-        -m.w/2,
+        -m.w / 2,
         0,
-        m.kind?-1.35:-.65
+        m.kind ? -1.35 : -.65
       ],
 
       [
-        m.w/2,
-        m.kind?2.65:3.14,
-        m.kind?1.5:1
+        m.w / 2,
+        m.kind ? 2.65 : 3.14,
+        m.kind ? 1.5 : 1
       ]
+
     ];
   }
 
-  function pick(x,y,limit=Infinity){
+  function pick(x, y, limit = Infinity) {
 
-    const d=ray(
-      eye,target,fov,canvas,x,y
+    const d = ray(
+      eye, target, fov,
+      canvas, x, y
     );
 
-    let best=null;
+    let best = null;
 
-    // Máquinas.
+    // MÁQUINAS RECREATIVAS
 
-    for(const m of machines){
+    for (const m of machines) {
 
-      const o=inverse(eye,m);
+      const o = inverse(eye, m);
 
-      const v=sub(
-        inverse(add(eye,d),m),o
+      const v = sub(
+
+        inverse(add(eye, d), m),
+
+        o
       );
 
-      const t=hitBox(
-        o,v,...bounds(m)
+      const t = hitBox(
+
+        o, v,
+
+        ...bounds(m)
       );
 
-      if(t<limit){
+      if (t < limit) {
 
-        limit=t;
+        limit = t;
 
-        best=m;
+        best = m;
       }
     }
 
-    // Instalaciones.
+    // ZONAS Y EXPENDEDORA
 
-    for(const z of LIFE.zones){
+    for (const z of [
 
-      const o=inverse(eye,z);
+      ...LIFE.zones,
 
-      const v=sub(
-        inverse(add(eye,d),z),o
+      ROOM08.vending
+
+    ]) {
+
+      const o = inverse(eye, z);
+
+      const v = sub(
+
+        inverse(add(eye, d), z),
+
+        o
       );
 
-      const t=hitBox(
+      const t = z.kind === 'vending'
 
-        o,v,
+        ? hitBox(
 
-        z.kind==='seat'
+            o, v,
 
-          ?[-1.6,0,-.7]
+            [-.79, 0, -.45],
 
-          :[-.8,0,-1.25],
+            [.79, 2.55, .70]
+          )
 
-        z.kind==='seat'
+        : hitBox(
 
-          ?[1.6,1.4,.7]
+            o, v,
 
-          :[.8,1.45,1.25]
-      );
+            z.kind === 'seat'
 
-      if(t<limit){
+              ? [-1.6, 0, -.7]
 
-        limit=t;
+              : [-.8, 0, -1.25],
 
-        best=z;
+            z.kind === 'seat'
+
+              ? [1.6, 1.4, .7]
+
+              : [.8, 1.45, 1.25]
+          );
+
+      if (t < limit) {
+
+        limit = t;
+
+        best = z;
       }
     }
 
-    // Interruptor, papeleras y papel.
+    // OBJETOS DEL MECANISMO OCULTO
 
-    if(mode==='walk'){
+    if (mode === 'walk') {
 
-      const q=secret.pick(
-        eye,d,limit
+      const q = secret.pick(
+        eye,
+        d,
+        limit
       );
 
-      if(q){
+      if (q) {
 
-        best=q.o;
+        best = q.o;
 
-        limit=q.t;
+        limit = q.t;
       }
     }
 
-    if(!best)return null;
+    if (!best) return null;
 
-    // Impedir seleccionar a través de muebles.
+    // EVITAR SELECCIÓN A TRAVÉS DE MUEBLES
 
-    for(const f of furniture){
+    for (const f of furniture) {
 
-      if(
+      if (
 
-        best.id&&
+        best.id &&
 
-        Number.isFinite(best.x)&&
+        Number.isFinite(best.x) &&
 
         Math.hypot(
-          f.x-best.x,
-          f.z-best.z
-        )<.1
-      )continue;
+          f.x - best.x,
+          f.z - best.z
+        ) < .1
 
-      const t=hitBox(
+      ) continue;
+
+      const t = hitBox(
 
         eye,
 
         d,
 
         [
-          f.x-f.w/2,
+
+          f.x - f.w / 2,
+
           0,
-          f.z-f.d/2
+
+          f.z - f.d / 2
+
         ],
 
         [
-          f.x+f.w/2,
-          f.h||1.25,
-          f.z+f.d/2
+
+          f.x + f.w / 2,
+
+          f.h || 1.25,
+
+          f.z + f.d / 2
+
         ]
       );
 
-      if(t<limit-.08)
+      if (t < limit - .08) {
 
         return null;
+      }
     }
 
     return best;
   }
 
-  function aimed(){
+  function aimed() {
 
     return pick(
 
-      canvas.clientWidth/2,
+      canvas.clientWidth / 2,
 
-      canvas.clientHeight/2,
+      canvas.clientHeight / 2,
 
-      mode==='walk'?4.2:Infinity
+      mode === 'walk' ? 4.2 : Infinity
     );
   }
 
-  function activate(o){
+  function activate(o) {
 
-    if(!o||!free())return;
+    if (!o || !free()) return;
 
-    if(secret.interact(o)){
+    if (secret.interact(o)) {
 
       beep(360);
 
@@ -1574,32 +1922,44 @@
       return;
     }
 
-    if(o.id)
+    if (o.id) {
 
       enterZone(o);
 
-    else
+    } else {
 
       focus(o);
+    }
   }
 
-  function interact(){
+  function interact() {
 
-    if(free()&&!menuOpen&&!dirOpen)
+    if (
+      free() &&
+      !menuOpen &&
+      !dirOpen
+    ) {
 
       activate(aimed());
+    }
   }
 
-  // LANZAR PAPEL EN LA DIRECCIÓN DE LA MIRADA
+  // ==========================================
+  // LANZAMIENTO DEL PAPEL
+  // ==========================================
 
-  function launch(){
+  function launch() {
 
-    if(
+    if (
 
-      exploring()&&
+      exploring() &&
 
-      secret.throwBall(eye,viewDir())
-    ){
+      secret.throwBall(
+        eye,
+        viewDir()
+      )
+
+    ) {
 
       beep(180);
 
@@ -1607,98 +1967,219 @@
     }
   }
 
-  secret.launch.onclick=launch;
+  // CANCELAR PUNTERÍA
 
-  // Botones físicos de las máquinas.
+  function cancelAim() {
 
-  function physical(x,y){
+    aiming = false;
 
-    if(!active?.buttons)return;
+    aimPointer = null;
 
-    const d=ray(
-      eye,target,fov,canvas,x,y
+    aimSource = null;
+
+    aimPoints = null;
+
+    secret.launch.classList.remove('aiming');
+
+    ROOM08.trajectory(null);
+  }
+
+  // COMENZAR A APUNTAR
+
+  function beginAim(source) {
+
+    if (
+      !exploring() ||
+      !secret.isHeld()
+    ) return false;
+
+    aiming = true;
+
+    aimSource = source;
+
+    aimClock = 1;
+
+    secret.launch.classList.add('aiming');
+
+    return true;
+  }
+
+  // LANZAR AL SOLTAR
+
+  function finishAim() {
+
+    if (!aiming) return;
+
+    cancelAim();
+
+    launch();
+  }
+
+  // BOTÓN TÁCTIL DE LANZAMIENTO
+
+  secret.launch.onpointerdown = e => {
+
+    if (
+
+      e.button !== 0 ||
+
+      aiming ||
+
+      !beginAim('pointer')
+
+    ) return;
+
+    e.preventDefault();
+
+    aimPointer = e.pointerId;
+
+    secret.launch.setPointerCapture(
+      e.pointerId
+    );
+  };
+
+  secret.launch.onpointerup = e => {
+
+    if (aimPointer === e.pointerId) {
+
+      e.preventDefault();
+
+      finishAim();
+    }
+  };
+
+  for (const ev of [
+
+    'pointercancel',
+
+    'lostpointercapture'
+
+  ]) {
+
+    secret.launch.addEventListener(ev, e => {
+
+      if (aimPointer === e.pointerId) {
+
+        cancelAim();
+      }
+    });
+  }
+
+  secret.launch.onclick = e => {
+
+    if (e.detail === 0 && !aiming) {
+
+      launch();
+    }
+  };
+
+  // ==========================================
+  // BOTONES FÍSICOS DE LAS MÁQUINAS
+  // ==========================================
+
+  function physical(x, y) {
+
+    if (!active?.buttons) return;
+
+    const d = ray(
+      eye, target, fov,
+      canvas, x, y
     );
 
-    const o=inverse(eye,active);
+    const o = inverse(eye, active);
 
-    const v=sub(
-      inverse(add(eye,d),active),o
+    const v = sub(
+
+      inverse(add(eye, d), active),
+
+      o
     );
 
-    let best=Infinity;
+    let best = Infinity;
 
     let act;
 
-    for(const [a,c,k] of active.buttons){
+    for (const [a, c, k] of active.buttons) {
 
-      const t=hitBox(
+      const t = hitBox(
 
-        o,v,
+        o, v,
 
-        [a-.12,1.37,.64],
+        [a - .12, 1.37, .64],
 
-        [a+.12,1.57,.94]
+        [a + .12, 1.57, .94]
       );
 
-      if(t<best){
+      if (t < best) {
 
-        best=t;
+        best = t;
 
-        act=k;
+        act = k;
       }
     }
 
-    if(act==='prev')navigate(-1);
+    if (act === 'prev') navigate(-1);
 
-    if(act==='next')navigate(1);
+    if (act === 'next') navigate(1);
 
-    if(act==='start')start();
+    if (act === 'start') start();
 
-    if(act==='back')leave();
+    if (act === 'back') leave();
   }
 
   // ==========================================
   // COLISIONES DEL JUGADOR
   // ==========================================
 
-  function canWalk(p){
+  function canWalk(p) {
 
-    if(
+    // PAREDES
 
-      Math.abs(p[0])>8.35||
+    if (
 
-      Math.abs(p[2])>8.35
+      Math.abs(p[0]) > 8.35 ||
 
-    )return false;
+      Math.abs(p[2]) > 8.35
 
-    if(furniture.some(f=>
+    ) return false;
 
-      Math.abs(p[0]-f.x)<f.w/2+.24&&
+    // MOBILIARIO
 
-      Math.abs(p[2]-f.z)<f.d/2+.24
+    if (furniture.some(f =>
 
-    ))return false;
+      Math.abs(p[0] - f.x) < f.w / 2 + .24 &&
 
-    return !machines.some(m=>{
+      Math.abs(p[2] - f.z) < f.d / 2 + .24
 
-      const q=inverse(p,m);
+    )) return false;
 
-      const [a,b]=bounds(m);
+    // MÁQUINAS
+
+    return !machines.some(m => {
+
+      const q = inverse(p, m);
+
+      const [a, b] = bounds(m);
 
       return (
 
-        Math.abs(q[0])<m.w/2+.24&&
+        Math.abs(q[0]) < m.w / 2 + .24 &&
 
-        q[2]>a[2]-.24&&
+        q[2] > a[2] - .24 &&
 
-        q[2]<b[2]+.24
+        q[2] < b[2] + .24
+
       );
     });
   }
 
-  function changeView(){
+  // ==========================================
+  // CAMBIO DE PERSPECTIVA
+  // ==========================================
 
-    if(!free())return;
+  function changeView() {
+
+    if (!free()) return;
 
     closeMenus();
 
@@ -1706,26 +2187,28 @@
 
     clearKeys();
 
-    mode=mode==='orbit'
+    mode = mode === 'orbit'
 
-      ?'walk'
+      ? 'walk'
 
-      :'orbit';
+      : 'orbit';
 
     refresh();
   }
 
-  function lookDelta(dx,dy){
+  function lookDelta(dx, dy) {
 
-    const s=+$('sensitivity').value;
+    const s = +$('sensitivity').value;
 
-    walk.yaw+=dx*.003*s;
+    walk.yaw += dx * .003 * s;
 
-    walk.pitch=clamp(
+    walk.pitch = clamp(
 
-      walk.pitch-dy*.003*s,
+      walk.pitch - dy * .003 * s,
 
-      -1.15,1.15
+      -1.15,
+
+      1.15
     );
   }
 
@@ -1733,18 +2216,25 @@
   // RATÓN Y PANTALLA TÁCTIL
   // ==========================================
 
-  canvas.onpointerdown=e=>{
+  canvas.onpointerdown = e => {
 
-    if(mode==='cinema')return;
+    if (mode === 'cinema') return;
 
-    if(document.pointerLockElement===canvas){
+    // RATÓN CAPTURADO
 
-      if(e.button===0)interact();
+    if (document.pointerLockElement === canvas) {
+
+      if (e.button === 0) {
+
+        interact();
+      }
 
       return;
     }
 
-    if(menuOpen||dirOpen){
+    // CERRAR MENÚS
+
+    if (menuOpen || dirOpen) {
 
       closeMenus();
 
@@ -1753,292 +2243,354 @@
       return;
     }
 
-    if(e.button!==0)return;
+    if (e.button !== 0) return;
 
-    canvas.setPointerCapture(e.pointerId);
+    canvas.setPointerCapture(
+      e.pointerId
+    );
 
-    pointers.set(e.pointerId,{
+    pointers.set(e.pointerId, {
 
-      x:e.clientX,
+      x: e.clientX,
 
-      y:e.clientY
+      y: e.clientY
+
     });
 
-    if(pointers.size===1){
+    if (pointers.size === 1) {
 
-      gesture={
+      gesture = {
 
-        total:0,
+        total: 0,
 
-        pinch:false
+        pinch: false
+
       };
 
-      // Seleccionar barra del futbolín.
+      // SELECCIÓN DE BARRAS DEL FUTBOLÍN
 
-      if(activity?.kind==='football'){
+      if (activity?.kind === 'football') {
 
-        const d=ray(
+        const d = ray(
 
-          eye,target,fov,
+          eye, target, fov,
 
           canvas,
 
-          e.clientX,e.clientY
+          e.clientX, e.clientY
         );
 
-        const t=(1.34-eye[1])/d[1];
+        const t = (1.34 - eye[1]) / d[1];
 
-        if(t>0&&Number.isFinite(t)){
+        if (t > 0 && Number.isFinite(t)) {
 
-          const q=inverse(
+          const q = inverse(
 
-            add(eye,mul(d,t)),
+            add(eye, mul(d, t)),
 
             activity
           );
 
-          const i=Math.round(
-            (q[2]+.87)/.35
+          const i = Math.round(
+            (q[2] + .87) / .35
           );
 
-          if(
+          if (
 
-            i>=0&&i<6&&
+            i >= 0 && i < 6 &&
 
-            Math.abs(q[0])<1.2&&
+            Math.abs(q[0]) < 1.2 &&
 
             Math.abs(
-              q[2]-(-.87+i*.35)
-            )<.16
-          ){
 
-            gesture.rod=i;
+              q[2] - (-.87 + i * .35)
 
-            $('rodSelect').value=i;
+            ) < .16
+
+          ) {
+
+            gesture.rod = i;
+
+            $('rodSelect').value = i;
 
             $('rodSelect').onchange();
           }
         }
       }
 
-    }else if(gesture){
+    } else if (gesture) {
 
-      gesture.pinch=true;
+      gesture.pinch = true;
     }
   };
 
-  canvas.onpointermove=e=>{
+  canvas.onpointermove = e => {
 
-    if(mode==='cinema')return;
+    if (mode === 'cinema') return;
 
-    const p=pointers.get(e.pointerId);
+    const p = pointers.get(e.pointerId);
 
-    if(!p||!gesture){
+    if (!p || !gesture) {
 
-      if(
+      if (
 
-        e.pointerType==='mouse'&&
+        e.pointerType === 'mouse' &&
 
-        free()&&
+        free() &&
 
-        !menuOpen&&
+        !menuOpen &&
 
-        !dirOpen&&
+        !dirOpen &&
 
-        document.pointerLockElement!==canvas
-      ){
+        document.pointerLockElement !== canvas
 
-        canvas.style.cursor=pick(
+      ) {
 
-          e.clientX,
+        canvas.style.cursor =
 
-          e.clientY,
+          pick(
 
-          mode==='walk'?4.2:Infinity
+            e.clientX,
 
-        )?'pointer':'default';
+            e.clientY,
+
+            mode === 'walk' ? 4.2 : Infinity
+
+          )
+
+          ? 'pointer'
+
+          : 'default';
       }
 
       return;
     }
 
-    const dx=e.clientX-p.x;
+    const dx = e.clientX - p.x;
 
-    const dy=e.clientY-p.y;
+    const dy = e.clientY - p.y;
 
-    gesture.total+=
+    gesture.total +=
 
-      Math.abs(dx)+Math.abs(dy);
+      Math.abs(dx) + Math.abs(dy);
 
-    // Zoom táctil.
+    // ZOOM CON DOS DEDOS
 
-    if(pointers.size===2&&mode==='orbit'){
+    if (
+      pointers.size === 2 &&
+      mode === 'orbit'
+    ) {
 
-      const q=[...pointers.entries()]
+      const q = [...pointers.entries()]
 
-        .find(([id])=>
-          id!==e.pointerId
+        .find(([id]) =>
+          id !== e.pointerId
         )[1];
 
-      orbit.radius=clamp(
+      orbit.radius = clamp(
 
-        orbit.radius-(
-
-          Math.hypot(
-            e.clientX-q.x,
-            e.clientY-q.y
-          )-
+        orbit.radius - (
 
           Math.hypot(
-            p.x-q.x,
-            p.y-q.y
+            e.clientX - q.x,
+            e.clientY - q.y
+          ) -
+
+          Math.hypot(
+            p.x - q.x,
+            p.y - q.y
           )
 
-        )*.025,
+        ) * .025,
 
-        5.8,9.3
+        5.8,
+
+        9.3
       );
 
-    }else if(
+    } else if (
 
-      pointers.size===1&&!gesture.pinch
+      pointers.size === 1 &&
 
-    ){
+      !gesture.pinch
 
-      if(mode==='orbit'){
+    ) {
 
-        orbit.yaw-=dx*.004;
+      // CÁMARA ORBITAL
 
-        orbit.pitch=clamp(
+      if (mode === 'orbit') {
 
-          orbit.pitch+dy*.003,
+        orbit.yaw -= dx * .004;
 
-          .13,.37
+        orbit.pitch = clamp(
+
+          orbit.pitch + dy * .003,
+
+          .13,
+
+          .37
         );
 
-      }else if(mode==='walk'){
+      // PRIMERA PERSONA
 
-        lookDelta(dx,dy);
+      } else if (mode === 'walk') {
 
-      }else if(
+        lookDelta(dx, dy);
 
-        activity?.kind==='football'&&
+      // MOVER BARRAS DEL FUTBOLÍN
 
-        gesture.rod!==undefined
-      ){
+      } else if (
 
-        const i=gesture.rod;
+        activity?.kind === 'football' &&
 
-        const r=LIFE.getRod(i);
+        gesture.rod !== undefined
+
+      ) {
+
+        const i = gesture.rod;
+
+        const r = LIFE.getRod(i);
 
         LIFE.setRod(
 
           i,
 
-          r.slide+dx*.004,
+          r.slide + dx * .004,
 
-          r.angle-dy*.04
+          r.angle - dy * .04
         );
 
         $('rodSelect').onchange();
 
-      }else if(activity?.kind==='seat'){
+      // MIRAR ALREDEDOR SENTADO
 
-        seatYaw=clamp(
+      } else if (activity?.kind === 'seat') {
 
-          seatYaw+dx*.004,
+        seatYaw = clamp(
 
-          -1.1,1.1
+          seatYaw + dx * .004,
+
+          -1.1,
+
+          1.1
         );
       }
     }
 
-    p.x=e.clientX;
+    p.x = e.clientX;
 
-    p.y=e.clientY;
+    p.y = e.clientY;
   };
 
-  function release(e,click){
+  // SELECCIÓN DIRECTA CON CLIC O TOQUE
 
-    if(!pointers.has(e.pointerId))return;
+  function release(e, click) {
 
-    const valid=
+    if (!pointers.has(e.pointerId)) {
 
-      click&&
+      return;
+    }
 
-      pointers.size===1&&
+    const valid =
 
-      gesture&&
+      click &&
 
-      !gesture.pinch&&
+      pointers.size === 1 &&
 
-      gesture.total<9;
+      gesture &&
+
+      !gesture.pinch &&
+
+      gesture.total < 9;
 
     pointers.delete(e.pointerId);
 
-    if(!pointers.size)gesture=null;
+    if (!pointers.size) {
 
-    if(valid&&!activity&&mode!=='cinema'){
+      gesture = null;
+    }
 
-      if(active&&!playing){
+    if (
+      valid &&
+      !activity &&
+      mode !== 'cinema'
+    ) {
 
-        physical(e.clientX,e.clientY);
+      if (active && !playing) {
 
-      }else if(!active){
-
-        activate(pick(
-
+        physical(
           e.clientX,
+          e.clientY
+        );
 
-          e.clientY,
+      } else if (!active) {
 
-          mode==='walk'?4.2:Infinity
-        ));
+        activate(
+
+          pick(
+
+            e.clientX,
+
+            e.clientY,
+
+            mode === 'walk'
+              ? 4.2
+              : Infinity
+          )
+        );
       }
     }
   }
 
-  canvas.onpointerup=e=>release(e,true);
+  canvas.onpointerup = e => release(e, true);
 
-  canvas.onpointercancel=e=>release(e,false);
+  canvas.onpointercancel = e => release(e, false);
 
   canvas.addEventListener(
 
     'lostpointercapture',
 
-    e=>release(e,false)
+    e => release(e, false)
   );
 
-  canvas.addEventListener('wheel',e=>{
+  // ZOOM DEL RATÓN
+
+  canvas.addEventListener('wheel', e => {
 
     e.preventDefault();
 
-    if(mode==='orbit'){
+    if (mode === 'orbit') {
 
-      orbit.radius=clamp(
+      orbit.radius = clamp(
 
-        orbit.radius+e.deltaY*.008,
+        orbit.radius + e.deltaY * .008,
 
-        5.8,9.3
+        5.8,
+
+        9.3
       );
     }
 
-  },{passive:false});
+  }, { passive: false });
 
   // ==========================================
   // CAPTURA DEL RATÓN
   // ==========================================
 
-  document.addEventListener('mousemove',e=>{
+  document.addEventListener('mousemove', e => {
 
-    if(
+    if (
 
-      document.pointerLockElement===canvas&&
+      document.pointerLockElement === canvas &&
 
       exploring()
-    ){
 
-      lookDelta(e.movementX,e.movementY);
+    ) {
+
+      lookDelta(
+        e.movementX,
+        e.movementY
+      );
     }
   });
 
@@ -2046,95 +2598,111 @@
 
     'pointerlockchange',
 
-    ()=>{
+    () => {
 
       clearKeys();
 
-      $('lock').textContent=
+      $('lock').textContent =
 
-        document.pointerLockElement===canvas
+        document.pointerLockElement === canvas
 
-          ?'Soltar ratón'
+          ? 'Soltar ratón'
 
-          :'Capturar ratón';
+          : 'Capturar ratón';
     }
   );
 
   // ==========================================
-  // TECLADO
+  // CONTROLES DE TECLADO
   // ==========================================
 
-  window.addEventListener('keydown',e=>{
+  window.addEventListener('keydown', e => {
 
-    if(mode==='cinema'){
+    if (mode === 'cinema') {
 
       e.preventDefault();
 
       return;
     }
 
-    if(
+    if (
 
-      e.ctrlKey||
+      e.ctrlKey ||
 
-      e.altKey||
+      e.altKey ||
 
-      e.metaKey||
+      e.metaKey ||
 
-      e.key==='Tab'||
+      e.key === 'Tab' ||
 
-      ['INPUT','SELECT'].includes(
+      ['INPUT', 'SELECT'].includes(
         e.target.tagName
       )
-    )return;
 
-    // Espacio lanza el papel.
+    ) return;
 
-    if(
+    // MANTENER ESPACIO PARA APUNTAR
 
-      e.key===' '&&
+    if (
 
-      exploring()&&
+      e.key === ' ' &&
+
+      exploring() &&
 
       secret.isHeld()
-    ){
+
+    ) {
 
       e.preventDefault();
 
-      if(!e.repeat)launch();
+      if (!e.repeat && !aiming) {
+
+        beginAim('keyboard');
+      }
 
       return;
     }
 
-    if(
+    if (
 
-      e.target.tagName==='BUTTON'&&
+      e.target.tagName === 'BUTTON' &&
 
-      ['Enter',' '].includes(e.key)
-    )return;
+      ['Enter', ' '].includes(e.key)
 
-    const k=e.key.toLowerCase();
+    ) return;
 
-    if([
+    const k = e.key.toLowerCase();
+
+    if ([
 
       ...K.flat(),
 
-      'enter','escape','v',
+      'enter',
 
-      'e',' ','shift'
+      'escape',
 
-    ].includes(k)){
+      'v',
+
+      'e',
+
+      ' ',
+
+      'shift'
+
+    ].includes(k)) {
 
       e.preventDefault();
     }
 
     keyboard.add(k);
 
-    if(e.repeat)return;
+    if (e.repeat) return;
 
-    if(k==='escape'){
+    // ESCAPE
 
-      if(menuOpen||dirOpen){
+    if (k === 'escape') {
+
+      if (menuOpen || dirOpen) {
 
         closeMenus();
 
@@ -2142,106 +2710,147 @@
 
         refresh();
 
-      }else if(activity){
+      } else if (activity) {
 
         exitZone();
 
-      }else if(playing){
+      } else if (playing) {
 
         stopGame();
 
-      }else if(active){
+      } else if (active) {
 
         leave();
 
-      }else if(
+      } else if (
 
-        document.pointerLockElement!==canvas
-      ){
+        document.pointerLockElement !== canvas
 
-        menuOpen=true;
+      ) {
+
+        menuOpen = true;
 
         clearKeys();
 
         refresh();
       }
 
-    }else if(
+    // INICIAR PARTIDA
 
-      k==='enter'&&active&&
+    } else if (
 
-      (!playing||playing.end)
-    ){
+      k === 'enter' &&
+
+      active &&
+
+      (!playing || playing.end)
+
+    ) {
 
       start();
 
-    }else if(k==='v'&&!active){
+    // CAMBIAR PERSPECTIVA
+
+    } else if (k === 'v' && !active) {
 
       changeView();
 
-    }else if(k==='e'&&!active){
+    // INTERACTUAR
+
+    } else if (k === 'e' && !active) {
 
       interact();
 
-    }else if(
+    // SELECCIÓN DE JUEGOS
 
-      active&&!playing&&k==='arrowleft'
-    ){
+    } else if (
+
+      active &&
+
+      !playing &&
+
+      k === 'arrowleft'
+
+    ) {
 
       navigate(-1);
 
-    }else if(
+    } else if (
 
-      active&&!playing&&k==='arrowright'
-    ){
+      active &&
+
+      !playing &&
+
+      k === 'arrowright'
+
+    ) {
 
       navigate(1);
     }
   });
 
-  window.addEventListener(
+  // SOLTAR ESPACIO PARA LANZAR
 
-    'keyup',
+  window.addEventListener('keyup', e => {
 
-    e=>keyboard.delete(
+    keyboard.delete(
       e.key.toLowerCase()
-    )
-  );
+    );
 
-  window.addEventListener('blur',clearKeys);
+    if (
+      e.key === ' ' &&
+      aimSource === 'keyboard'
+    ) {
+
+      e.preventDefault();
+
+      finishAim();
+    }
+  });
+
+  window.addEventListener(
+    'blur',
+    clearKeys
+  );
 
   document.addEventListener(
 
     'visibilitychange',
 
-    ()=>{
+    () => {
 
-      if(document.hidden)clearKeys();
+      if (document.hidden) {
+
+        clearKeys();
+      }
     }
   );
 
   // ==========================================
-  // DIRECTORIO
+  // DIRECTORIO DE INSTALACIONES
   // ==========================================
 
-  for(const m of machines){
+  for (const m of machines) {
 
     screen(m);
 
-    const b=button(
+    const b = button(
 
       $('machines'),
 
       '',
 
-      ()=>focus(m)
+      () => focus(m)
     );
 
-    b.className='machine';
+    b.className = 'machine';
 
-    b.style.setProperty('--mc',m.c);
+    b.style.setProperty(
+      '--mc',
+      m.c
+    );
 
-    b.innerHTML=`
+    b.innerHTML = `
 
       <b>${m.tag}</b>
 
@@ -2253,23 +2862,30 @@
 
           ${m.games.length
 
-            ?m.games.length+' juegos'
+            ? m.games.length + ' juegos'
 
-            :'Sin juegos'}
+            : 'Sin juegos'}
 
         </small>
 
       </span>
+
     `;
   }
 
-  const zTitle=document.createElement('small');
+  const zTitle = document.createElement('small');
 
-  zTitle.textContent='ZONAS INTERACTIVAS';
+  zTitle.textContent = 'ZONAS INTERACTIVAS';
 
   $('machines').append(zTitle);
 
-  for(const z of LIFE.zones){
+  for (const z of [
+
+    ...LIFE.zones,
+
+    ROOM08.vending
+
+  ]) {
 
     button(
 
@@ -2277,55 +2893,59 @@
 
       z.title,
 
-      ()=>enterZone(z)
+      () => enterZone(z)
 
-    ).className='machine';
+    ).className = 'machine';
   }
 
   // ==========================================
-  // OPCIONES GENERALES
+  // MENÚ DE OPCIONES
   // ==========================================
 
-  $('menuToggle').onclick=()=>{
+  $('menuToggle').onclick = () => {
 
-    if(mode==='cinema')return;
+    if (mode === 'cinema') return;
 
     unlock();
 
     clearKeys();
 
-    dirOpen=false;
+    dirOpen = false;
 
-    menuOpen=!menuOpen;
+    menuOpen = !menuOpen;
 
     refresh();
   };
 
-  $('view').onclick=changeView;
+  $('view').onclick = changeView;
 
-  $('lock').onclick=()=>{
+  $('lock').onclick = () => {
 
-    if(!free()||mode!=='walk')return;
+    if (
+      !free() ||
+      mode !== 'walk'
+    ) return;
 
     closeMenus();
 
     refresh();
 
-    try{
+    try {
 
       canvas.requestPointerLock?.()
-        ?.catch(()=>{});
 
-    }catch{}
+        ?.catch(() => {});
+
+    } catch {}
   };
 
-  $('directoryToggle').onclick=()=>{
+  $('directoryToggle').onclick = () => {
 
-    if(free()){
+    if (free()) {
 
-      menuOpen=false;
+      menuOpen = false;
 
-      dirOpen=true;
+      dirOpen = true;
 
       clearKeys();
 
@@ -2333,7 +2953,7 @@
     }
   };
 
-  $('comfort').onchange=()=>
+  $('comfort').onchange = () =>
 
     document.body.classList.toggle(
 
@@ -2342,46 +2962,47 @@
       $('comfort').checked
     );
 
-  $('interact').onclick=interact;
+  $('interact').onclick = interact;
 
-  $('prev').onclick=()=>navigate(-1);
+  $('prev').onclick = () => navigate(-1);
 
-  $('next').onclick=()=>navigate(1);
+  $('next').onclick = () => navigate(1);
 
-  $('start').onclick=start;
+  $('start').onclick = start;
 
-  $('back').onclick=()=>{
+  $('back').onclick = () => {
 
     closeMenus();
 
-    if(activity)
+    if (activity) {
 
       exitZone();
 
-    else
+    } else {
 
       leave();
+    }
   };
 
-  $('restart').onclick=start;
+  $('restart').onclick = start;
 
-  $('gameView').onclick=()=>
+  $('gameView').onclick = () =>
 
     setCabinet(!cabinet);
 
-  $('exitGame').onclick=stopGame;
+  $('exitGame').onclick = stopGame;
 
-  $('sound').onclick=()=>{
+  $('sound').onclick = () => {
 
-    sound=!sound;
+    sound = !sound;
 
-    $('sound').textContent=
+    $('sound').textContent =
 
       sound
 
-        ?'Sonido activado'
+        ? 'Sonido activado'
 
-        :'Sonido desactivado';
+        : 'Sonido desactivado';
 
     $('sound').setAttribute(
 
@@ -2393,205 +3014,251 @@
     beep();
   };
 
-  $('full').onclick=()=>{
+  $('full').onclick = () => {
 
-    try{
+    try {
 
       (
 
         document.fullscreenElement
 
-          ?document.exitFullscreen()
+          ? document.exitFullscreen()
 
-          :document.documentElement
-            .requestFullscreen?.()
+          : document.documentElement
+              .requestFullscreen?.()
 
-      )?.catch(()=>{});
+      )?.catch(() => {});
 
-    }catch{}
+    } catch {}
   };
 
   // ==========================================
   // CÁMARA ORBITAL
   // ==========================================
 
-  function orbitEye(){
+  function orbitEye() {
 
     const {
 
-      center:c,
+      center: c,
 
-      yaw:a,
+      yaw: a,
 
-      pitch:p
+      pitch: p
 
-    }=orbit;
+    } = orbit;
 
-    let r=orbit.radius;
+    let r = orbit.radius;
 
-    const d=[
+    const d = [
 
-      Math.sin(a)*Math.cos(p),
+      Math.sin(a) * Math.cos(p),
 
       Math.sin(p),
 
-      Math.cos(a)*Math.cos(p)
+      Math.cos(a) * Math.cos(p)
+
     ];
 
-    for(const i of [0,2]){
+    // PAREDES
 
-      if(Math.abs(d[i])>1e-6){
+    for (const i of [0, 2]) {
 
-        r=Math.min(
+      if (Math.abs(d[i]) > 1e-6) {
+
+        r = Math.min(
 
           r,
 
-          ((d[i]>0?8.35:-8.35)-c[i])/d[i]
+          ((d[i] > 0 ? 8.35 : -8.35) - c[i]) /
+
+          d[i]
         );
       }
     }
 
-    r=Math.min(
+    // TECHO
+
+    r = Math.min(
 
       r,
 
-      (4.30-c[1])/d[1]
+      (4.30 - c[1]) / d[1]
     );
 
-    for(const m of machines){
+    // MÁQUINAS
 
-      const o=inverse(c,m);
+    for (const m of machines) {
 
-      const v=sub(
-        inverse(add(c,d),m),o
+      const o = inverse(c, m);
+
+      const v = sub(
+
+        inverse(add(c, d), m),
+
+        o
       );
 
-      const t=hitBox(
-        o,v,...bounds(m)
+      const t = hitBox(
+
+        o, v,
+
+        ...bounds(m)
       );
 
-      if(t<r)
-        r=Math.max(.5,t-.3);
+      if (t < r) {
+
+        r = Math.max(.5, t - .3);
+      }
     }
 
-    for(const f of furniture){
+    // MOBILIARIO
 
-      const t=hitBox(
+    for (const f of furniture) {
 
-        c,d,
+      const t = hitBox(
+
+        c, d,
 
         [
-          f.x-f.w/2-.1,
+
+          f.x - f.w / 2 - .1,
+
           0,
-          f.z-f.d/2-.1
+
+          f.z - f.d / 2 - .1
+
         ],
 
         [
-          f.x+f.w/2+.1,
-          f.h||1.55,
-          f.z+f.d/2+.1
+
+          f.x + f.w / 2 + .1,
+
+          f.h || 1.55,
+
+          f.z + f.d / 2 + .1
+
         ]
       );
 
-      if(t<r)
-        r=Math.max(.5,t-.3);
+      if (t < r) {
+
+        r = Math.max(.5, t - .3);
+      }
     }
 
-    return add(c,mul(d,r));
+    return add(c, mul(d, r));
   }
 
   // ==========================================
-  // CINEMÁTICA: RUTA HASTA LA SALIDA
+  // CINEMÁTICA DEL MECANISMO SECRETO
   // ==========================================
 
-  function exitPath(start){
+  function exitPath(start) {
 
-    const step=.30;
+    const step = .30;
 
-    const N=57;
+    const N = 57;
 
-    const toP=(x,z)=>[
+    const toP = (x, z) => [
 
-      (x-28)*step,
+      (x - 28) * step,
 
       1.72,
 
-      (z-28)*step
+      (z - 28) * step
+
     ];
 
-    const index=(x,z)=>z*N+x;
+    const index = (x, z) => z * N + x;
 
-    const valid=(x,z)=>
+    const valid = (x, z) =>
 
-      x>=0&&x<N&&z>=0&&z<N;
+      x >= 0 &&
 
-    const goal=[28,54];
+      x < N &&
 
-    const goalId=index(...goal);
+      z >= 0 &&
 
-    const parent=new Int32Array(N*N);
+      z < N;
+
+    const goal = [28, 54];
+
+    const goalId = index(...goal);
+
+    const parent = new Int32Array(N * N);
 
     parent.fill(-2);
 
-    const queue=[];
+    const queue = [];
 
-    const sx=clamp(
+    const sx = clamp(
 
-      Math.round(start[0]/step)+28,
+      Math.round(start[0] / step) + 28,
 
-      0,N-1
+      0,
+
+      N - 1
     );
 
-    const sz=clamp(
+    const sz = clamp(
 
-      Math.round(start[2]/step)+28,
+      Math.round(start[2] / step) + 28,
 
-      0,N-1
+      0,
+
+      N - 1
     );
 
-    // Comprobar un trayecto recto.
+    // COMPROBAR SI EL CAMINO ESTÁ LIBRE
 
-    const clear=(a,b)=>{
+    const clear = (a, b) => {
 
-      const d=sub(b,a);
+      const d = sub(b, a);
 
-      const n=Math.max(
+      const n = Math.max(
 
         1,
 
-        Math.ceil(Math.hypot(...d)/.10)
+        Math.ceil(
+          Math.hypot(...d) / .10
+        )
       );
 
-      for(let i=0;i<=n;i++){
+      for (let i = 0; i <= n; i++) {
 
-        if(!canWalk(
+        if (!canWalk(
 
-          add(a,mul(d,i/n))
+          add(a, mul(d, i / n))
 
-        ))return false;
+        )) {
+
+          return false;
+        }
       }
 
       return true;
     };
 
-    // Buscar un punto inicial accesible.
+    // PUNTO INICIAL ACCESIBLE
 
-    for(let r=0;r<=3&&!queue.length;r++){
+    for (let r = 0; r <= 3 && !queue.length; r++) {
 
-      for(let x=sx-r;x<=sx+r;x++){
+      for (let x = sx - r; x <= sx + r; x++) {
 
-        for(let z=sz-r;z<=sz+r;z++){
+        for (let z = sz - r; z <= sz + r; z++) {
 
-          if(
+          if (
 
-            valid(x,z)&&
+            valid(x, z) &&
 
-            clear(start,toP(x,z))
-          ){
+            clear(start, toP(x, z))
 
-            const id=index(x,z);
+          ) {
 
-            parent[id]=-1;
+            const id = index(x, z);
+
+            parent[id] = -1;
 
             queue.push(id);
           }
@@ -2599,101 +3266,111 @@
       }
     }
 
-    // Búsqueda de ruta por cuadrícula.
+    // BÚSQUEDA DE RUTA
 
-    for(
+    for (
 
-      let i=0;
+      let i = 0;
 
-      i<queue.length&&parent[goalId]===-2;
+      i < queue.length && parent[goalId] === -2;
 
       i++
-    ){
 
-      const id=queue[i];
+    ) {
 
-      const x=id%N;
+      const id = queue[i];
 
-      const z=Math.floor(id/N);
+      const x = id % N;
 
-      for(const [dx,dz] of [
+      const z = Math.floor(id / N);
 
-        [1,0],
+      for (const [dx, dz] of [
 
-        [-1,0],
+        [1, 0],
 
-        [0,1],
+        [-1, 0],
 
-        [0,-1]
+        [0, 1],
 
-      ]){
+        [0, -1]
 
-        const X=x+dx;
+      ]) {
 
-        const Z=z+dz;
+        const X = x + dx;
 
-        if(!valid(X,Z))continue;
+        const Z = z + dz;
 
-        const q=index(X,Z);
+        if (!valid(X, Z)) continue;
 
-        if(
+        const q = index(X, Z);
 
-          parent[q]!==-2||
+        if (
 
-          !clear(toP(x,z),toP(X,Z))
-        )continue;
+          parent[q] !== -2 ||
 
-        parent[q]=id;
+          !clear(toP(x, z), toP(X, Z))
+
+        ) continue;
+
+        parent[q] = id;
 
         queue.push(q);
       }
     }
 
-    if(parent[goalId]===-2)
+    if (parent[goalId] === -2) {
 
       return null;
+    }
 
-    const path=[];
+    const path = [];
 
-    for(let i=goalId;i>=0;i=parent[i]){
+    for (let i = goalId; i >= 0; i = parent[i]) {
 
       path.push(
 
-        toP(i%N,Math.floor(i/N))
+        toP(
+          i % N,
+          Math.floor(i / N)
+        )
       );
     }
 
     path.reverse();
 
-    // Simplificar esquinas del recorrido.
+    // SUAVIZAR RECORRIDO
 
-    const smooth=[];
+    const smooth = [];
 
-    let p=start;
+    let p = start;
 
-    for(let i=0;i<path.length;){
+    for (let i = 0; i < path.length;) {
 
-      let j=path.length-1;
+      let j = path.length - 1;
 
-      while(j>i&&!clear(p,path[j]))j--;
+      while (
+        j > i &&
+        !clear(p, path[j])
+      ) {
+
+        j--;
+      }
 
       smooth.push(path[j]);
 
-      p=path[j];
+      p = path[j];
 
-      i=j+1;
+      i = j + 1;
     }
 
-    smooth.push([0,1.72,8.9]);
+    smooth.push([0, 1.72, 8.9]);
 
     return smooth;
   }
 
-  // ==========================================
-  // ACTIVACIÓN DE LA CINEMÁTICA
-  // ==========================================
+  // ACTIVAR CINEMÁTICA
 
-  function beginExit(){
+  function beginExit() {
 
     closeMenus();
 
@@ -2701,141 +3378,168 @@
 
     clearKeys();
 
-    panel.hidden=true;
+    panel.hidden = true;
 
-    hand.hidden=true;
+    hand.hidden = true;
 
-    drinkTime=0;
+    drinkTime = 0;
 
-    if(playing)stopGame();
+    if (playing) {
 
-    active=null;
+      stopGame();
+    }
 
-    activity=null;
+    active = null;
 
-    mode='cinema';
+    activity = null;
 
-    const start=walk.pos.slice();
+    mode = 'cinema';
 
-    const path=exitPath(start);
+    const start = walk.pos.slice();
 
-    // Alternativa si no existe ruta libre.
+    const path = exitPath(start);
 
-    cinema={
+    cinema = {
 
-      p:path?start:[0,1.72,7.8],
+      p: path
 
-      path:path||[[0,1.72,8.9]],
+        ? start
 
-      i:0,
+        : [0, 1.72, 7.8],
 
-      door:0,
+      path: path || [[0, 1.72, 8.9]],
 
-      yaw:walk.yaw
+      i: 0,
+
+      door: 0,
+
+      yaw: walk.yaw
+
     };
 
     refresh();
   }
 
-  function cinematic(dt){
+  // MOVIMIENTO AUTOMÁTICO HACIA LA SALIDA
 
-    const c=cinema;
+  function cinematic(dt) {
 
-    let q=c.path[c.i];
+    const c = cinema;
 
-    if(q){
+    let q = c.path[c.i];
 
-      let d=sub(q,c.p);
+    if (q) {
 
-      let dist=Math.hypot(...d);
+      let d = sub(q, c.p);
 
-      if(dist<.08){
+      let dist = Math.hypot(...d);
+
+      if (dist < .08) {
 
         c.i++;
 
-        q=c.path[c.i];
+        q = c.path[c.i];
 
-        if(q){
+        if (q) {
 
-          d=sub(q,c.p);
+          d = sub(q, c.p);
 
-          dist=Math.hypot(...d);
+          dist = Math.hypot(...d);
         }
       }
 
-      if(q&&dist>0){
+      if (q && dist > 0) {
 
-        const dir=norm(d);
+        const dir = norm(d);
 
-        c.p=add(
+        c.p = add(
 
           c.p,
 
           mul(
+
             dir,
-            Math.min(dist,dt*3.7)
+
+            Math.min(
+              dist,
+              dt * 3.7
+            )
           )
         );
 
-        const y=Math.atan2(
-          dir[0],-dir[2]
+        const y = Math.atan2(
+          dir[0],
+          -dir[2]
         );
 
-        const delta=Math.atan2(
+        const delta = Math.atan2(
 
-          Math.sin(y-c.yaw),
+          Math.sin(y - c.yaw),
 
-          Math.cos(y-c.yaw)
+          Math.cos(y - c.yaw)
         );
 
-        c.yaw+=delta*(
+        c.yaw += delta * (
 
-          1-Math.exp(-dt*7)
+          1 - Math.exp(-dt * 7)
         );
       }
     }
 
-    // Abrir automáticamente las puertas.
+    // APERTURA DE LAS PUERTAS
 
-    if(
+    if (
 
-      c.p[2]>6.8&&
+      c.p[2] > 6.8 &&
 
-      Math.abs(c.p[0])<1.6
-    ){
+      Math.abs(c.p[0]) < 1.6
 
-      c.door=Math.min(
-        1,c.door+dt*1.6
+    ) {
+
+      c.door = Math.min(
+        1,
+        c.door + dt * 1.6
       );
     }
 
-    // Fundido al atravesar la salida.
+    // FUNDIDO A NEGRO
 
-    if(
+    if (
 
-      c.p[2]>8.0&&
+      c.p[2] > 8.0 &&
 
-      Math.abs(c.p[0])<1.6
-    ){
+      Math.abs(c.p[0]) < 1.6
 
-      secret.fade.style.opacity=String(
+    ) {
+
+      secret.fade.style.opacity = String(
 
         clamp(
-          (c.p[2]-8.0)/.72,
-          0,1
+
+          (c.p[2] - 8.0) / .72,
+
+          0,
+
+          1
         )
       );
     }
 
-    // Entrar en la web oculta.
+    // ACCEDER A UMBRA
 
-    if(c.i>=c.path.length&&!c.navigated){
+    if (
 
-      c.navigated=true;
+      c.i >= c.path.length &&
 
-      secret.fade.style.opacity='1';
+      !c.navigated
 
-      try{
+    ) {
+
+      c.navigated = true;
+
+      secret.fade.style.opacity = '1';
+
+      try {
 
         sessionStorage.setItem(
 
@@ -2844,48 +3548,61 @@
           '1'
         );
 
-      }catch{}
+      } catch {}
 
       location.assign('./hidden.html');
     }
 
-    const bob=Math.sin(
+    const bob = Math.sin(
 
-      c.p[0]*12+c.p[2]*12
+      c.p[0] * 12 +
 
-    )*.015;
+      c.p[2] * 12
 
-    const p=add(c.p,[0,bob,0]);
+    ) * .015;
+
+    const p = add(
+      c.p,
+      [0, bob, 0]
+    );
 
     return [
 
       p,
 
-      add(p,[
+      add(p, [
 
         Math.sin(c.yaw),
 
         0,
 
         -Math.cos(c.yaw)
+
       ])
+
     ];
   }
 
   // ==========================================
-  // MODELOS DINÁMICOS
+  // ACTUALIZACIÓN DE GEOMETRÍAS
   // ==========================================
 
-  function replaceMesh(old,g){
+  function replaceMesh(old, g) {
 
-    if(!old)return R.mesh(g);
+    if (!old) {
 
-    if(R.gl){
+      return R.mesh(g);
+    }
 
-      const gl=R.gl;
+    if (R.gl) {
+
+      const gl = R.gl;
 
       gl.bindBuffer(
-        gl.ARRAY_BUFFER,old.buffer
+
+        gl.ARRAY_BUFFER,
+
+        old.buffer
       );
 
       gl.bufferData(
@@ -2897,44 +3614,56 @@
         gl.DYNAMIC_DRAW
       );
 
-      old.count=g.data.length/12;
+      old.count = g.data.length / 12;
 
-    }else{
+    } else {
 
-      const m=R.mesh(g);
+      const m = R.mesh(g);
 
       R.meshes.pop();
 
-      old.triangles=m.triangles;
+      old.triangles = m.triangles;
     }
 
     return old;
   }
 
   // ==========================================
-  // BUCLE PRINCIPAL
+  // BUCLE PRINCIPAL DE GAME 101
   // ==========================================
 
-  function animate(t){
+  function animate(t) {
 
-    const dt=last
+    const dt = last
 
-      ?Math.min(.08,(t-last)/1000)
+      ? Math.min(
+          .08,
+          (t - last) / 1000
+        )
 
-      :.016;
+      : .016;
 
-    last=t;
+    last = t;
 
-    const k=keys();
+    const k = keys();
 
     pulse.clear();
 
-    // FUTUROS VIDEOJUEGOS
+    // ========================================
+    // EJECUCIÓN DE FUTUROS VIDEOJUEGOS
+    // ========================================
 
-    if(playing){
+    if (playing) {
 
       spec().update(
-        playing,dt,k,beep
+
+        playing,
+
+        dt,
+
+        k,
+
+        beep
       );
 
       spec().draw(
@@ -2944,7 +3673,7 @@
         playing
       );
 
-      if(!cabinet){
+      if (!cabinet) {
 
         requestAnimationFrame(animate);
 
@@ -2955,12 +3684,12 @@
 
         .getContext('2d')
 
-        .drawImage(play,0,0);
+        .drawImage(play, 0, 0);
 
       R.update(active.screen);
     }
 
-    // Física del papel.
+    // FÍSICA DE LA BOLA DE PAPEL
 
     secret.step(dt);
 
@@ -2968,127 +3697,146 @@
 
     let look;
 
-    let desired=1.35;
+    let desired = 1.35;
 
+    // ========================================
     // CINEMÁTICA
+    // ========================================
 
-    if(mode==='cinema'){
+    if (mode === 'cinema') {
 
-      [dest,look]=cinematic(dt);
+      [dest, look] = cinematic(dt);
 
-      desired=1.12;
+      desired = 1.12;
 
+    // ========================================
     // VISTA LIBRE
+    // ========================================
 
-    }else if(mode==='orbit'){
+    } else if (mode === 'orbit') {
 
-      dest=orbitEye();
+      dest = orbitEye();
 
-      look=orbit.center;
+      look = orbit.center;
 
-      desired=
+      desired =
 
-        innerWidth/innerHeight<.85
+        innerWidth / innerHeight < .85
 
-          ?1.5
+          ? 1.5
 
-          :1.35;
+          : 1.35;
 
-    // PRIMERA PERSONA
+    // ========================================
+    // MOVIMIENTO EN PRIMERA PERSONA
+    // ========================================
 
-    }else if(mode==='walk'){
+    } else if (mode === 'walk') {
 
-      const f=[
+      const f = [
 
         Math.sin(walk.yaw),
 
         0,
 
         -Math.cos(walk.yaw)
+
       ];
 
-      const r=[
+      const r = [
 
         Math.cos(walk.yaw),
 
         0,
 
         Math.sin(walk.yaw)
+
       ];
 
-      let a=
+      // TECLADO Y JOYSTICK
 
-        +(k.has('w')||k.has('arrowup'))-
+      let a =
 
-        +(k.has('s')||k.has('arrowdown'))-
+        +(k.has('w') || k.has('arrowup')) -
+
+        +(k.has('s') || k.has('arrowdown')) -
 
         joy[1];
 
-      let b=
+      let b =
 
-        +(k.has('d')||k.has('arrowright'))-
+        +(k.has('d') || k.has('arrowright')) -
 
-        +(k.has('a')||k.has('arrowleft'))+
+        +(k.has('a') || k.has('arrowleft')) +
 
         joy[0];
 
-      if(menuOpen||dirOpen){
+      if (menuOpen || dirOpen) {
 
-        a=b=0;
+        a = b = 0;
 
-        velocity=[0,0,0];
+        velocity = [0, 0, 0];
       }
 
-      const input=add(
-        mul(f,a),mul(r,b)
+      const input = add(
+
+        mul(f, a),
+
+        mul(r, b)
       );
 
-      const speed=
+      const speed =
 
         Math.min(
-          1,Math.hypot(...input)
-        )*
+          1,
+          Math.hypot(...input)
+        ) *
 
-        (k.has('shift')?4.8:2.8);
+        (k.has('shift') ? 4.8 : 2.8);
 
-      velocity=mix(
+      // ACELERACIÓN Y FRENADO
+
+      velocity = mix(
 
         velocity,
 
-        mul(norm(input),speed),
+        mul(norm(input), speed),
 
-        1-Math.exp(-dt*12)
+        1 - Math.exp(-dt * 12)
       );
 
-      const old=walk.pos.slice();
+      const old = walk.pos.slice();
 
-      for(const i of [0,2]){
+      // COLISIONES
 
-        const q=walk.pos.slice();
+      for (const i of [0, 2]) {
 
-        q[i]+=velocity[i]*dt;
+        const q = walk.pos.slice();
 
-        if(canWalk(q))
+        q[i] += velocity[i] * dt;
 
-          walk.pos=q;
+        if (canWalk(q)) {
 
-        else
+          walk.pos = q;
 
-          velocity[i]=0;
+        } else {
+
+          velocity[i] = 0;
+        }
       }
 
-      const dist=Math.hypot(
+      const dist = Math.hypot(
 
-        ...sub(walk.pos,old)
+        ...sub(walk.pos, old)
       );
 
-      stride+=dist*6;
+      stride += dist * 6;
 
-      steps+=dist;
+      steps += dist;
 
-      if(steps>.75){
+      if (steps > .75) {
 
-        steps=0;
+        steps = 0;
 
         footstep();
       }
@@ -3097,245 +3845,388 @@
 
         'moving',
 
-        dist>.001
+        dist > .001
       );
 
-      dest=add(walk.pos,[
+      // BALANCEO AL CAMINAR
+
+      dest = add(walk.pos, [
 
         0,
 
         $('comfort').checked
 
-          ?0
+          ? 0
 
-          :Math.sin(stride)*
+          : Math.sin(stride) *
 
-            Math.min(.025,dist*.5),
+            Math.min(.025, dist * .5),
 
         0
+
       ]);
 
-      look=add(dest,[
+      look = add(dest, [
 
-        Math.sin(walk.yaw)*Math.cos(walk.pitch),
+        Math.sin(walk.yaw) *
+
+          Math.cos(walk.pitch),
 
         Math.sin(walk.pitch),
 
-        -Math.cos(walk.yaw)*Math.cos(walk.pitch)
+        -Math.cos(walk.yaw) *
+
+          Math.cos(walk.pitch)
+
       ]);
 
-      desired=1.23;
+      desired = 1.23;
 
+    // ========================================
     // ZONAS INTERACTIVAS
+    // ========================================
 
-    }else if(activity){
+    } else if (activity) {
 
-      if(activity.kind==='seat'){
+      // EXPENDEDORA
 
-        dest=transform(
+      if (activity.kind === 'vending') {
 
-          [0,1.12,.32],
+        dest = transform(
 
-          activity
-        );
+          [
 
-        look=transform([
+            0,
 
-          Math.sin(seatYaw)*3,
+            1.48,
 
-          1.36,
+            innerWidth / innerHeight < .85
 
-          Math.cos(seatYaw)*3
+              ? 3.0
 
-        ],activity);
+              : 2.9
 
-        desired=1.18;
-
-      }else{
-
-        dest=transform(
-
-          [0,2.4,2.6],
+          ],
 
           activity
         );
 
-        look=transform(
+        look = transform(
 
-          [0,1.1,0],
+          [0, 1.40, .55],
 
           activity
         );
 
-        desired=.99;
+        desired =
+
+          innerWidth / innerHeight < .85
+
+            ? 1.26
+
+            : 1.10;
+
+      // SOFÁS
+
+      } else if (activity.kind === 'seat') {
+
+        dest = transform(
+
+          [0, 1.12, .32],
+
+          activity
+        );
+
+        look = transform(
+
+          [
+
+            Math.sin(seatYaw) * 3,
+
+            1.36,
+
+            Math.cos(seatYaw) * 3
+
+          ],
+
+          activity
+        );
+
+        desired = 1.18;
+
+      // FUTBOLÍN Y BILLAR
+
+      } else {
+
+        dest = transform(
+
+          [0, 2.4, 2.6],
+
+          activity
+        );
+
+        look = transform(
+
+          [0, 1.1, 0],
+
+          activity
+        );
+
+        desired = .99;
       }
 
-    // MÁQUINAS
+    // ========================================
+    // MÁQUINAS RECREATIVAS
+    // ========================================
 
-    }else if(active){
+    } else if (active) {
 
-      if(active.kind){
+      // SIMULADORES DE CONDUCCIÓN
 
-        dest=transform(
+      if (active.kind) {
 
-          [0,1.45,.86],
+        dest = transform(
 
-          active
-        );
-
-        look=transform(
-
-          [0,1.7,-.7],
+          [0, 1.45, .86],
 
           active
         );
 
-        desired=1.12;
+        look = transform(
 
-      }else{
-
-        const portrait=
-
-          innerWidth/innerHeight<.85;
-
-        dest=transform(
-
-          [0,2.07,portrait?4.1:3.05],
+          [0, 1.7, -.7],
 
           active
         );
 
-        look=transform(
+        desired = 1.12;
 
-          [0,1.96,.5],
+      // RECREATIVAS CLÁSICAS
+
+      } else {
+
+        const portrait =
+
+          innerWidth / innerHeight < .85;
+
+        dest = transform(
+
+          [
+
+            0,
+
+            2.07,
+
+            portrait ? 4.1 : 3.05
+
+          ],
 
           active
         );
 
-        desired=portrait?1.22:1.02;
+        look = transform(
+
+          [0, 1.96, .5],
+
+          active
+        );
+
+        desired = portrait
+
+          ? 1.22
+
+          : 1.02;
       }
     }
 
+    // ========================================
     // TRANSICIONES DE CÁMARA
+    // ========================================
 
-    const smooth=1-Math.exp(-dt*6);
+    const smooth =
 
-    const instant=
+      1 - Math.exp(-dt * 6);
 
-      mode==='walk'||mode==='cinema';
+    const instant =
 
-    eye=instant
+      mode === 'walk' ||
 
-      ?dest.slice()
+      mode === 'cinema';
 
-      :mix(eye,dest,smooth);
+    eye = instant
 
-    target=instant
+      ? dest.slice()
 
-      ?look.slice()
+      : mix(eye, dest, smooth);
 
-      :mix(target,look,smooth);
+    target = instant
 
-    if(mode!=='cinema'){
+      ? look.slice()
 
-      eye[0]=clamp(
-        eye[0],-8.35,8.35
+      : mix(target, look, smooth);
+
+    if (mode !== 'cinema') {
+
+      eye[0] = clamp(
+        eye[0],
+        -8.35,
+        8.35
       );
 
-      eye[1]=clamp(
-        eye[1],1.05,4.30
+      eye[1] = clamp(
+        eye[1],
+        1.05,
+        4.30
       );
 
-      eye[2]=clamp(
-        eye[2],-8.35,8.35
+      eye[2] = clamp(
+        eye[2],
+        -8.35,
+        8.35
       );
     }
 
-    if(Math.hypot(...sub(target,eye))<.08)
+    if (
 
-      target=look.slice();
+      Math.hypot(
+        ...sub(target, eye)
+      ) < .08
 
-    fov+=(desired-fov)*smooth;
+    ) {
 
+      target = look.slice();
+    }
+
+    fov += (desired - fov) * smooth;
+
+    // ========================================
     // ANIMACIÓN DE BEBER
+    // ========================================
 
-    if(
+    if (
 
-      drinkTime>0&&
+      drinkTime > 0 &&
 
-      (drinkTime-=dt)<=0
-    ){
+      (drinkTime -= dt) <= 0
 
-      hand.hidden=true;
+    ) {
 
-      drinkTime=0;
+      hand.hidden = true;
+
+      drinkTime = 0;
     }
 
-    // ANIMACIONES Y FÍSICA
+    // ========================================
+    // FÍSICA Y ANIMACIONES
+    // ========================================
 
     LIFE.physics(dt);
 
-    crowdClock+=dt;
+    crowdClock += dt;
 
-    tableClock+=dt;
+    tableClock += dt;
 
-    if(
+    // VISITANTES
 
-      !crowdMesh||
+    if (
 
-      crowdClock>(R.gl?.09:.25)
-    ){
+      !crowdMesh ||
 
-      const g=new Geometry();
+      crowdClock > (R.gl ? .09 : .25)
 
-      LIFE.crowd(g,crowdClock);
+    ) {
 
-      crowdClock=0;
+      const g = new Geometry();
 
-      crowdMesh=replaceMesh(
-        crowdMesh,g
+      LIFE.crowd(
+        g,
+        crowdClock
+      );
+
+      crowdClock = 0;
+
+      crowdMesh = replaceMesh(
+
+        crowdMesh,
+
+        g
       );
     }
 
-    if(
+    // ELEMENTOS DEL FUTBOLÍN Y BILLAR
 
-      !tableMesh||
+    if (
 
-      tableClock>(R.gl?.055:.15)
-    ){
+      !tableMesh ||
 
-      const g=new Geometry();
+      tableClock > (R.gl ? .055 : .15)
+
+    ) {
+
+      const g = new Geometry();
 
       LIFE.tables(g);
 
-      tableClock=0;
+      tableClock = 0;
 
-      tableMesh=replaceMesh(
-        tableMesh,g
+      tableMesh = replaceMesh(
+
+        tableMesh,
+
+        g
       );
     }
 
-    // INDICADORES CONTEXTUALES
+    // ========================================
+    // INTERFAZ CONTEXTUAL
+    // ========================================
 
-    const ready=
+    const ready =
 
-      exploring()&&!!aimed();
+      exploring() && !!aimed();
 
     $('cross').classList.toggle(
-      'ready',ready
+
+      'ready',
+
+      ready
     );
 
     $('interact').classList.toggle(
-      'ready',ready
+
+      'ready',
+
+      ready
     );
 
-    $('interact').disabled=!ready;
+    $('interact').disabled = !ready;
 
-    hands.hidden=
+    // VISIBILIDAD DE LAS MANOS
 
-      !exploring()||secret.isHeld();
+    hands.hidden =
 
-    // Papel, interruptor y puertas.
+      !exploring() ||
+
+      secret.isHeld() ||
+
+      drinkTime > 0 ||
+
+      !!ROOM08.getDrink();
+
+    // BEBIDA EN MANO Y BANDEJA
+
+    ROOM08.updateVisuals(
+
+      R,
+
+      exploring() &&
+
+      !secret.isHeld() &&
+
+      !drinkTime
+    );
+
+    // PAPEL, INTERRUPTOR Y PUERTAS
 
     secret.draw(
 
@@ -3343,43 +4234,119 @@
 
       exploring(),
 
-      cinema?.door||0
+      cinema?.door || 0
     );
 
-    R.draw(eye,target,fov);
+    // BOTÓN DE BEBER
+
+    ROOM08.drinkButton.hidden =
+
+      !exploring() ||
+
+      secret.isHeld() ||
+
+      !ROOM08.getDrink() ||
+
+      drinkTime > 0;
+
+    // MONEDERO
+
+    ROOM08.money.hidden =
+
+      mode === 'cinema';
+
+    // ========================================
+    // TRAYECTORIA DE LANZAMIENTO
+    // ========================================
+
+    if (!exploring() && aiming) {
+
+      cancelAim();
+    }
+
+    aimClock += dt;
+
+    if (aiming && aimClock > .05) {
+
+      aimPoints = secret.predict(
+
+        eye,
+
+        viewDir()
+      );
+
+      aimClock = 0;
+    }
+
+    ROOM08.trajectory(
+
+      aiming ? aimPoints : null,
+
+      eye,
+
+      target,
+
+      fov,
+
+      canvas
+    );
+
+    // ========================================
+    // RENDERIZAR ESCENARIO
+    // ========================================
+
+    R.draw(
+      eye,
+      target,
+      fov
+    );
 
     requestAnimationFrame(animate);
   }
 
   // ==========================================
-  // INICIAR GAME 101
+  // REGRESAR DESDE UMBRA
   // ==========================================
 
-  window.addEventListener('pageshow',e=>{
+  window.addEventListener('pageshow', e => {
 
-    if(e.persisted&&mode==='cinema')
+    if (
+
+      e.persisted &&
+
+      mode === 'cinema'
+
+    ) {
 
       location.reload();
+    }
   });
+
+  // ==========================================
+  // INICIAR GAME 101
+  // ==========================================
 
   refresh();
 
   requestAnimationFrame(animate);
 
+  // ==========================================
   // FUNCIONAMIENTO OFFLINE
+  // ==========================================
 
-  if(
+  if (
 
-    'serviceWorker' in navigator&&
+    'serviceWorker' in navigator &&
 
-    location.protocol!=='file:'
-  ){
+    location.protocol !== 'file:'
+
+  ) {
 
     navigator.serviceWorker
 
       .register('./sw.js')
 
-      .catch(()=>{});
+      .catch(() => {});
   }
 
 })();
