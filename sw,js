@@ -1,14 +1,14 @@
 /* ==========================================
 
-   GAME 101 V0.8
-   ARCADE EVOLUTION
+   GAME 101 V0.9
+   PLAYER IDENTITY
    Funcionamiento offline
 
 ========================================== */
 
 'use strict';
 
-const CACHE = 'game101-v08-1';
+const CACHE = 'game101-v09-1';
 
 const FILES = [
 
@@ -26,6 +26,8 @@ const FILES = [
 
   './room08.css',
 
+  './avatar09.css',
+
   './engine.js',
 
   './games.js',
@@ -36,9 +38,11 @@ const FILES = [
 
   './room08.js',
 
+  './avatar09.js',
+
   './world.js',
 
-  './hidden.html',
+  './101.html',
 
   './sw.js'
 
@@ -99,7 +103,7 @@ self.addEventListener('activate', e => {
 });
 
 // ==========================================
-// CARGA OFFLINE
+// FUNCIONAMIENTO OFFLINE
 // ==========================================
 
 self.addEventListener('fetch', e => {
@@ -134,19 +138,39 @@ self.addEventListener('fetch', e => {
 
             const url = new URL(e.request.url);
 
+            const scope = new URL(
+              self.registration.scope
+            );
+
+            const relative = url.pathname.slice(
+
+              scope.pathname.length
+            );
+
             const page =
 
-              url.pathname.endsWith('/hidden.html')
+              relative === '101.html'
 
-                ? './hidden.html'
+                ? './101.html'
 
-                : './index.html';
+                : (
 
-            return (
+                    relative === '' ||
 
-              await c.match(page)
+                    relative === 'index.html'
 
-            ) || Response.error();
+                  )
+
+                  ? './index.html'
+
+                  : null;
+
+            return page
+
+              ? (await c.match(page)) ||
+                Response.error()
+
+              : Response.error();
           }
 
           return Response.error();
