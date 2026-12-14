@@ -1,0 +1,333 @@
+/* ==========================================
+
+   GAME 101 V0.6
+   IMMERSIVE EXPERIENCE
+   Interfaz contextual
+
+========================================== */
+
+/* CABECERA */
+
+header {
+  z-index: 5;
+  background: none;
+  padding: 14px;
+}
+
+.brand {
+  font-size: 19px;
+  text-shadow: 0 2px 6px #000;
+}
+
+.brand small {
+  font-size: 8px;
+}
+
+/* ICONOS GENERALES */
+
+.hudIcon {
+
+  width: 48px;
+  height: 48px;
+
+  padding: 0;
+
+  border-radius: 50%;
+  border: 1px solid #ffffff50;
+
+  background: #1015229c;
+
+  color: #fff;
+  font-size: 23px;
+
+  display: grid;
+  place-items: center;
+
+  touch-action: manipulation;
+}
+
+/* MENÚ DE CONFIGURACIÓN */
+
+#settings,
+#directory {
+
+  position: fixed;
+
+  top: 76px;
+  right: 12px;
+
+  z-index: 6;
+
+  width: min(290px, 92vw);
+
+  max-height: calc(100dvh - 95px);
+
+  overflow: auto;
+}
+
+#settings button {
+
+  display: block;
+
+  width: 100%;
+
+  margin: 6px 0;
+
+  text-align: left;
+}
+
+#settings label {
+
+  display: block;
+
+  font-size: 13px;
+
+  margin: 12px 0;
+}
+
+#sensitivity {
+
+  width: 100%;
+
+  accent-color: #73f7e6;
+}
+
+/* PUNTO DE MIRA */
+
+#cross {
+
+  z-index: 2;
+
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: #fff;
+
+  box-shadow: 0 0 5px #000;
+
+  transition:
+    width .12s,
+    height .12s,
+    background .12s;
+}
+
+/* OBJETO INTERACTIVO DETECTADO */
+
+#cross.ready {
+
+  width: 19px;
+  height: 19px;
+
+  background: transparent;
+
+  border: 2px solid #73f7e6;
+
+  box-shadow: 0 0 8px #73f7e67a;
+}
+
+/* CONTROLES TÁCTILES */
+
+#walkControls {
+
+  z-index: 4;
+
+  bottom: max(
+    24px,
+    env(safe-area-inset-bottom)
+  );
+}
+
+/* JOYSTICK ANALÓGICO */
+
+#joystick {
+
+  width: 124px;
+  height: 124px;
+
+  position: relative;
+
+  border-radius: 50%;
+
+  border: 1px solid #ffffff50;
+
+  background: #10152250;
+
+  pointer-events: auto;
+
+  touch-action: none;
+}
+
+#stick {
+
+  width: 48px;
+  height: 48px;
+
+  position: absolute;
+
+  top: 50%;
+  left: 50%;
+
+  border-radius: 50%;
+
+  background: #dceaff66;
+
+  border: 1px solid #ffffff88;
+
+  transform: translate(-50%, -50%);
+
+  pointer-events: none;
+}
+
+/* BOTÓN CONTEXTUAL DE INTERACCIÓN */
+
+#interact {
+
+  width: 62px;
+  height: 62px;
+
+  align-self: end;
+}
+
+#interact.ready {
+
+  color: #73f7e6;
+
+  border-color: #73f7e6;
+}
+
+/* INTERFAZ DE LA MÁQUINA */
+
+#cabUI {
+
+  position: fixed;
+
+  bottom: 24px;
+
+  left: 50%;
+  right: auto;
+
+  transform: translateX(-50%);
+
+  padding: 0;
+
+  gap: 8px;
+
+  background: none;
+
+  pointer-events: auto;
+
+  justify-content: center;
+}
+
+#cabUI button {
+
+  min-width: 46px;
+  min-height: 46px;
+
+  border-radius: 50%;
+}
+
+/* ZONAS INTERACTIVAS */
+
+#zonePanel {
+
+  background: #101522a8;
+
+  border-color: #ffffff30;
+
+  box-shadow: none;
+
+  width: min(480px, 94vw);
+
+  bottom: 26px;
+
+  padding: 9px;
+}
+
+#zonePanel h2,
+#zonePanel > small,
+#zonePanel p {
+
+  display: none;
+}
+
+#zoneActions {
+
+  justify-content: center;
+
+  margin: 0;
+}
+
+/* MANOS EN PRIMERA PERSONA */
+
+#walkHands {
+
+  opacity: .8;
+}
+
+/* MODO DE CONFORT */
+
+body.no-bob #walkHands i {
+
+  animation: none !important;
+}
+
+/* INFORMACIÓN TÉCNICA DISCRETA */
+
+footer {
+
+  background: none;
+
+  justify-content: flex-end;
+
+  opacity: .55;
+}
+
+#scene {
+
+  cursor: default;
+}
+
+/* TELÉFONOS Y TABLETS */
+
+@media (pointer: coarse),
+       (any-pointer: coarse) {
+
+  #walkControls:not([hidden]) {
+
+    display: flex !important;
+  }
+
+  #lock {
+
+    display: none;
+  }
+}
+
+/* MÓVIL HORIZONTAL */
+
+@media (orientation: landscape)
+and (max-height: 520px) {
+
+  #joystick {
+
+    width: 100px;
+    height: 100px;
+  }
+
+  #settings,
+  #directory {
+
+    top: 64px;
+
+    max-height: calc(100dvh - 75px);
+  }
+
+  .hudIcon {
+
+    width: 43px;
+    height: 43px;
+  }
+}
