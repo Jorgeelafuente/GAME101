@@ -1625,9 +1625,9 @@ window.CLUB10 = (() => {
     );
   }
 
-  function canWalk(p){
+    function canWalk(p){
 
-    return
+    return (
 
       Math.abs(p[0])<6.65&&
 
@@ -1641,7 +1641,8 @@ window.CLUB10 = (() => {
         Math.abs(p[0]-o.p[0])<o.w/2+.24&&
 
         Math.abs(p[2]-o.p[2])<o.d/2+.24
-      );
+      )
+    );
   }
 
   // CONSUMIR BEBIDA
