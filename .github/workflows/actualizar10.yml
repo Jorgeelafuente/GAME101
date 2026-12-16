@@ -1,0 +1,50 @@
+name: Actualizar GAME 101 V1.0
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+
+  actualizar:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Recuperar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar GAME 101 V1.0
+        run: python3 upgrade10.py
+
+      - name: Comprobar archivos
+        run: |
+          node --check world.js
+          node --check scene04.js
+          node --check room07.js
+          node --check room08.js
+          node --check avatar10.js
+          node --check progress10.js
+          node --check fashion10.js
+          node --check visitors10.js
+          node --check club10.js
+          node --check sw.js
+
+      - name: Guardar actualización
+        run: |
+          git config user.name "GAME 101"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add index.html
+          git add scene04.js
+          git add room07.js
+          git add room08.js
+          git add world.js
+          git add club10.js
+          git add sw.js
+
+          git commit -m "GAME 101 V1.0 Arcade and Club"
+          git push origin HEAD:"$GITHUB_REF_NAME"
