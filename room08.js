@@ -1,19 +1,21 @@
-/* GAME 101 V0.8
-   Economía, máquina de bebidas y dirección artística */
+/* ==========================================
+   GAME 101 V1.0.1
+   Monedero único y REFRESH
+========================================== */
 
 'use strict';
 
 window.ROOM08 = (() => {
 
   const {
-    Geometry, add, sub, mul, dot,
-    norm, clamp, transform, hitBox
+    Geometry, add, sub, mul,
+    dot, norm, clamp
   } = G101;
 
   const vending = {
     id: 'vending',
     kind: 'vending',
-    title: 'Refresh',
+    title: 'REFRESH',
     x: -3.2,
     z: 8.05,
     rot: Math.PI
@@ -52,68 +54,73 @@ window.ROOM08 = (() => {
   ];
 
   // ==========================================
-  // ECONOMÍA DEL JUGADOR
+  // ECONOMÍA PERSISTENTE
   // ==========================================
 
   const key = 'game101.wallet.v1';
 
-  const fresh = () => ({
-    balance: 14,
-    carried: null,
-    pending: null
-  });
-
   const known = id =>
     drinks.some(d => d.id === id);
 
-  function read() {
+  let state = {
+    balance: 14,
+    carried: null,
+    pending: null
+  };
 
-    try {
+  try {
 
-      const a = JSON.parse(
-        localStorage.getItem(key)
-      );
+    const a = JSON.parse(
+      localStorage.getItem(key)
+    );
 
-      if (
-        a &&
-        Number.isInteger(a.balance) &&
-        a.balance >= 0 &&
-        a.balance <= 14
-      ) {
+    if (
+      a &&
+      Number.isSafeInteger(a.balance) &&
+      a.balance >= 0
+    ) {
 
-        return {
-          balance: a.balance,
-          carried: known(a.carried) ? a.carried : null,
-          pending: known(a.pending) ? a.pending : null
-        };
-      }
+      state = {
 
-    } catch {}
+        balance: a.balance,
 
-    return fresh();
-  }
+        carried: known(a.carried)
+          ? a.carried
+          : null,
 
-  let state = read();
+        pending: known(a.pending)
+          ? a.pending
+          : null
+      };
+    }
+
+  } catch {}
+
+  // HUD DE DINERO
 
   const money = document.createElement('div');
 
   money.id = 'wallet08';
 
-  money.setAttribute(
-    'aria-label', 'Saldo virtual'
-  );
-
-  document.body.append(money);
-
   const notice = document.createElement('div');
 
   notice.id = 'notice08';
+  notice.hidden = true;
 
   notice.setAttribute('role', 'status');
 
-  notice.hidden = true;
+  const drinkButton = document.createElement('button');
 
-  document.body.append(notice);
+  drinkButton.id = 'drink08';
+  drinkButton.textContent = '🥤';
+  drinkButton.title = 'Beber';
+  drinkButton.hidden = true;
+
+  document.body.append(
+    money,
+    notice,
+    drinkButton
+  );
 
   let timer;
 
@@ -146,48 +153,86 @@ window.ROOM08 = (() => {
 
   save();
 
-  function pay() {
+  // COBRAR DINERO
 
-    if (state.balance < 1) {
+  function spend(n) {
+
+    if (
+
+      !Number.isSafeInteger(n) ||
+
+      n < 1 ||
+
+      state.balance < n
+
+    ) {
 
       toast('Saldo insuficiente');
 
       return false;
     }
 
-    state.balance--;
+    state.balance -= n;
 
     save();
 
     return true;
   }
 
-  function refund() {
+  // INGRESAR DINERO VIRTUAL
 
-    state.balance = Math.min(
-      14, state.balance + 1
-    );
+  function credit(n) {
 
-    save();
+    if (Number.isSafeInteger(n) && n > 0) {
+
+      state.balance = Math.min(
+
+        Number.MAX_SAFE_INTEGER,
+
+        state.balance + n
+      );
+
+      save();
+    }
   }
 
+  const pay = () => spend(1);
+
+  const refund = () => credit(1);
+
   // ==========================================
-  // COMPRA, RECOGIDA Y CONSUMO
+  // BEBIDAS
   // ==========================================
+
+  const getDrink = () =>
+    drinks.find(
+      d => d.id === state.carried
+    ) || null;
+
+  const pending = () =>
+    drinks.find(
+      d => d.id === state.pending
+    ) || null;
 
   function buy(id) {
 
     if (
-      !known(id) ||
-      state.pending ||
-      state.carried
-    ) return false;
 
-    if (!pay()) return false;
+      !known(id) ||
+
+      state.pending ||
+
+      state.carried ||
+
+      !pay()
+
+    ) return false;
 
     state.pending = id;
 
     save();
+
+    window.PROGRESS10?.add(15, 'compra');
 
     return true;
   }
@@ -210,9 +255,7 @@ window.ROOM08 = (() => {
 
   function consume() {
 
-    const d = drinks.find(
-      d => d.id === state.carried
-    );
+    const d = getDrink();
 
     if (!d) return null;
 
@@ -223,124 +266,9 @@ window.ROOM08 = (() => {
     return d;
   }
 
-  const getDrink = () =>
-    drinks.find(d => d.id === state.carried) || null;
-
-  const pending = () =>
-    drinks.find(d => d.id === state.pending) || null;
-
-  // BEBIDA VISIBLE EN LA MANO
-
-  const carry = document.createElement('div');
-
-  carry.id = 'carryDrink08';
-  carry.hidden = true;
-
-  carry.innerHTML = '<i></i><b></b>';
-
-  document.body.append(carry);
-
-  const drinkButton = document.createElement('button');
-
-  drinkButton.id = 'drink08';
-  drinkButton.className = 'hudIcon';
-  drinkButton.type = 'button';
-  drinkButton.textContent = '🥤';
-  drinkButton.title = 'Beber';
-
-  drinkButton.setAttribute(
-    'aria-label', 'Beber bebida'
-  );
-
-  drinkButton.hidden = true;
-
-  document.body.append(drinkButton);
-
   // ==========================================
-  // GEOMETRÍAS CON BISELES
+  // GEOMETRÍA DE LAS LATAS
   // ==========================================
-
-  function bevel(g, x, y, z, w, h, d, r, c) {
-
-    r = Math.min(r, w / 3, h / 3, d / 3);
-
-    const ring = (Y, inset) => {
-
-      const a = w / 2 - inset;
-      const b = d / 2 - inset;
-
-      const k = Math.max(
-        .001,
-        r - inset * .7
-      );
-
-      return [
-
-        [-a + k, b],
-        [a - k, b],
-        [a, b - k],
-        [a, -b + k],
-        [a - k, -b],
-        [-a + k, -b],
-        [-a, -b + k],
-        [-a, b - k]
-
-      ].map(([X, Z]) => [
-        x + X,
-        Y,
-        z + Z
-      ]);
-    };
-
-    const rings = [
-
-      ring(y - h / 2, r * .48),
-
-      ring(y - h / 2 + r, 0),
-
-      ring(y + h / 2 - r, 0),
-
-      ring(y + h / 2, r * .48)
-
-    ];
-
-    for (let j = 0; j < 3; j++) {
-
-      for (let i = 0; i < 8; i++) {
-
-        const n = (i + 1) % 8;
-
-        g.quad(
-          rings[j][i],
-          rings[j][n],
-          rings[j + 1][n],
-          rings[j + 1][i],
-          c
-        );
-      }
-    }
-
-    for (let i = 0; i < 8; i++) {
-
-      const n = (i + 1) % 8;
-
-      g.tri(
-        [x, y + h / 2, z],
-        rings[3][i],
-        rings[3][n],
-        c
-      );
-
-      g.tri(
-        [x, y - h / 2, z],
-        rings[0][n],
-        rings[0][i],
-        c
-      );
-    }
-  }
-
-  // MODELO TRIDIMENSIONAL DE UNA LATA
 
   function can(g, x, y, z, d) {
 
@@ -361,569 +289,119 @@ window.ROOM08 = (() => {
       .074, .012,
       '#a8b5bd', .05, 12
     );
-
-    g.box(
-      x, y + .124, z,
-      .045, .009, .025,
-      '#63717d'
-    );
   }
 
   // ==========================================
-  // TEXTURA PROCEDURAL DE ALFOMBRAS
+  // ÚNICA MÁQUINA EXPENDEDORA
   // ==========================================
 
-  function carpet(R, x, z) {
-
-    const c = document.createElement('canvas');
-
-    c.width = 640;
-    c.height = 520;
-
-    const p = c.getContext('2d');
-
-    p.fillStyle = '#393754';
-
-    p.fillRect(0, 0, 640, 520);
-
-    let seed = 31;
-
-    const rand = () => (
-      (seed = (seed * 1664525 + 1013904223) >>> 0) /
-      4294967296
-    );
-
-    for (let i = 0; i < 14000; i++) {
-
-      p.fillStyle = i % 2
-        ? '#ffffff0d'
-        : '#00000012';
-
-      p.fillRect(
-        rand() * 640,
-        rand() * 520,
-        1 + rand() * 3,
-        1 + rand() * 2
-      );
-    }
-
-    p.strokeStyle = '#83728d';
-    p.lineWidth = 3;
-
-    p.strokeRect(13, 13, 614, 494);
-
-    p.strokeStyle = '#b49b89';
-    p.lineWidth = 2;
-
-    p.strokeRect(24, 24, 592, 472);
-
-    for (let X = 55; X < 600; X += 85) {
-
-      for (let Y = 55; Y < 490; Y += 75) {
-
-        p.strokeStyle = '#74617d';
-
-        p.beginPath();
-
-        p.moveTo(X, Y - 14);
-        p.lineTo(X + 20, Y);
-        p.lineTo(X, Y + 14);
-        p.lineTo(X - 20, Y);
-
-        p.closePath();
-        p.stroke();
-      }
-    }
-
-    const g = new Geometry();
-
-    g.layer = .35;
-
-    g.quad(
-      [x - 2.85, .049, z + 2.3],
-      [x + 2.85, .049, z + 2.3],
-      [x + 2.85, .049, z - 2.3],
-      [x - 2.85, .049, z - 2.3],
-      '#ffffff',
-      1
-    );
-
-    R.mesh(g, c);
-  }
-
-  // ==========================================
-  // MOTOR DE ILUMINACIÓN WEBGL HD
-  // ==========================================
-
-  function upgradeRenderer(R) {
-
-    const gl = R.gl;
-
-    if (!gl) return false;
-
-    const old = R.program;
-
-    let fragment = null;
-    let program = null;
-
-    try {
-
-      const vertex = gl.getAttachedShaders(old)
-
-        .find(s =>
-          gl.getShaderParameter(s, gl.SHADER_TYPE) ===
-          gl.VERTEX_SHADER
-        );
-
-      if (!vertex) return false;
-
-      fragment = gl.createShader(gl.FRAGMENT_SHADER);
-
-      gl.shaderSource(fragment, `
-
-        precision mediump float;
-
-        varying vec3 vPos,vNormal,vColor;
-        varying float vEmit;
-        varying vec2 vUV;
-
-        uniform vec3 uEye;
-        uniform sampler2D uTex;
-        uniform float uTextured;
-
-        float ellipse(
-          vec2 p,
-          vec2 c,
-          vec2 size
-        ){
-
-          vec2 q=(p-c)/size;
-
-          return exp(-2.2*dot(q,q));
-        }
-
-        vec3 lamp(
-          vec3 n,
-          vec3 eyeDir,
-          vec3 p,
-          vec3 tint,
-          float power
-        ){
-
-          vec3 delta=p-vPos;
-
-          float attenuation=
-            power/(1.0+.20*dot(delta,delta));
-
-          vec3 L=normalize(delta);
-
-          float diff=max(dot(n,L),0.0);
-
-          float gloss=pow(
-            max(dot(n,normalize(L+eyeDir)),0.0),
-            24.0
-          );
-
-          return tint*attenuation*(
-            vColor*diff+vec3(.16)*gloss
-          );
-        }
-
-        void main(){
-
-          vec3 n=normalize(vNormal);
-
-          vec3 eyeDir=normalize(uEye-vPos);
-
-          float sky=clamp(n.y*.5+.5,0.0,1.0);
-
-          vec3 ambient=mix(
-            vec3(.39,.42,.55),
-            vec3(.73,.77,.85),
-            sky
-          );
-
-          vec3 c=vColor*ambient;
-
-          float fill=max(
-            dot(n,normalize(vec3(.35,.8,.42))),
-            0.0
-          );
-
-          c+=vColor*fill*.24;
-
-          // FOCOS DE ILUMINACIÓN
-
-          c+=lamp(
-            n,eyeDir,
-            vec3(-5.,4.25,-3.5),
-            vec3(.72,.86,1.),
-            2.2
-          );
-
-          c+=lamp(
-            n,eyeDir,
-            vec3(0.,4.25,0.),
-            vec3(1.,.90,.76),
-            2.0
-          );
-
-          c+=lamp(
-            n,eyeDir,
-            vec3(5.,4.25,-3.5),
-            vec3(1.,.72,.86),
-            2.2
-          );
-
-          c+=lamp(
-            n,eyeDir,
-            vec3(-6.8,2.1,5.3),
-            vec3(1.,.73,.46),
-            1.6
-          );
-
-          c+=lamp(
-            n,eyeDir,
-            vec3(6.8,2.1,5.3),
-            vec3(1.,.73,.46),
-            1.6
-          );
-
-          c+=lamp(
-            n,eyeDir,
-            vec3(-5.,2.2,-5.0),
-            vec3(.23,.77,.92),
-            1.5
-          );
-
-          c+=lamp(
-            n,eyeDir,
-            vec3(5.,2.2,-5.0),
-            vec3(.85,.28,.66),
-            1.5
-          );
-
-          // OCLUSIÓN DE CONTACTO SIMULADA
-
-          if(vPos.y<.10 && n.y>.55){
-
-            vec2 p=vPos.xz;
-
-            float ao=ellipse(
-              p,vec2(-4.7,-6.3),vec2(1.5,1.4)
-            );
-
-            ao+=ellipse(
-              p,vec2(0.,-6.3),vec2(1.6,1.4)
-            );
-
-            ao+=ellipse(
-              p,vec2(4.7,-6.3),vec2(1.6,1.4)
-            );
-
-            ao+=ellipse(
-              p,vec2(-7.9,-.2),vec2(1.3,1.7)
-            );
-
-            ao+=ellipse(
-              p,vec2(7.9,-.2),vec2(1.3,1.7)
-            );
-
-            ao+=ellipse(
-              p,vec2(-7.3,-3.6),vec2(1.9,1.2)
-            );
-
-            ao+=ellipse(
-              p,vec2(7.3,-3.6),vec2(1.9,1.2)
-            );
-
-            ao+=ellipse(
-              p,vec2(-7.,5.),vec2(1.1,2.0)
-            );
-
-            ao+=ellipse(
-              p,vec2(7.,5.),vec2(1.1,2.0)
-            );
-
-            ao+=ellipse(
-              p,vec2(-5.25,5.),vec2(.9,.9)
-            );
-
-            ao+=ellipse(
-              p,vec2(5.25,5.),vec2(.9,.9)
-            );
-
-            ao+=ellipse(
-              p,vec2(-3.2,8.05),vec2(1.1,.8)
-            );
-
-            c*=1.0-.45*clamp(ao,0.0,1.0);
-          }
-
-          if(abs(n.y)<.2){
-
-            c*=mix(
-              .77,
-              1.0,
-              smoothstep(.03,1.0,vPos.y)
-            );
-          }
-
-          c=mix(
-            c,vColor,clamp(vEmit,0.0,1.0)
-          );
-
-          // TEXTURAS
-
-          if(uTextured>.5){
-
-            vec3 tex=texture2D(uTex,vUV).rgb;
-
-            if(n.y>.8){
-
-              float a=ellipse(
-                vPos.xz,vec2(-7.,5.),vec2(1.1,2.0)
-              )+ellipse(
-                vPos.xz,vec2(7.,5.),vec2(1.1,2.0)
-              );
-
-              a+=ellipse(
-                vPos.xz,vec2(-5.25,5.),vec2(.9,.9)
-              )+ellipse(
-                vPos.xz,vec2(5.25,5.),vec2(.9,.9)
-              );
-
-              c=tex*(.9-.38*clamp(a,0.0,1.0));
-
-            }else{
-
-              c=tex;
-            }
-          }
-
-          // CORRECCIÓN DE COLOR
-
-          c=clamp(c,0.,1.);
-
-          float luma=dot(
-            c,vec3(.2126,.7152,.0722)
-          );
-
-          c=mix(vec3(luma),c,1.09);
-
-          c=clamp(c,0.,1.);
-
-          float fog=smoothstep(
-            14.,33.,distance(vPos,uEye)
-          );
-
-          gl_FragColor=vec4(
-
-            mix(
-              c,
-              vec3(.07,.08,.13),
-              fog
-            ),
-
-            1.0
-          );
-        }
-
-      `);
-
-      gl.compileShader(fragment);
-
-      if (!gl.getShaderParameter(
-        fragment,
-        gl.COMPILE_STATUS
-      )) {
-
-        throw Error(
-          gl.getShaderInfoLog(fragment)
-        );
-      }
-
-      program = gl.createProgram();
-
-      gl.attachShader(program, vertex);
-      gl.attachShader(program, fragment);
-
-      gl.linkProgram(program);
-
-      if (!gl.getProgramParameter(
-        program,
-        gl.LINK_STATUS
-      )) {
-
-        throw Error(
-          gl.getProgramInfoLog(program)
-        );
-      }
-
-      const attrs = [
-
-        'aPos',
-        'aNormal',
-        'aColor',
-        'aEmit',
-        'aUV'
-
-      ].map(n =>
-        gl.getAttribLocation(program, n)
-      );
-
-      const uniform = Object.fromEntries(
-
-        ['uVP', 'uEye', 'uTex', 'uTextured']
-
-          .map(n => [
-            n,
-            gl.getUniformLocation(program, n)
-          ])
-      );
-
-      if (
-        attrs.some(n => n < 0) ||
-        Object.values(uniform).some(n => !n)
-      ) {
-
-        throw Error('Shader incompatible');
-      }
-
-      gl.useProgram(program);
-
-      gl.uniform1i(uniform.uTex, 0);
-
-      R.program = program;
-      R.attrs = attrs;
-      R.uniform = uniform;
-
-      return true;
-
-    } catch (e) {
-
-      if (program) gl.deleteProgram(program);
-
-      if (fragment) gl.deleteShader(fragment);
-
-      gl.useProgram(old);
-
-      console.warn(
-        'Iluminación V0.8 no disponible:',
-        e
-      );
-
-      return false;
-    }
-  }
-
-  // ==========================================
-  // DECORACIÓN Y NUEVA EXPENDEDORA
-  // ==========================================
-
-  function decorate(g, machines, furniture, sign, R) {
-
-    // RETIRAR EXPENDEDORA ANTERIOR
-
-    const data = [];
-    const meta = [];
-
-    g.meta.forEach((m, i) => {
-
-      const [x, y, z] = m.center;
-
-      if (
-        m.layer === 3 &&
-        x > -8.0 &&
-        x < -6.60 &&
-        z > 7.33 &&
-        z < 8.36 &&
-        y < 2.53 &&
-        y > .0 &&
-        Math.hypot(x + 7.9, z - 7.3) > .36
-      ) return;
-
-      meta.push(m);
-
-      data.push(
-        ...g.data.slice(i * 36, i * 36 + 36)
-      );
-    });
-
-    g.data = data;
-    g.meta = meta;
-
-    const old = furniture.findIndex(f =>
-
-      Math.abs(f.x + 7.3) < .03 &&
-
-      Math.abs(f.z - 7.9) < .03
-    );
-
-    if (old >= 0) {
-
-      furniture.splice(old, 1);
-    }
+  function decorate(
+    g, machines, furniture, sign, R
+  ) {
 
     furniture.push({
+
       x: vending.x,
+
       z: vending.z,
+
       w: 1.55,
+
       d: .88,
+
       h: 2.55
+
     });
 
     g.place = vending;
+
     g.layer = 3;
 
-    // CUERPO DE LA EXPENDEDORA
+    // CUERPO PRINCIPAL
 
-    bevel(
-      g, 0, 1.27, 0,
-      1.55, 2.54, .88, .075,
+    g.box(
+      0, 1.27, 0,
+      1.55, 2.54, .88,
       '#29546a'
     );
 
-    bevel(
-      g, 0, 1.27, .45,
-      1.42, 2.37, .10, .045,
+    g.box(
+      0, 1.27, .45,
+      1.42, 2.37, .10,
       '#163244'
+    );
+
+    g.box(
+      -.20, 1.49, .52,
+      1, 1.28, .06,
+      '#122434'
     );
 
     // ESCAPARATE
 
-    g.box(
-      -.20, 1.49, .52,
-      1.0, 1.28, .06,
-      '#122434'
-    );
-
     for (let row = 0; row < 3; row++) {
 
-      const y = 1.0 + row * .40;
+      const y = 1 + row * .40;
 
       g.box(
         -.20, y - .135, .59,
-        1.0, .045, .15,
+        1, .045, .15,
         '#99b6c1', .15
       );
 
       for (let j = 0; j < 4; j++) {
 
-        can(
-          g,
-          -.56 + j * .24,
-          y,
-          .60,
-          drinks[(row + j) % 4]
+        const x = -.56 + j * .24;
+
+        const d = drinks[(row + j) % 4];
+
+        can(g, x, y, .60, d);
+
+        // ETIQUETAS DE LAS LATAS
+
+        const t = document.createElement('canvas');
+
+        t.width = t.height = 128;
+
+        const ctx = t.getContext('2d');
+
+        ctx.fillStyle = d.color;
+
+        ctx.fillRect(0, 0, 128, 128);
+
+        ctx.fillStyle = '#fff';
+
+        ctx.textAlign = 'center';
+
+        ctx.font = '900 30px system-ui';
+
+        ctx.fillText('101', 64, 51);
+
+        ctx.font = '800 16px system-ui';
+
+        ctx.fillText(d.label, 64, 82);
+
+        const a = new Geometry();
+
+        a.place = vending;
+
+        a.layer = 3;
+
+        a.plane(
+          x, y, .676,
+          .113, .155
         );
+
+        R.mesh(a, t);
       }
     }
 
-    for (let x of [-.72, .32]) {
+    // ILUMINACIÓN DEL ESCAPARATE
+
+    for (const x of [-.72, .32]) {
 
       g.box(
-        x, 1.50, .65,
+        x, 1.5, .65,
         .045, 1.36, .06,
         '#91d9de', .65
       );
@@ -937,25 +415,24 @@ window.ROOM08 = (() => {
 
     // PANEL DE PAGO
 
-    bevel(
-      g, .48, 1.47, .56,
-      .27, .87, .11, .025,
-      '#263b4c'
-    );
-
     g.box(
-      .48, 1.67, .63,
-      .18, .15, .025,
-      '#9be5a9', .85
+      .48, 1.47, .56,
+      .27, .87, .11,
+      '#263b4c'
     );
 
     for (let i = 0; i < 6; i++) {
 
       g.box(
-        .43 + (i % 2) * .10,
-        1.50 - Math.floor(i / 2) * .11,
+
+        .43 + i % 2 * .10,
+
+        1.5 - Math.floor(i / 2) * .11,
+
         .65,
+
         .065, .065, .028,
+
         '#cbd7dc'
       );
     }
@@ -966,11 +443,11 @@ window.ROOM08 = (() => {
       '#0b1522'
     );
 
-    // BANDEJA DE RECOGIDA
+    // BANDEJA
 
-    bevel(
-      g, -.05, .40, .48,
-      1.10, .40, .08, .03,
+    g.box(
+      -.05, .40, .48,
+      1.10, .40, .08,
       '#101d2b'
     );
 
@@ -986,12 +463,6 @@ window.ROOM08 = (() => {
       '#acbac3'
     );
 
-    g.box(
-      0, .08, 0,
-      1.32, .13, .77,
-      '#142433'
-    );
-
     g.place = null;
 
     sign(
@@ -1000,8 +471,7 @@ window.ROOM08 = (() => {
       1.28, .24,
       'REFRESH',
       '1 € / BEBIDA',
-      '#73f7e6',
-      3
+      '#73f7e6', 3
     );
 
     sign(
@@ -1010,264 +480,23 @@ window.ROOM08 = (() => {
       .17, .13,
       '1 €',
       '',
-      '#a2efb9',
-      3
+      '#a2efb9', 3
     );
-
-    // ETIQUETAS DE LAS BEBIDAS
-
-    const labels = drinks.map(d => {
-
-      const c = document.createElement('canvas');
-
-      c.width = 128;
-      c.height = 128;
-
-      const ctx = c.getContext('2d');
-
-      ctx.fillStyle = d.color;
-
-      ctx.fillRect(0, 0, 128, 128);
-
-      ctx.fillStyle = '#ffffff22';
-
-      ctx.fillRect(9, 0, 17, 128);
-
-      ctx.fillStyle = '#fff';
-
-      ctx.textAlign = 'center';
-
-      ctx.font = '900 30px system-ui';
-
-      ctx.fillText('101', 64, 51);
-
-      ctx.font = '800 16px system-ui';
-
-      ctx.fillText(d.label, 64, 82);
-
-      return c;
-    });
-
-    for (let row = 0; row < 3; row++) {
-
-      for (let j = 0; j < 4; j++) {
-
-        const a = new Geometry();
-
-        a.place = vending;
-        a.layer = 3;
-
-        a.plane(
-          -.56 + j * .24,
-          1 + row * .40,
-          .676,
-          .113,
-          .155,
-          '#fffFFF',
-          1
-        );
-
-        R.mesh(
-          a,
-          labels[(row + j) % 4]
-        );
-      }
-    }
-
-    // ========================================
-    // MEJORAS GRÁFICAS DE MÁQUINAS
-    // ========================================
-
-    for (const m of machines) {
-
-      g.place = m;
-
-      if (!m.kind) {
-
-        for (const s of [-1, 1]) {
-
-          bevel(
-            g,
-            s * (m.w / 2 - .06),
-            1.42,
-            .91,
-            .11, .20, .17, .025,
-            m.c
-          );
-
-          g.box(
-            s * (m.w / 2 + .015),
-            2.52,
-            0,
-            .028, .08, 1.04,
-            m.c, .6
-          );
-        }
-
-        bevel(
-          g,
-          0, .105, .05,
-          m.w + .12,
-          .14, 1.58, .045,
-          '#202e3a'
-        );
-
-      } else {
-
-        for (const s of [-1, 1]) {
-
-          g.box(
-            s * (m.w / 2 - .06),
-            .58,
-            .15,
-            .07, .07, 2.13,
-            m.c, .45
-          );
-        }
-      }
-    }
-
-    g.place = null;
-
-    // ========================================
-    // ZONAS DE DESCANSO
-    // ========================================
-
-    for (const s of [-1, 1]) {
-
-      const x = s * 7;
-
-      for (const z of [4.1, 5, 5.9]) {
-
-        bevel(
-          g,
-          x - s * .04,
-          .79,
-          z,
-          1.06, .16, .84, .065,
-          '#b67b8b'
-        );
-      }
-
-      for (const z of [3.77, 6.23]) {
-
-        bevel(
-          g,
-          x - s * .24,
-          .98,
-          z,
-          .45, .32, .40, .10,
-          '#d4a875'
-        );
-      }
-
-      const tx = s * 5.25;
-
-      for (let j = 0; j < 5; j++) {
-
-        g.box(
-          tx,
-          .891,
-          4.52 + j * .21,
-          .80, .005, .012,
-          '#9e724e'
-        );
-      }
-
-      // LÁMPARAS DE PIE
-
-      const lx = s * 8.03;
-      const lz = 6.1;
-
-      g.cylinder(
-        lx, .045, lz,
-        .23, .09,
-        '#27353e', 0, 16
-      );
-
-      g.cylinder(
-        lx, .90, lz,
-        .035, 1.7,
-        '#ad9c84', 0, 12
-      );
-
-      bevel(
-        g, lx, 1.84, lz,
-        .50, .40, .50, .10,
-        '#d6ae78'
-      );
-
-      g.cylinder(
-        lx, 1.67, lz,
-        .21, .03,
-        '#ffe5b6', .9, 16
-      );
-
-      furniture.push({
-        x: lx,
-        z: lz,
-        w: .48,
-        d: .48,
-        h: 2.05
-      });
-
-      carpet(R, s * 4.8, 4);
-    }
-
-    // LUMINARIAS DEL TECHO
-
-    g.layer = 1;
-
-    for (const z of [-7, -3.5, 0, 3.5, 7]) {
-
-      for (const x of [-5, 0, 5]) {
-
-        bevel(
-          g, x, 4.36, z,
-          2.60, .10, .31, .025,
-          '#535e6e'
-        );
-
-        g.box(
-          x, 4.30, z,
-          2.36, .025, .18,
-          '#fff0d6', .9
-        );
-      }
-    }
-
-    g.layer = 3;
-    g.place = null;
   }
 
   // ==========================================
-  // ACTUALIZAR LA BEBIDA
+  // BEBIDA EN LA BANDEJA
   // ==========================================
 
   let trayMesh = null;
+
   let lastTray = undefined;
 
-  function updateVisuals(R, showCarry) {
+  function updateVisuals(R) {
 
-    const d = getDrink();
+    const d = pending();
 
-    carry.hidden = !showCarry || !d;
-
-    if (d && carry.dataset.product !== d.id) {
-
-      carry.dataset.product = d.id;
-
-      carry.style.setProperty(
-        '--drink', d.color
-      );
-
-      carry.querySelector('b').textContent =
-        '101 ' + d.label;
-    }
-
-    const product = pending();
-
-    const id = product?.id || null;
+    const id = d?.id || null;
 
     if (id === lastTray) return;
 
@@ -1277,17 +506,14 @@ window.ROOM08 = (() => {
 
     g.place = vending;
 
-    if (product) {
+    if (d) {
 
-      can(g, -.05, .41, .69, product);
+      can(g, -.05, .41, .69, d);
     }
 
     if (!trayMesh) {
 
-      if (product) {
-
-        trayMesh = R.mesh(g);
-      }
+      trayMesh = R.mesh(g);
 
       return;
     }
@@ -1311,11 +537,11 @@ window.ROOM08 = (() => {
 
     } else {
 
-      const tmp = R.mesh(g);
+      const m = R.mesh(g);
 
       R.meshes.pop();
 
-      trayMesh.triangles = tmp.triangles;
+      trayMesh.triangles = m.triangles;
     }
   }
 
@@ -1327,35 +553,30 @@ window.ROOM08 = (() => {
 
     parent.replaceChildren();
 
-    parent.classList.add('vendor08');
+    let selected = drinks[0].id;
 
-    const title = document.createElement('div');
-
-    title.className = 'vendorTitle';
+    const title = document.createElement('strong');
 
     title.textContent = 'REFRESH · 1 €';
 
-    parent.append(title);
+    title.className = 'vendorTitle';
 
     const list = document.createElement('div');
 
     list.className = 'vendorList';
 
-    parent.append(list);
-
     const status = document.createElement('p');
 
     status.className = 'vendorStatus';
 
-    parent.append(status);
-
     const action = document.createElement('button');
 
-    action.className = 'vendorPay';
-
-    parent.append(action);
-
-    let selected = drinks[0].id;
+    parent.append(
+      title,
+      list,
+      status,
+      action
+    );
 
     function draw() {
 
@@ -1365,31 +586,19 @@ window.ROOM08 = (() => {
 
         const b = document.createElement('button');
 
-        b.type = 'button';
-        b.className = 'vendorProduct';
+        b.textContent = d.name;
 
-        b.setAttribute(
-          'aria-pressed',
-          String(selected === d.id)
-        );
+        b.style.borderColor =
+
+          selected === d.id
+
+            ? d.color
+
+            : '#667d86';
 
         b.disabled =
           !!state.pending ||
           !!state.carried;
-
-        const icon = document.createElement('i');
-
-        icon.style.setProperty(
-          '--drink', d.color
-        );
-
-        icon.textContent = d.label;
-
-        const name = document.createElement('span');
-
-        name.textContent = d.name;
-
-        b.append(icon, name);
 
         b.onclick = () => {
 
@@ -1401,22 +610,25 @@ window.ROOM08 = (() => {
         list.append(b);
       }
 
-      status.textContent = pending()
+      status.textContent =
 
-        ? pending().name + ' en la bandeja'
+        pending()
 
-        : getDrink()
+          ? pending().name + ' en la bandeja'
 
-          ? 'Ya llevas ' + getDrink().name
+          : getDrink()
 
-          : 'Saldo disponible: ' +
-            state.balance + ' €';
+            ? 'Ya llevas ' + getDrink().name
 
-      action.textContent = pending()
+            : 'Saldo: ' + state.balance + ' €';
 
-        ? 'Recoger bebida'
+      action.textContent =
 
-        : 'Pagar 1 €';
+        pending()
+
+          ? 'Recoger bebida'
+
+          : 'Pagar 1 €';
 
       action.disabled =
 
@@ -1427,18 +639,13 @@ window.ROOM08 = (() => {
 
     action.onclick = () => {
 
-      if (state.pending) {
+      if (
+        state.pending
+          ? collect()
+          : buy(selected)
+      ) {
 
-        if (collect()) {
-
-          beep(680);
-
-          toast('Bebida recogida');
-        }
-
-      } else if (buy(selected)) {
-
-        beep(520);
+        beep(540);
       }
 
       draw();
@@ -1448,16 +655,225 @@ window.ROOM08 = (() => {
   }
 
   // ==========================================
-  // REPRESENTACIÓN DE LA TRAYECTORIA
+  // ILUMINACIÓN WEBGL
   // ==========================================
 
-  const aimCanvas = document.createElement('canvas');
+  function upgradeRenderer(R) {
 
-  aimCanvas.id = 'trajectory08';
+    if (!R.gl) return false;
 
-  aimCanvas.hidden = true;
+    const gl = R.gl;
+    const old = R.program;
 
-  document.body.append(aimCanvas);
+    let shader;
+    let program;
+
+    try {
+
+      const vertex = gl.getAttachedShaders(old)
+
+        .find(s =>
+
+          gl.getShaderParameter(
+            s,
+            gl.SHADER_TYPE
+          ) === gl.VERTEX_SHADER
+        );
+
+      shader = gl.createShader(
+        gl.FRAGMENT_SHADER
+      );
+
+      gl.shaderSource(shader, `
+
+        precision mediump float;
+
+        varying vec3 vPos,vNormal,vColor;
+        varying float vEmit;
+        varying vec2 vUV;
+
+        uniform vec3 uEye;
+        uniform sampler2D uTex;
+        uniform float uTextured;
+
+        vec3 lamp(
+          vec3 n,
+          vec3 p,
+          vec3 tint
+        ){
+
+          vec3 d=p-vPos;
+
+          return tint *
+            max(dot(n,normalize(d)),0.0) /
+            (1.0+.12*dot(d,d));
+        }
+
+        void main(){
+
+          vec3 n=normalize(vNormal);
+
+          vec3 c=vColor*(
+            .38+.25*max(n.y,0.0)
+          );
+
+          c+=vColor*(
+
+            lamp(
+              n,
+              vec3(-5.,4.3,-3.),
+              vec3(.92,.97,1.)
+            )*1.6
+
+            +
+
+            lamp(
+              n,
+              vec3(5.,4.3,-3.),
+              vec3(1.,.92,.83)
+            )*1.6
+
+            +
+
+            lamp(
+              n,
+              vec3(0.,4.3,3.),
+              vec3(1.,.95,.85)
+            )*1.5
+          );
+
+          c=mix(
+            c,vColor,
+            clamp(vEmit,0.,1.)
+          );
+
+          if(uTextured>.5){
+
+            c=texture2D(uTex,vUV).rgb;
+          }
+
+          gl_FragColor=vec4(
+
+            mix(
+              clamp(c,0.,1.),
+              vec3(.07,.08,.10),
+              smoothstep(
+                16.,33.,
+                distance(vPos,uEye)
+              )
+            ),
+
+            1.
+          );
+        }
+
+      `);
+
+      gl.compileShader(shader);
+
+      if (!gl.getShaderParameter(
+        shader,
+        gl.COMPILE_STATUS
+      )) {
+
+        throw Error(
+          gl.getShaderInfoLog(shader)
+        );
+      }
+
+      program = gl.createProgram();
+
+      gl.attachShader(program, vertex);
+
+      gl.attachShader(program, shader);
+
+      gl.linkProgram(program);
+
+      if (!gl.getProgramParameter(
+        program,
+        gl.LINK_STATUS
+      )) {
+
+        throw Error(
+          gl.getProgramInfoLog(program)
+        );
+      }
+
+      const attrs = [
+
+        'aPos',
+
+        'aNormal',
+
+        'aColor',
+
+        'aEmit',
+
+        'aUV'
+
+      ].map(n =>
+        gl.getAttribLocation(program, n)
+      );
+
+      const uniform = Object.fromEntries(
+
+        ['uVP', 'uEye', 'uTex', 'uTextured']
+
+          .map(n => [
+
+            n,
+
+            gl.getUniformLocation(program, n)
+
+          ])
+      );
+
+      if (
+
+        attrs.some(n => n < 0) ||
+
+        Object.values(uniform).some(n => !n)
+
+      ) {
+
+        throw Error('Shader incompatible');
+      }
+
+      gl.useProgram(program);
+
+      gl.uniform1i(uniform.uTex, 0);
+
+      R.program = program;
+      R.attrs = attrs;
+      R.uniform = uniform;
+
+      return true;
+
+    } catch (e) {
+
+      if (program) gl.deleteProgram(program);
+
+      if (shader) gl.deleteShader(shader);
+
+      gl.useProgram(old);
+
+      console.warn(e);
+
+      return false;
+    }
+  }
+
+  // ==========================================
+  // TRAYECTORIA DE LANZAMIENTO
+  // ==========================================
+
+  const aim = document.createElement('canvas');
+
+  aim.id = 'trajectory08';
+
+  aim.hidden = true;
+
+  document.body.append(aim);
 
   const cross = (a, b) => [
 
@@ -1473,33 +889,19 @@ window.ROOM08 = (() => {
     points, eye, target, fov, canvas
   ) {
 
-    aimCanvas.hidden = !points?.length;
+    aim.hidden = !points?.length;
 
-    if (aimCanvas.hidden) return;
+    if (aim.hidden) return;
 
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
 
     if (!w || !h) return;
 
-    const dpr = Math.min(
-      devicePixelRatio || 1, 2
-    );
+    aim.width = w;
+    aim.height = h;
 
-    if (
-      aimCanvas.width !== Math.round(w * dpr) ||
-      aimCanvas.height !== Math.round(h * dpr)
-    ) {
-
-      aimCanvas.width = Math.round(w * dpr);
-      aimCanvas.height = Math.round(h * dpr);
-    }
-
-    const ctx = aimCanvas.getContext('2d');
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    ctx.clearRect(0, 0, w, h);
+    const c = aim.getContext('2d');
 
     const f = norm(sub(target, eye));
 
@@ -1509,66 +911,77 @@ window.ROOM08 = (() => {
 
     const s = h / (2 * Math.tan(fov / 2));
 
-    for (let i = 0; i < points.length; i++) {
+    for (const p of points) {
 
-      const q = sub(points[i], eye);
+      const q = sub(p, eye);
 
       const z = dot(q, f);
 
       if (z < .13) continue;
 
-      const x = w / 2 + dot(q, r) * s / z;
+      c.beginPath();
 
-      const y = h / 2 - dot(q, u) * s / z;
+      c.arc(
 
-      const end = i === points.length - 1;
+        w / 2 + dot(q, r) * s / z,
 
-      ctx.beginPath();
+        h / 2 - dot(q, u) * s / z,
 
-      ctx.arc(
-        x,
-        y,
-        end ? 6 : clamp(4 / z, 2, 5),
+        clamp(4 / z, 2, 5),
+
         0,
+
         Math.PI * 2
       );
 
-      ctx.fillStyle = end
+      c.fillStyle = '#fff1d2';
 
-        ? '#ffe0a0'
+      c.fill();
 
-        : '#fff4d9';
+      c.strokeStyle = '#15202a';
 
-      ctx.fill();
-
-      ctx.strokeStyle = '#15202a';
-
-      ctx.lineWidth = 1.5;
-
-      ctx.stroke();
+      c.stroke();
     }
   }
 
-  // ==========================================
-  // EXPORTACIÓN DE FUNCIONES
-  // ==========================================
+  // FUNCIONES PÚBLICAS
 
   return {
+
     vending,
-    upgradeRenderer,
-    decorate,
-    updateVisuals,
-    vendorUI,
+
     drinks,
+
+    decorate,
+
+    upgradeRenderer,
+
+    updateVisuals,
+
+    vendorUI,
+
     pay,
+
+    spend,
+
+    credit,
+
     refund,
+
     getDrink,
+
     pending,
+
     consume,
+
     toast,
+
     drinkButton,
+
     money,
+
     trajectory
+
   };
 
 })();
