@@ -1,14 +1,11 @@
 /* ==========================================
-
-   GAME 101 V0.9
-   PLAYER IDENTITY
-   Funcionamiento offline
-
+   GAME 101 V1.0.1
+   Caché limpia
 ========================================== */
 
 'use strict';
 
-const CACHE = 'game101-v09-1';
+const CACHE = 'game101-v101-clean-1';
 
 const FILES = [
 
@@ -16,35 +13,31 @@ const FILES = [
 
   './index.html',
 
-  './style.css',
-
-  './life.css',
-
-  './hud06.css',
-
-  './room07.css',
-
-  './room08.css',
-
-  './avatar09.css',
-
-  './engine.js',
-
-  './games.js',
-
-  './scene04.js',
-
-  './room07.js',
-
-  './room08.js',
-
-  './avatar09.js',
-
-  './world.js',
-
   './101.html',
 
-  './sw.js'
+  './life10.css?v=101',
+
+  './engine.js?v=101',
+
+  './games.js?v=101',
+
+  './scene04.js?v=101',
+
+  './room07.js?v=101',
+
+  './room08.js?v=101',
+
+  './progress10.js?v=101',
+
+  './fashion10.js?v=101',
+
+  './avatar10.js?v=101',
+
+  './visitors10.js?v=101',
+
+  './club10.js?v=101',
+
+  './world.js?v=101'
 
 ];
 
@@ -76,7 +69,7 @@ self.addEventListener('install', e => {
 });
 
 // ==========================================
-// ACTUALIZACIÓN
+// ELIMINAR CACHÉS ANTIGUAS
 // ==========================================
 
 self.addEventListener('activate', e => {
@@ -103,7 +96,7 @@ self.addEventListener('activate', e => {
 });
 
 // ==========================================
-// FUNCIONAMIENTO OFFLINE
+// FUNCIONAMIENTO ONLINE Y OFFLINE
 // ==========================================
 
 self.addEventListener('fetch', e => {
@@ -118,64 +111,73 @@ self.addEventListener('fetch', e => {
 
   ) return;
 
-  e.respondWith(
+  e.respondWith((async () => {
 
-    caches.open(CACHE)
+    const c = await caches.open(CACHE);
 
-      .then(async c => {
+    // Priorizar la página nueva cuando
+    // existe conexión a Internet.
 
-        const hit = await c.match(e.request);
+    if (e.request.mode === 'navigate') {
 
-        if (hit) return hit;
+      try {
 
-        try {
+        const r = await fetch(
 
-          return await fetch(e.request);
+          e.request,
 
-        } catch {
+          { cache: 'no-store' }
+        );
 
-          if (e.request.mode === 'navigate') {
+        if (r.ok) return r;
 
-            const url = new URL(e.request.url);
+      } catch {}
 
-            const scope = new URL(
-              self.registration.scope
-            );
+      const u = new URL(e.request.url);
 
-            const relative = url.pathname.slice(
+      const s = new URL(
+        self.registration.scope
+      );
 
-              scope.pathname.length
-            );
+      const path = u.pathname.slice(
+        s.pathname.length
+      );
 
-            const page =
+      if (path === '101.html') {
 
-              relative === '101.html'
+        return (
 
-                ? './101.html'
+          await c.match('./101.html')
 
-                : (
+        ) || Response.error();
+      }
 
-                    relative === '' ||
+      if (
 
-                    relative === 'index.html'
+        path === '' ||
 
-                  )
+        path === 'index.html'
 
-                  ? './index.html'
+      ) {
 
-                  : null;
+        return (
 
-            return page
+          await c.match('./index.html')
 
-              ? (await c.match(page)) ||
-                Response.error()
+        ) || Response.error();
+      }
 
-              : Response.error();
-          }
+      return Response.error();
+    }
 
-          return Response.error();
-        }
-      })
-  );
+    // Recursos de la versión actual.
+
+    return (
+
+      await c.match(e.request)
+
+    ) || fetch(e.request);
+
+  })());
 
 });
