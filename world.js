@@ -1,6 +1,7 @@
 /* ==========================================
-   GAME 101 V0.9 - PLAYER IDENTITY
-   Control general del salón recreativo
+   GAME 101 V1.0.1
+   CLEAN ARCHITECTURE
+   Control único del salón
 ========================================== */
 
 'use strict';
@@ -9,106 +10,119 @@
 
   const $ = id => document.getElementById(id);
 
-  const E = G101;
-
   const {
     Geometry, add, sub, mul, norm,
     mix, clamp, transform, inverse,
     ray, hitBox
-  } = E;
+  } = G101;
 
   let canvas = $('scene');
+
   let R;
 
+  // ==========================================
   // MOTOR GRÁFICO
+  // ==========================================
 
   try {
 
-    R = new E.Renderer(canvas);
+    R = new G101.Renderer(canvas);
 
   } catch {
 
     const c = canvas.cloneNode();
 
     canvas.replaceWith(c);
+
     canvas = c;
 
-    try {
-
-      R = new E.SoftwareRenderer(canvas);
-
-    } catch {
-
-      $('error').hidden = false;
-      return;
-    }
+    R = new G101.SoftwareRenderer(canvas);
   }
 
-  const upgraded = ROOM08.upgradeRenderer(R);
+  const hd = ROOM08.upgradeRenderer(R);
+
+  AVATAR09.setSmooth(!!R.gl);
 
   $('quality').textContent = (
 
-    upgraded
+    hd
+
       ? 'WEBGL HD'
+
       : R.gl
+
         ? 'WEBGL'
+
         : 'CANVAS'
 
-  ) + ' / V0.9';
+  ) + ' / V1.0.1';
 
   try {
 
     sessionStorage.removeItem('game101.101');
-    sessionStorage.removeItem('game101.secret.open');
 
   } catch {}
 
-  // CONFIGURACIÓN DE CONTROLES
-
-  const colors = [
-    '#50f5e5',
-    '#ff638f',
-    '#ffcf69',
-    '#ac87ff'
-  ];
-
-  const K = [
-    ['a', 'd', 'w', 's'],
-    ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'],
-    ['j', 'l', 'i', 'k'],
-    ['f', 'h', 't', 'g']
-  ];
-
   // ==========================================
-  // ESTACIONES RECREATIVAS
+  // MÁQUINAS RECREATIVAS
   // ==========================================
 
   const machines = [
 
-    ['SOLO', '1P', '#38e8e3',
-      -4.7, -6.3, 0, 1.75],
+    [
+      'SOLO', '1P', '#53c6be',
+      -4.7, -6.3, 0, 1.35
+    ],
 
-    ['DUO', '2P', '#69ed9a',
-      0, -6.3, 0, 2.05],
+    [
+      'DUO', '2P', '#77bd94',
+      0, -6.3, 0, 1.50
+    ],
 
-    ['TRIO', '3P', '#ffce66',
-      4.7, -6.3, 0, 2.3],
+    [
+      'TRIO', '3P', '#cfb46f',
+      4.7, -6.3, 0, 1.65
+    ],
 
-    ['PARTY', '4P', '#b08aff',
-      -7.9, -.2, Math.PI / 2, 2.5],
+    [
+      'PARTY', '4P', '#a090c4',
+      -7.9, -.2, Math.PI / 2, 1.75
+    ],
 
-    ['BATTLE', 'VS', '#ff639b',
-      7.9, -.2, -Math.PI / 2, 2],
+    [
+      'BATTLE', 'VS', '#c66e81',
+      7.9, -.2, -Math.PI / 2, 1.50
+    ],
 
-    ['CAR CLUB', 'CAR', '#ff935e',
-      -7.3, -3.6, Math.PI / 2, 1.85, 'car'],
+    [
+      'CAR CLUB', 'CAR', '#ca956e',
+      -7.3, -3.6, Math.PI / 2,
+      1.65, 'car'
+    ],
 
-    ['MOTO CLUB', 'MOTO', '#61d8fc',
-      7.3, -3.6, -Math.PI / 2, 1.85, 'bike']
+    [
+      'MOTO CLUB', 'MOTO', '#72b5c3',
+      7.3, -3.6, -Math.PI / 2,
+      1.55, 'bike'
+    ]
 
   ].map(([name, tag, c, x, z, rot, w, kind]) => ({
 
-    name, tag, c, x, z, rot, w, kind,
+    name,
+
+    tag,
+
+    c,
+
+    x,
+
+    z,
+
+    rot,
+
+    w,
+
+    kind,
 
     index: 0,
 
@@ -119,168 +133,310 @@
   }));
 
   // ==========================================
-  // CONSTRUIR ESCENARIO
+  // CONSTRUCCIÓN ÚNICA DEL ESCENARIO
   // ==========================================
 
   const furniture = [];
-  const geo = new Geometry();
 
-  const texture = (...args) => {
+  const g = new Geometry();
 
-    if (args[7] === 'GAME 101 / FREE PLAY') {
-
-      args[7] = 'GAME 101 / 1 € POR PARTIDA';
-    }
-
-    return ROOM07.texture(R, ...args);
-  };
+  const sign = (...a) =>
+    ROOM07.texture(R, ...a);
 
   LIFE.build(
-    geo, texture, machines, furniture
+    g,
+    sign,
+    machines,
+    furniture
   );
 
-  ROOM07.decorate(
-    geo, machines, furniture, texture
-  );
+  // No ejecutar ROOM07.decorate().
+  // Su decoración antigua ya está retirada.
 
   ROOM08.decorate(
-    geo, machines, furniture, texture, R
+    g,
+    machines,
+    furniture,
+    sign,
+    R
   );
-
-  // Nueva tienda de accesorios.
 
   AVATAR09.decorate(
-    geo, furniture, texture
+    g,
+    furniture,
+    sign
   );
 
-  R.mesh(geo);
+  CLUB10.decorate(g, sign);
+
+  R.mesh(g);
+
+  const zones = [
+
+    ...LIFE.zones,
+
+    ROOM08.vending,
+
+    AVATAR09.shop,
+
+    CLUB10.door
+
+  ];
 
   // ==========================================
-  // ESTADO DEL JUGADOR
+  // ESTADO GENERAL DEL JUGADOR
   // ==========================================
+
+  const walk = {
+
+    pos: [0, 1.72, 6.6],
+
+    yaw: 0,
+
+    pitch: 0
+
+  };
+
+  const orbit = {
+
+    yaw: 0,
+
+    pitch: .25,
+
+    radius: 8.7,
+
+    center: [0, 1.75, -.7]
+
+  };
 
   let perspective = 'first';
-  let thirdRender = false;
-
-  let avatarMesh = null;
-  let viewMesh = null;
-  let avatarClock = 1;
-  let sipColor = '#e04c52';
 
   let mode = 'walk';
+
   let returnMode = 'walk';
 
   let active = null;
+
   let activity = null;
+
   let playing = null;
 
-  let menuOpen = false;
-  let dirOpen = false;
+  let rewarded = false;
 
-  let sound = false;
-  let audio = null;
   let cabinet = false;
 
-  // Primera persona.
-
-  let walk = {
-    pos: [0, 1.72, 6.6],
-    yaw: 0,
-    pitch: 0
-  };
-
-  // Cámara orbital.
-
-  let orbit = {
-    yaw: 0,
-    pitch: .25,
-    radius: 8.7,
-    center: [0, 1.75, -.7]
-  };
-
   let eye = walk.pos.slice();
+
   let target = [0, 1.72, 5.6];
+
   let fov = 1.23;
 
-  // Movimiento.
+  let third = false;
 
   let velocity = [0, 0, 0];
-  let joy = [0, 0];
-  let joyId = null;
+
   let stride = 0;
-  let steps = 0;
 
-  let keyboard = new Set();
-  let held = new Map();
-  let pulse = new Set();
-  let pointers = new Map();
-  let gesture = null;
+  let joy = [0, 0];
 
-  // Animaciones.
-
-  let last = 0;
-  let crowdClock = 0;
-  let tableClock = 0;
-  let crowdMesh = null;
-  let tableMesh = null;
-  let drinkTime = 0;
   let seatYaw = 0;
 
-  let cinema = null;
-  let page101 = null;
+  // AUDIO Y ANIMACIONES
+
+  let sound = false;
+
+  let audio = null;
+
+  let drinkTime = 0;
+
+  let sipColor = '#e04c52';
 
   let aiming = false;
-  let aimPointer = null;
+
   let aimSource = null;
-  let aimClock = 1;
-  let aimPoints = null;
 
-  // Módulos del salón.
+  let aimPointer = null;
 
-  const secret = ROOM07.create(
-    R, machines, furniture, beginExit
-  );
+  let cinema = null;
 
-  const crowd09 = AVATAR09.createCrowd(
-    canWalk
-  );
+  let page101 = null;
 
-  const spec = () => active
+  let frameLast = 0;
 
-    ? GAME101.get(
-        active.games[active.index]
-      )
+  let crowdClock = 0;
 
-    : null;
+  let tableClock = 0;
+
+  let avatarClock = 0;
+
+  let crowdMesh = null;
+
+  let tableMesh = null;
+
+  let avatarMesh = null;
+
+  let viewMesh = null;
+
+  // CONTROLES
+
+  const keys = new Set();
+
+  const held = new Map();
+
+  const pulse = new Set();
+
+  const K = [
+
+    ['a', 'd', 'w', 's'],
+
+    [
+      'arrowleft',
+      'arrowright',
+      'arrowup',
+      'arrowdown'
+    ],
+
+    ['j', 'l', 'i', 'k'],
+
+    ['f', 'h', 't', 'g']
+
+  ];
 
   const free = () =>
 
-    !active &&
-    !activity &&
-    mode !== 'cinema' &&
-    !playing;
+    mode === 'walk' ||
+
+    mode === 'orbit';
+
+  const menus = () =>
+
+    !$('settings').hidden ||
+
+    !$('directory').hidden;
 
   const exploring = () =>
 
-    free() &&
     mode === 'walk' &&
-    !menuOpen &&
-    !dirOpen;
 
-  const viewDir = () =>
+    !menus() &&
+
+    !CLUB10.isOpen();
+
+  const direction = () =>
     norm(sub(target, eye));
 
-  // Pantalla de videojuegos futuros.
+  const spec = () =>
 
-  const stage = $('stage');
-  const play = $('playScreen');
+    active
 
-  const overlay = document.createElement('div');
+      ? GAME101.get(
+          active.games[active.index]
+        )
 
-  overlay.id = 'touchZones';
-  overlay.hidden = true;
+      : null;
 
-  stage.append(overlay);
+  // ==========================================
+  // COLISIONES
+  // ==========================================
+
+  const bounds = m => [
+
+    [
+      -m.w / 2,
+      0,
+      m.kind ? -1.35 : -.65
+    ],
+
+    [
+      m.w / 2,
+      m.kind ? 2.65 : 3.14,
+      m.kind ? 1.5 : 1
+    ]
+
+  ];
+
+  function canWalk(p) {
+
+    if (
+
+      Math.abs(p[0]) > 8.35 ||
+
+      Math.abs(p[2]) > 8.35
+
+    ) return false;
+
+    if (furniture.some(f =>
+
+      Math.abs(p[0] - f.x) < f.w / 2 + .24 &&
+
+      Math.abs(p[2] - f.z) < f.d / 2 + .24
+
+    )) return false;
+
+    return !machines.some(m => {
+
+      const q = inverse(p, m);
+
+      const [a, b] = bounds(m);
+
+      return (
+
+        Math.abs(q[0]) < m.w / 2 + .24 &&
+
+        q[2] > a[2] - .24 &&
+
+        q[2] < b[2] + .24
+      );
+    });
+  }
+
+  // SISTEMAS ESPECIALIZADOS
+
+  const secret = ROOM07.create(
+
+    R,
+
+    machines,
+
+    furniture,
+
+    beginExit
+  );
+
+  const crowd = VISITORS10.create(
+
+    canWalk,
+
+    machines,
+
+    LIFE.zones
+  );
+
+  // ==========================================
+  // INTERFAZ DE INSTALACIONES
+  // ==========================================
+
+  const panel = document.createElement('section');
+
+  panel.id = 'zonePanel';
+
+  panel.className = 'panel';
+
+  panel.hidden = true;
+
+  panel.innerHTML = `
+
+    <h2 id="zoneTitle"></h2>
+
+    <div id="zoneActions"></div>
+
+    <button id="zoneExit">
+      Volver
+    </button>
+
+  `;
+
+  document.body.append(panel);
 
   // ==========================================
   // AUDIO
@@ -297,114 +453,59 @@
       audio.resume();
 
       const o = audio.createOscillator();
-      const g = audio.createGain();
+
+      const v = audio.createGain();
 
       o.type = 'triangle';
+
       o.frequency.value = freq;
 
-      g.gain.setValueAtTime(
-        .035, audio.currentTime
+      v.gain.setValueAtTime(
+        .035,
+        audio.currentTime
       );
 
-      g.gain.exponentialRampToValueAtTime(
-        .001, audio.currentTime + .09
+      v.gain.exponentialRampToValueAtTime(
+        .001,
+        audio.currentTime + .09
       );
 
-      o.connect(g);
-      g.connect(audio.destination);
+      o.connect(v);
+
+      v.connect(audio.destination);
 
       o.start();
+
       o.stop(audio.currentTime + .1);
 
     } catch {}
   }
 
-  function footstep() {
+  function button(parent, text, fn) {
 
-    if (
-      !sound ||
-      !audio ||
-      audio.state !== 'running'
-    ) return;
+    const b = document.createElement('button');
 
-    const len = Math.floor(
-      audio.sampleRate * .065
-    );
+    b.type = 'button';
 
-    const b = audio.createBuffer(
-      1, len, audio.sampleRate
-    );
+    b.textContent = text;
 
-    const d = b.getChannelData(0);
+    b.onclick = fn;
 
-    for (let i = 0; i < len; i++) {
+    parent.append(b);
 
-      d[i] =
-
-        (Math.random() * 2 - 1) *
-
-        (1 - i / len) ** 2;
-    }
-
-    const n = audio.createBufferSource();
-    const f = audio.createBiquadFilter();
-    const g = audio.createGain();
-
-    n.buffer = b;
-
-    f.type = 'lowpass';
-    f.frequency.value = 420;
-
-    g.gain.value = .08;
-
-    n.connect(f);
-    f.connect(g);
-    g.connect(audio.destination);
-
-    n.start();
+    return b;
   }
 
   // ==========================================
-  // GESTIÓN DE CONTROLES
+  // ESTADOS DE CONTROL
   // ==========================================
 
-  function clearKeys() {
+  function closeMenus() {
 
-    cancelAim();
+    $('settings').hidden = true;
 
-    keyboard.clear();
-    held.clear();
-    pulse.clear();
-    pointers.clear();
-
-    gesture = null;
-
-    velocity = [0, 0, 0];
-
-    joy = [0, 0];
-    joyId = null;
-
-    $('stick').style.transform =
-      'translate(-50%, -50%)';
-
-    document.querySelectorAll('.pressed')
-
-      .forEach(b =>
-        b.classList.remove('pressed')
-      );
+    $('directory').hidden = true;
   }
-
-  const keys = () => new Set([
-
-    ...keyboard,
-
-    ...Array.from(
-      held.values(), v => v.key
-    ),
-
-    ...pulse
-
-  ]);
 
   function unlock() {
 
@@ -414,259 +515,51 @@
     }
   }
 
-  function closeMenus() {
+  function cancelAim() {
 
-    menuOpen = false;
-    dirOpen = false;
+    aiming = false;
+
+    aimSource = null;
+
+    aimPointer = null;
+
+    secret.launch.classList.remove('aiming');
+
+    ROOM08.trajectory(null);
   }
 
-  // ==========================================
-  // PANTALLAS DE LAS MÁQUINAS
-  // ==========================================
+  function clear() {
 
-  function text(c, s, x, y, n, col = '#fff') {
+    keys.clear();
 
-    c.font = `800 ${n}px system-ui`;
+    held.clear();
 
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillStyle = col;
+    pulse.clear();
 
-    c.fillText(s, x, y);
+    joy = [0, 0];
+
+    velocity = [0, 0, 0];
+
+    $('stick').style.transform =
+      'translate(-50%,-50%)';
+
+    cancelAim();
   }
-
-  function screen(m) {
-
-    const c = m.screen.canvas.getContext('2d');
-
-    const bg = c.createLinearGradient(
-      0, 0, 640, 360
-    );
-
-    bg.addColorStop(0, '#152438');
-    bg.addColorStop(1, '#080e17');
-
-    c.fillStyle = bg;
-    c.fillRect(0, 0, 640, 360);
-
-    c.fillStyle = m.c;
-    c.fillRect(0, 0, 640, 7);
-
-    text(c, m.name, 320, 36, 26, m.c);
-
-    // Máquina sin videojuegos.
-
-    if (!m.games.length) {
-
-      c.strokeStyle = m.c;
-      c.lineWidth = 2;
-
-      c.strokeRect(278, 84, 84, 53);
-      c.strokeRect(305, 137, 30, 7);
-
-      text(
-        c, 'SIN JUEGOS INSTALADOS',
-        320, 192, 27
-      );
-
-      text(
-        c, 'Próximamente',
-        320, 237, 19, '#9fb5cb'
-      );
-
-      text(
-        c, 'GAME 101  /  1 € POR PARTIDA',
-        320, 327, 15, m.c
-      );
-
-    } else {
-
-      const start = clamp(
-
-        m.index - 2,
-
-        0,
-
-        Math.max(0, m.games.length - 5)
-      );
-
-      m.games.slice(start, start + 5)
-
-        .forEach((id, j) => {
-
-          const selected =
-            start + j === m.index;
-
-          c.fillStyle = selected
-
-            ? '#34556b'
-            : '#15283d';
-
-          c.fillRect(
-            25, 60 + j * 51, 590, 46
-          );
-
-          text(
-
-            c,
-
-            (selected ? '▶ ' : '') +
-              GAME101.get(id).title,
-
-            320,
-
-            83 + j * 51,
-
-            23,
-
-            selected ? m.c : '#d4e4ee'
-          );
-        });
-
-      text(
-
-        c,
-
-        `${m.index + 1} / ${m.games.length}    ◀ SELECT ▶    1 € / PARTIDA`,
-
-        320, 334, 18, m.c
-      );
-    }
-
-    R.update(m.screen);
-  }
-
-  // ==========================================
-  // INTERFAZ CONTEXTUAL
-  // ==========================================
-
-  const panel = document.createElement('section');
-
-  panel.id = 'zonePanel';
-  panel.className = 'panel';
-  panel.hidden = true;
-
-  panel.innerHTML = `
-
-    <small>ZONA LIBRE</small>
-
-    <h2 id="zoneTitle"></h2>
-
-    <p id="zoneHelp"></p>
-
-    <div id="zoneActions"></div>
-
-    <button id="zoneExit" hidden>
-      ↩
-    </button>
-
-  `;
-
-  document.body.append(panel);
-
-  // Elementos de compatibilidad visual.
-
-  const hand = document.createElement('div');
-
-  hand.id = 'drinkHand';
-  hand.hidden = true;
-
-  hand.innerHTML = `
-
-    <div class="sleeve"></div>
-
-    <div class="fingers"></div>
-
-    <div class="can">
-      101<br>COLA
-    </div>
-
-  `;
-
-  document.body.append(hand);
-
-  const hands = document.createElement('div');
-
-  hands.id = 'walkHands';
-  hands.hidden = true;
-  hands.innerHTML = '<i></i><i></i>';
-
-  document.body.append(hands);
-
-  function button(parent, label, fn) {
-
-    const b = document.createElement('button');
-
-    b.type = 'button';
-    b.textContent = label;
-    b.onclick = fn;
-
-    parent.append(b);
-
-    return b;
-  }
-
-  function slider(
-    parent, label, min, max, value, fn
-  ) {
-
-    const l = document.createElement('label');
-    const a = document.createElement('input');
-
-    l.textContent = label;
-
-    a.type = 'range';
-    a.min = min;
-    a.max = max;
-    a.step = .01;
-    a.value = value;
-
-    a.oninput = () => fn(+a.value);
-
-    l.append(a);
-    parent.append(l);
-
-    return a;
-  }
-
-  // ==========================================
-  // ACTUALIZAR INTERFAZ
-  // ==========================================
 
   function refresh() {
 
-    const f = free();
-    const explore = exploring();
+    $('back').hidden =
 
-    $('settings').hidden = !menuOpen;
+      free() ||
+
+      mode === 'cinema';
 
     $('menuToggle').hidden =
       mode === 'cinema';
 
-    $('menuToggle').setAttribute(
-
-      'aria-expanded',
-
-      String(menuOpen)
-    );
-
-    $('directory').hidden =
-      !f || !dirOpen;
-
-    $('cabUI').hidden =
-      !active || !!playing || !spec();
-
-    $('cross').hidden = !explore;
-
-    $('walkControls').hidden = !explore;
-
-    hands.hidden =
-      !explore || secret.isHeld();
-
-    $('back').hidden =
-      f || mode === 'cinema';
-
-    $('view').disabled = !f;
+    $('cross').hidden =
+      $('walkControls').hidden =
+        !exploring();
 
     $('view').textContent =
 
@@ -686,41 +579,170 @@
 
       ) + ' (V)';
 
-    $('inventory09').disabled = !f;
+    $('view').disabled =
 
-    $('directoryToggle').disabled = !f;
+      $('inventory09').disabled =
+
+        $('directoryToggle').disabled =
+
+          !free();
 
     $('lock').disabled =
 
-      !f ||
       mode !== 'walk' ||
+
       !canvas.requestPointerLock;
 
+    $('cabUI').hidden =
+
+      mode !== 'focus' ||
+
+      !spec();
+
     $('prev').disabled =
+
       $('next').disabled =
-        !active || active.games.length < 2;
+
+        !active ||
+
+        active.games.length < 2;
 
     $('start').disabled = !spec();
 
-    $('start').title = 'Jugar · 1 €';
-
-    $('start').setAttribute(
-
-      'aria-label',
-
-      'Iniciar juego por 1 euro virtual'
-    );
-
-    document.body.classList.toggle(
-
-      'cinematic',
-
-      mode === 'cinema'
-    );
+    $('gameUI').hidden = !playing;
   }
 
   // ==========================================
-  // ACCESO A LAS ZONAS INTERACTIVAS
+  // MONITORES DE LAS RECREATIVAS
+  // ==========================================
+
+  function screen(m) {
+
+    const c = m.screen.canvas.getContext('2d');
+
+    c.fillStyle = '#12212b';
+
+    c.fillRect(0, 0, 640, 360);
+
+    function text(
+      s, y, n, color = '#e4e9e9'
+    ) {
+
+      c.font = `800 ${n}px system-ui`;
+
+      c.textAlign = 'center';
+
+      c.textBaseline = 'middle';
+
+      c.fillStyle = color;
+
+      c.fillText(s, 320, y, 600);
+    }
+
+    text(m.name, 38, 27, m.c);
+
+    if (!m.games.length) {
+
+      text(
+        'SIN JUEGOS INSTALADOS',
+        178, 30
+      );
+
+      text(
+        'Próximamente',
+        231, 20,
+        '#9fb5cb'
+      );
+
+    } else {
+
+      const from = clamp(
+
+        m.index - 2,
+
+        0,
+
+        Math.max(0, m.games.length - 5)
+      );
+
+      m.games.slice(from, from + 5)
+
+        .forEach((id, i) => {
+
+          text(
+
+            (from + i === m.index ? '▶ ' : '') +
+
+            GAME101.get(id).title,
+
+            80 + i * 47,
+
+            22,
+
+            from + i === m.index
+
+              ? m.c
+
+              : '#ddd'
+          );
+        });
+    }
+
+    text(
+      'GAME 101 · 1 € / PARTIDA',
+      325, 15, m.c
+    );
+
+    R.update(m.screen);
+  }
+
+  // ACCESO A MÁQUINAS
+
+  function focus(m) {
+
+    if (!free()) return;
+
+    closeMenus();
+
+    unlock();
+
+    clear();
+
+    returnMode = mode;
+
+    active = m;
+
+    mode = 'focus';
+
+    screen(m);
+
+    refresh();
+  }
+
+  function navigate(n) {
+
+    if (!active?.games.length || playing) {
+
+      return;
+    }
+
+    active.index = (
+
+      active.index +
+
+      n +
+
+      active.games.length
+
+    ) % active.games.length;
+
+    screen(active);
+
+    refresh();
+  }
+
+  // ==========================================
+  // INSTALACIONES INTERACTIVAS
   // ==========================================
 
   function enterZone(z) {
@@ -728,16 +750,27 @@
     if (!free()) return;
 
     closeMenus();
-    unlock();
-    clearKeys();
 
-    hand.hidden = true;
-    drinkTime = 0;
+    unlock();
+
+    clear();
+
+    // ACCESO DIRECTO A CLUB 101
+
+    if (z === CLUB10.door) {
+
+      CLUB10.open();
+
+      refresh();
+
+      return;
+    }
 
     returnMode = mode;
 
-    activity = z;
     mode = 'zone';
+
+    activity = z;
 
     seatYaw = 0;
 
@@ -747,25 +780,23 @@
 
     const a = $('zoneActions');
 
+    a.className = '';
+
     a.replaceChildren();
 
-    a.classList.remove(
-      'vendor08', 'outfit09'
-    );
-
-    // Sofás.
+    // SOFÁS
 
     if (z.kind === 'seat') {
 
       button(a, 'Beber', drink);
 
-    // REFRESH.
+    // REFRESH
 
     } else if (z.kind === 'vending') {
 
       ROOM08.vendorUI(a, beep);
 
-    // Tienda y guardarropa.
+    // TIENDA E INVENTARIO
 
     } else if (
 
@@ -784,113 +815,183 @@
         beep
       );
 
-    // Futbolín libre.
+    // FUTBOLÍN
 
     } else if (z.kind === 'football') {
 
-      const select = document.createElement('select');
-
-      select.id = 'rodSelect';
+      const sel = document.createElement('select');
 
       for (let i = 0; i < 6; i++) {
 
-        select.add(
-
+        sel.add(
           new Option('Barra ' + (i + 1), i)
         );
       }
 
-      a.append(select);
+      a.append(sel);
 
-      const x = slider(
+      function slider(label, min, max) {
 
-        a, 'Desplazar', -.18, .18, 0,
+        const l = document.createElement('label');
 
-        v => LIFE.setRod(
+        const r = document.createElement('input');
 
-          +select.value,
+        l.textContent = label;
 
-          v,
+        r.type = 'range';
 
-          LIFE.getRod(+select.value).angle
-        )
+        r.min = min;
+
+        r.max = max;
+
+        r.step = .01;
+
+        l.append(r);
+
+        a.append(l);
+
+        return r;
+      }
+
+      const slide = slider(
+        'Desplazar', -.18, .18
       );
 
-      const y = slider(
-
-        a, 'Girar', -3.14, 3.14, 0,
-
-        v => LIFE.setRod(
-
-          +select.value,
-
-          LIFE.getRod(+select.value).slide,
-
-          v
-        )
+      const angle = slider(
+        'Girar', -3.14, 3.14
       );
 
-      x.id = 'rodSlide';
-      y.id = 'rodAngle';
+      const sync = () => {
 
-      select.onchange = () => {
+        const r = LIFE.getRod(+sel.value);
 
-        const r = LIFE.getRod(
-          +select.value
-        );
+        slide.value = r.slide;
 
-        x.value = r.slide;
-
-        y.value = clamp(
-          r.angle, -3.14, 3.14
+        angle.value = clamp(
+          r.angle,
+          -3.14, 3.14
         );
       };
 
-      select.onchange();
+      sel.onchange = sync;
 
-      button(a, 'Girar rápido', () => {
+      slide.oninput = () => LIFE.setRod(
 
-        const i = +select.value;
-        const r = LIFE.getRod(i);
+        +sel.value,
 
-        LIFE.setRod(
+        +slide.value,
 
-          i,
+        LIFE.getRod(+sel.value).angle
+      );
 
-          r.slide,
+      angle.oninput = () => LIFE.setRod(
 
-          r.angle + Math.PI
-        );
+        +sel.value,
 
-        select.onchange();
-      });
+        +slide.value,
 
-    // Billar libre.
-
-    } else {
-
-      let angle = 0;
-
-      slider(
-
-        a, 'Dirección', -3.14, 3.14, 0,
-
-        v => angle = v
+        +angle.value
       );
 
       button(
 
-        a, 'Golpear',
+        a,
 
-        () => LIFE.strike(angle)
+        'Girar rápido',
+
+        () => {
+
+          LIFE.setRod(
+
+            +sel.value,
+
+            +slide.value,
+
+            LIFE.getRod(+sel.value).angle +
+
+              Math.PI
+          );
+
+          sync();
+        }
+      );
+
+      sync();
+
+    // BILLAR
+
+    } else if (z.kind === 'pool') {
+
+      const r = document.createElement('input');
+
+      r.type = 'range';
+
+      r.min = -3.14;
+
+      r.max = 3.14;
+
+      r.step = .01;
+
+      r.value = 0;
+
+      a.append(r);
+
+      button(
+        a,
+        'Golpear',
+        () => LIFE.strike(+r.value)
       );
     }
 
     refresh();
   }
 
+  // SALIR DE UNA INSTALACIÓN
+
+  function leave() {
+
+    if (playing) {
+
+      stopGame();
+
+      return;
+    }
+
+    if (menus()) {
+
+      closeMenus();
+
+      refresh();
+
+      return;
+    }
+
+    if (activity || active) {
+
+      panel.hidden = true;
+
+      activity = null;
+
+      active = null;
+
+      mode = returnMode;
+
+      clear();
+
+      refresh();
+
+    } else if (free()) {
+
+      $('settings').hidden = false;
+
+      clear();
+
+      refresh();
+    }
+  }
+
   // ==========================================
-  // CONSUMIR BEBIDA
+  // CONSUMIR BEBIDA Y EXPERIENCIA
   // ==========================================
 
   function drink() {
@@ -902,11 +1003,8 @@
       secret.isHeld() ||
 
       (
-
         !exploring() &&
-
         activity?.kind !== 'seat'
-
       )
 
     ) return;
@@ -916,220 +1014,629 @@
     if (!d) {
 
       ROOM08.toast(
-        'Compra una bebida en la expendedora'
+        'Compra una bebida en REFRESH'
       );
 
       return;
     }
 
-    const can = hand.querySelector('.can');
-
-    can.textContent = '101 ' + d.label;
-
-    can.style.background =
-
-      `linear-gradient(
-        90deg,
-        #0007,
-        transparent 35%,
-        #fff4 50%,
-        #0005
-      ),${d.color}`;
-
     sipColor = d.color;
 
     drinkTime = 2.2;
 
-    hand.hidden = false;
-
-    hand.classList.remove('sip');
-
-    void hand.offsetWidth;
-
-    hand.classList.add('sip');
+    PROGRESS10.add(25, 'bebida');
 
     beep(260);
   }
 
   ROOM08.drinkButton.onclick = drink;
 
-  function exitZone() {
-
-    if (!activity) return;
-
-    activity = null;
-
-    panel.hidden = true;
-    hand.hidden = true;
-
-    drinkTime = 0;
-
-    mode = returnMode;
-
-    clearKeys();
-
-    refresh();
-  }
-
-  $('zoneExit').onclick = exitZone;
+  $('zoneExit').onclick = leave;
 
   // ==========================================
-  // ENTRAR Y SALIR DE MÁQUINAS
+  // PERSPECTIVAS
   // ==========================================
 
-  function focus(m) {
+  function changeView() {
 
-    if (!m || !free()) return;
-
-    hand.hidden = true;
-    drinkTime = 0;
+    if (!free()) return;
 
     closeMenus();
+
     unlock();
-    clearKeys();
 
-    returnMode = mode;
+    clear();
 
-    active = m;
-    mode = 'focus';
+    if (secret.isHeld() || mode === 'orbit') {
 
-    screen(m);
+      mode = 'walk';
 
-    refresh();
+      perspective = 'first';
 
-    beep();
-  }
+    } else if (perspective === 'first') {
 
-  function navigate(n) {
+      perspective = 'third';
 
-    if (!spec() || playing) return;
+    } else {
 
-    active.index = (
-
-      active.index +
-
-      n +
-
-      active.games.length
-
-    ) % active.games.length;
-
-    screen(active);
+      mode = 'orbit';
+    }
 
     refresh();
-
-    beep(330);
   }
 
-  function leave() {
+  // ==========================================
+  // SELECCIÓN TRIDIMENSIONAL
+  // ==========================================
 
-    if (!active) return;
+  function pick(x, y) {
 
-    if (playing) {
+    const d = ray(
+      eye, target, fov,
+      canvas, x, y
+    );
 
-      stopGame();
+    let limit = mode === 'orbit'
+
+      ? Infinity
+
+      : 4.2 + (
+
+        third
+
+          ? Math.hypot(...sub(eye, walk.pos))
+
+          : 0
+      );
+
+    let best = null;
+
+    function test(o, lo, hi) {
+
+      const p = inverse(eye, o);
+
+      const v = sub(
+
+        inverse(add(eye, d), o),
+
+        p
+      );
+
+      const t = hitBox(p, v, lo, hi);
+
+      if (t < limit) {
+
+        limit = t;
+
+        best = o;
+      }
+    }
+
+    for (const m of machines) {
+
+      test(m, ...bounds(m));
+    }
+
+    for (const z of zones) {
+
+      if (z === CLUB10.door) {
+
+        test(
+          z,
+          [-.90, 0, -.16],
+          [.90, 2.7, .28]
+        );
+
+      } else if (
+
+        z.kind === 'vending' ||
+
+        z.kind === 'shop'
+
+      ) {
+
+        test(
+          z,
+          [-.87, 0, -.48],
+          [.87, 2.55, .77]
+        );
+
+      } else if (z.kind === 'seat') {
+
+        test(
+          z,
+          [-1.6, 0, -.7],
+          [1.6, 1.45, .7]
+        );
+
+      } else {
+
+        test(
+          z,
+          [-.85, 0, -1.3],
+          [.85, 1.45, 1.3]
+        );
+      }
+    }
+
+    if (mode === 'walk' && !third) {
+
+      const q = secret.pick(
+        eye,
+        d,
+        limit
+      );
+
+      if (q) {
+
+        best = q.o;
+
+        limit = q.t;
+      }
+    }
+
+    if (!best) return null;
+
+    if (
+
+      third &&
+
+      Math.hypot(
+
+        ...sub(
+          add(eye, mul(d, limit)),
+          walk.pos
+        )
+
+      ) > 4.2
+
+    ) return null;
+
+    // EVITAR INTERACCIONES A TRAVÉS DE MUEBLES
+
+    for (const f of furniture) {
+
+      if (
+
+        best.id &&
+
+        Number.isFinite(best.x) &&
+
+        Math.hypot(
+          f.x - best.x,
+          f.z - best.z
+        ) < .1
+
+      ) continue;
+
+      if (
+
+        hitBox(
+
+          eye, d,
+
+          [
+            f.x - f.w / 2,
+            0,
+            f.z - f.d / 2
+          ],
+
+          [
+            f.x + f.w / 2,
+            f.h || 1.45,
+            f.z + f.d / 2
+          ]
+
+        ) < limit - .08
+
+      ) return null;
+    }
+
+    return best;
+  }
+
+  const aimed = () => pick(
+
+    canvas.clientWidth / 2,
+
+    canvas.clientHeight / 2
+  );
+
+  function activate(o) {
+
+    if (!o || !free() || menus()) return;
+
+    if (secret.interact(o)) {
+
+      perspective = 'first';
+
+      refresh();
+
+      beep();
+
       return;
     }
 
-    const m = active;
+    if (zones.includes(o)) {
 
-    active = null;
+      enterZone(o);
 
-    mode = returnMode;
+    } else if (machines.includes(o)) {
 
-    clearKeys();
+      focus(o);
+    }
+  }
 
-    screen(m);
+  function interact() {
 
-    refresh();
+    if (free() && !menus()) {
+
+      activate(aimed());
+    }
   }
 
   // ==========================================
-  // JOYSTICK ANALÓGICO DEL SALÓN
+  // LANZAMIENTO DEL PAPEL
   // ==========================================
 
-  const joyBox = $('joystick');
+  function startAim(source) {
+
+    if (
+
+      !exploring() ||
+
+      !secret.isHeld() ||
+
+      aiming
+
+    ) return false;
+
+    aiming = true;
+
+    aimSource = source;
+
+    secret.launch.classList.add('aiming');
+
+    return true;
+  }
+
+  function finishAim() {
+
+    if (!aiming) return;
+
+    cancelAim();
+
+    if (exploring()) {
+
+      secret.throwBall(
+        eye,
+        direction()
+      );
+    }
+  }
+
+  secret.launch.onpointerdown = e => {
+
+    if (startAim('pointer')) {
+
+      e.preventDefault();
+
+      aimPointer = e.pointerId;
+
+      secret.launch.setPointerCapture(
+        e.pointerId
+      );
+    }
+  };
+
+  secret.launch.onpointerup = e => {
+
+    if (e.pointerId === aimPointer) {
+
+      finishAim();
+    }
+  };
+
+  secret.launch.onpointercancel = cancelAim;
+
+  secret.launch.onlostpointercapture = cancelAim;
+
+  // ==========================================
+  // BOTONES FÍSICOS DE RECREATIVAS
+  // ==========================================
+
+  function physical(x, y) {
+
+    if (!active?.buttons) return;
+
+    const d = ray(
+      eye, target, fov,
+      canvas, x, y
+    );
+
+    const o = inverse(eye, active);
+
+    const v = sub(
+
+      inverse(add(eye, d), active),
+
+      o
+    );
+
+    let best = Infinity;
+
+    let act;
+
+    for (const [a, c, k] of active.buttons) {
+
+      const t = hitBox(
+
+        o, v,
+
+        [a - .085, 1.36, .68],
+
+        [a + .085, 1.55, .90]
+      );
+
+      if (t < best) {
+
+        best = t;
+
+        act = k;
+      }
+    }
+
+    if (act === 'prev') navigate(-1);
+
+    if (act === 'next') navigate(1);
+
+    if (act === 'start') startGame();
+
+    if (act === 'back') leave();
+  }
+
+  // ==========================================
+  // CONTROLES DE CÁMARA
+  // ==========================================
+
+  let drag = null;
+
+  function lookDelta(dx, dy) {
+
+    const s = +$('sensitivity').value;
+
+    walk.yaw += dx * .003 * s;
+
+    walk.pitch = clamp(
+
+      walk.pitch - dy * .003 * s,
+
+      -1.15,
+
+      1.15
+    );
+  }
+
+  canvas.onpointerdown = e => {
+
+    if (
+      mode === 'cinema' ||
+      CLUB10.isOpen()
+    ) return;
+
+    if (menus()) {
+
+      closeMenus();
+
+      refresh();
+
+      return;
+    }
+
+    if (document.pointerLockElement === canvas) {
+
+      interact();
+
+      return;
+    }
+
+    canvas.setPointerCapture(e.pointerId);
+
+    drag = {
+
+      id: e.pointerId,
+
+      x: e.clientX,
+
+      y: e.clientY,
+
+      m: 0
+    };
+  };
+
+  canvas.onpointermove = e => {
+
+    if (drag?.id !== e.pointerId) return;
+
+    const dx = e.clientX - drag.x;
+
+    const dy = e.clientY - drag.y;
+
+    drag.m += Math.abs(dx) + Math.abs(dy);
+
+    drag.x = e.clientX;
+
+    drag.y = e.clientY;
+
+    if (mode === 'walk') {
+
+      lookDelta(dx, dy);
+
+    } else if (mode === 'orbit') {
+
+      orbit.yaw -= dx * .004;
+
+      orbit.pitch = clamp(
+
+        orbit.pitch + dy * .003,
+
+        .13, .37
+      );
+
+    } else if (activity?.kind === 'seat') {
+
+      seatYaw = clamp(
+
+        seatYaw + dx * .004,
+
+        -1.1, 1.1
+      );
+    }
+  };
+
+  canvas.onpointerup = e => {
+
+    if (drag?.id !== e.pointerId) return;
+
+    if (drag.m < 9) {
+
+      if (mode === 'focus') {
+
+        physical(e.clientX, e.clientY);
+
+      } else {
+
+        activate(
+          pick(e.clientX, e.clientY)
+        );
+      }
+    }
+
+    drag = null;
+  };
+
+  canvas.onpointercancel =
+    canvas.onlostpointercapture =
+      () => drag = null;
+
+  canvas.addEventListener('wheel', e => {
+
+    e.preventDefault();
+
+    if (mode === 'orbit') {
+
+      orbit.radius = clamp(
+
+        orbit.radius + e.deltaY * .008,
+
+        5.8,
+
+        9.3
+      );
+    }
+
+  }, { passive: false });
+
+  document.addEventListener('mousemove', e => {
+
+    if (
+
+      document.pointerLockElement === canvas &&
+
+      exploring()
+
+    ) {
+
+      lookDelta(
+        e.movementX,
+        e.movementY
+      );
+    }
+  });
+
+  document.addEventListener(
+    'pointerlockchange',
+    clear
+  );
+
+  // ==========================================
+  // JOYSTICK DEL SALÓN
+  // ==========================================
+
+  const pad = $('joystick');
 
   function joystick(e) {
 
-    const r = joyBox.getBoundingClientRect();
+    const r = pad.getBoundingClientRect();
 
-    let x =
+    const x =
 
       (e.clientX - r.left - r.width / 2) /
 
       (r.width * .34);
 
-    let y =
+    const y =
 
       (e.clientY - r.top - r.height / 2) /
 
       (r.height * .34);
 
-    const d = Math.hypot(x, y);
+    const n = Math.max(
+      1, Math.hypot(x, y)
+    );
 
-    const s = Math.max(1, d);
-
-    x /= s;
-    y /= s;
-
-    joy = d < .12 ? [0, 0] : [x, y];
+    joy = [x / n, y / n];
 
     $('stick').style.transform =
 
       `translate(
-        calc(-50% + ${x * r.width * .34}px),
-        calc(-50% + ${y * r.height * .34}px)
+        calc(-50% + ${joy[0] * 34}px),
+        calc(-50% + ${joy[1] * 34}px)
       )`;
   }
 
-  joyBox.onpointerdown = e => {
+  pad.onpointerdown = e => {
 
-    if (joyId !== null) return;
-
-    e.preventDefault();
-
-    joyId = e.pointerId;
-
-    joyBox.setPointerCapture(e.pointerId);
+    pad.setPointerCapture(e.pointerId);
 
     joystick(e);
   };
 
-  joyBox.onpointermove = e => {
+  pad.onpointermove = e => {
 
-    if (e.pointerId === joyId) {
+    if (pad.hasPointerCapture(e.pointerId)) {
 
       joystick(e);
     }
   };
 
-  for (const ev of [
+  for (const name of [
 
     'pointerup',
+
     'pointercancel',
+
     'lostpointercapture'
 
   ]) {
 
-    joyBox.addEventListener(ev, e => {
+    pad.addEventListener(name, () => {
 
-      if (e.pointerId === joyId) {
+      joy = [0, 0];
 
-        joyId = null;
-        joy = [0, 0];
-
-        $('stick').style.transform =
-          'translate(-50%, -50%)';
-      }
+      $('stick').style.transform =
+        'translate(-50%,-50%)';
     });
   }
 
   // ==========================================
-  // CONTROLES DE FUTUROS VIDEOJUEGOS
+  // FUTUROS VIDEOJUEGOS
+  // GAME101.register
   // ==========================================
 
-  function bindKey(b, key) {
+  const play = $('playScreen');
+
+  function bind(b, key) {
 
     b.onpointerdown = e => {
 
@@ -1137,37 +1644,25 @@
 
       b.setPointerCapture(e.pointerId);
 
-      held.set(e.pointerId, { key, b });
+      held.set(e.pointerId, key);
 
       pulse.add(key);
-
-      b.classList.add('pressed');
     };
 
     for (const ev of [
 
       'pointerup',
+
       'pointercancel',
+
       'lostpointercapture'
 
     ]) {
 
-      b.addEventListener(ev, e => {
-
-        if (held.get(e.pointerId)?.b !== b) {
-
-          return;
-        }
-
-        held.delete(e.pointerId);
-
-        if (![...held.values()].some(
-          v => v.b === b
-        )) {
-
-          b.classList.remove('pressed');
-        }
-      });
+      b.addEventListener(
+        ev,
+        e => held.delete(e.pointerId)
+      );
     }
   }
 
@@ -1177,144 +1672,60 @@
 
     const p = $('pads');
 
-    const split = [
+    p.replaceChildren();
+
+    p.hidden = [
 
       'horizontal',
-      'vertical'
+
+      'vertical',
+
+      'direct'
 
     ].includes(s.touch);
 
-    p.replaceChildren();
-
-    p.hidden =
-      split || s.touch === 'direct';
-
-    p.style.setProperty(
-      '--players', s.players
-    );
-
-    overlay.replaceChildren();
-
-    overlay.hidden = !split;
-
-    overlay.className = s.touch;
+    if (p.hidden) return;
 
     for (let i = 0; i < s.players; i++) {
 
-      if (split) {
+      const a = document.createElement('div');
 
-        const b = document.createElement('div');
+      a.className = 'playerPad';
 
-        b.className = 'touchPlayer';
+      a.textContent = 'P' + (i + 1);
 
-        b.style.setProperty('--pc', colors[i]);
+      p.append(a);
 
-        b.innerHTML = `
+      for (
 
-          <span>
-            P${i + 1}
-            ${s.touch === 'horizontal' ? '◀' : '▲'}
-          </span>
+        const j of s.touch === 'one'
 
-          <span>
-            ${s.touch === 'horizontal' ? '▶' : '▼'}
-            P${i + 1}
-          </span>
+          ? [2]
 
-        `;
+          : [0, 1, 2, 3]
 
-        overlay.append(b);
+      ) {
 
-      } else if (!p.hidden) {
+        bind(
 
-        const b = document.createElement('div');
+          button(
 
-        b.className = 'playerPad';
+            a,
 
-        b.style.setProperty('--pc', colors[i]);
+            s.touch === 'one'
 
-        const l = document.createElement('small');
+              ? 'Pulsar'
 
-        l.textContent = 'PLAYER ' + (i + 1);
+              : ['◀', '▶', '▲', '▼'][j],
 
-        b.append(l);
+            () => {}
+          ),
 
-        if (s.touch === 'one') {
-
-          const key = button(
-
-            b, 'PULSAR', () => {}
-
-          );
-
-          key.className = 'tapKey';
-
-          bindKey(key, K[i][2]);
-
-        } else {
-
-          const pad = document.createElement('div');
-
-          pad.className = 'pad';
-
-          ['left', 'right', 'up', 'down']
-
-            .forEach((cl, j) => {
-
-              const key = button(
-
-                pad,
-
-                ['◀', '▶', '▲', '▼'][j],
-
-                () => {}
-
-              );
-
-              key.className = cl;
-
-              key.setAttribute(
-                'aria-label', cl
-              );
-
-              bindKey(key, K[i][j]);
-            });
-
-          b.append(pad);
-        }
-
-        p.append(b);
+          K[i][j]
+        );
       }
     }
-
-    resizeStage();
   }
-
-  function resizeStage() {
-
-    if ($('gameUI').hidden || cabinet) {
-
-      return;
-    }
-
-    const r = stage.getBoundingClientRect();
-
-    const w = Math.max(
-
-      1,
-
-      Math.min(r.width, r.height * 16 / 9)
-    );
-
-    play.style.width =
-      overlay.style.width = w + 'px';
-
-    play.style.height =
-      overlay.style.height = w * 9 / 16 + 'px';
-  }
-
-  new ResizeObserver(resizeStage)
-    .observe(stage);
 
   function gameTouch(e) {
 
@@ -1343,10 +1754,10 @@
       if (e.type === 'pointerdown') {
 
         s.tap(
-          playing, x * 640, y * 360
+          playing,
+          x * 640,
+          y * 360
         );
-
-        beep(440);
       }
 
       return;
@@ -1355,36 +1766,30 @@
     if (![
 
       'horizontal',
+
       'vertical'
 
     ].includes(s.touch)) return;
 
     const i = Math.floor(x * s.players);
 
-    const local = x * s.players - i;
+    const j = s.touch === 'horizontal'
 
-    const key = s.touch === 'horizontal'
+      ? (x * s.players - i < .5 ? 0 : 1)
 
-      ? K[i][local < .5 ? 0 : 1]
+      : (y < .5 ? 2 : 3);
 
-      : K[i][y < .5 ? 2 : 3];
+    const key = K[i][j];
 
-    if (held.get(e.pointerId)?.key !== key) {
+    if (held.get(e.pointerId) !== key) {
 
       pulse.add(key);
     }
 
-    held.set(
-
-      e.pointerId,
-
-      { key, b: play }
-    );
+    held.set(e.pointerId, key);
   }
 
   play.onpointerdown = e => {
-
-    e.preventDefault();
 
     play.setPointerCapture(e.pointerId);
 
@@ -1402,7 +1807,9 @@
   for (const ev of [
 
     'pointerup',
+
     'pointercancel',
+
     'lostpointercapture'
 
   ]) {
@@ -1415,1044 +1822,107 @@
     );
   }
 
-  function setCabinet(v) {
+  // INICIAR PARTIDA
 
-    cabinet = v;
+  function startGame() {
 
-    $('gameUI').classList.toggle(
-      'cabinet', v
-    );
+    const s = spec();
 
-    $('gameView').textContent =
-      v ? 'Ampliar' : 'Vista máquina';
-
-    clearKeys();
-
-    if (!v) {
-
-      requestAnimationFrame(resizeStage);
-    }
-  }
-
-  // ==========================================
-  // INICIAR FUTUROS JUEGOS
-  // ==========================================
-
-  function start() {
-
-    if (!spec()) return;
-
-    // Cobro único de la partida.
-
-    if (!ROOM08.pay()) return;
-
-    let next;
+    if (!s || !ROOM08.pay()) return;
 
     try {
 
-      next = spec().create();
+      const next = s.create();
 
       if (!next || typeof next !== 'object') {
 
         throw Error('Estado inválido');
       }
 
+      playing = next;
+
     } catch (e) {
 
       ROOM08.refund();
 
       ROOM08.toast(
-        'No se pudo iniciar el juego'
+        'No se pudo iniciar'
       );
-
-      console.error(e);
 
       return;
     }
 
-    closeMenus();
-    unlock();
-    clearKeys();
+    clear();
 
-    playing = next;
+    rewarded = false;
 
-    $('gameUI').hidden = false;
+    mode = 'game';
 
-    setCabinet(false);
+    cabinet = false;
 
-    $('gameTitle').textContent =
-      spec().title;
+    $('gameUI').classList.remove('cabinet');
 
-    $('restart').textContent =
-      'Reiniciar · 1 €';
+    $('gameTitle').textContent = s.title;
 
-    $('gameHelp').textContent =
-      spec().help;
+    $('gameHelp').textContent = s.help || '';
 
     $('gameView').hidden =
 
-      spec().touch === 'direct' ||
-
       matchMedia('(pointer:coarse)').matches ||
 
-      innerWidth < 850;
+      s.touch === 'direct';
 
     makePads();
 
-    spec().draw(
-      play.getContext('2d'), playing
-    );
-
     refresh();
-
-    beep(680);
   }
 
   function stopGame() {
 
     playing = null;
 
-    setCabinet(false);
+    cabinet = false;
 
-    $('gameUI').hidden = true;
+    mode = 'focus';
+
+    $('gameUI').classList.remove('cabinet');
+
+    clear();
 
     screen(active);
 
     refresh();
   }
 
-  // ==========================================
-  // SELECCIÓN TRIDIMENSIONAL
-  // ==========================================
+  $('gameView').onclick = () => {
 
-  function bounds(m) {
+    cabinet = !cabinet;
 
-    return [
-
-      [
-        -m.w / 2,
-        0,
-        m.kind ? -1.35 : -.65
-      ],
-
-      [
-        m.w / 2,
-        m.kind ? 2.65 : 3.14,
-        m.kind ? 1.5 : 1
-      ]
-
-    ];
-  }
-
-  function pick(x, y, limit = Infinity) {
-
-    const d = ray(
-
-      eye, target, fov,
-
-      canvas, x, y
+    $('gameUI').classList.toggle(
+      'cabinet',
+      cabinet
     );
 
-    if (mode === 'walk' && thirdRender) {
-
-      limit += Math.hypot(
-        ...sub(eye, walk.pos)
-      );
-    }
-
-    let best = null;
-
-    // Estaciones.
-
-    for (const m of machines) {
-
-      const o = inverse(eye, m);
-
-      const v = sub(
-
-        inverse(add(eye, d), m),
-
-        o
-      );
-
-      const t = hitBox(
-
-        o, v, ...bounds(m)
-      );
-
-      if (t < limit) {
-
-        limit = t;
-        best = m;
-      }
-    }
-
-    // Instalaciones y tiendas.
-
-    for (const z of [
-
-      ...LIFE.zones,
-
-      ROOM08.vending,
-
-      AVATAR09.shop
-
-    ]) {
-
-      const o = inverse(eye, z);
-
-      const v = sub(
-
-        inverse(add(eye, d), z),
-
-        o
-      );
-
-      const t = z.kind === 'shop'
-
-        ? hitBox(
-
-            o, v,
-
-            [-.87, 0, -.45],
-
-            [.87, 2.50, .77]
-          )
-
-        : z.kind === 'vending'
-
-          ? hitBox(
-
-              o, v,
-
-              [-.79, 0, -.45],
-
-              [.79, 2.55, .70]
-            )
-
-          : hitBox(
-
-              o, v,
-
-              z.kind === 'seat'
-
-                ? [-1.6, 0, -.7]
-
-                : [-.8, 0, -1.25],
-
-              z.kind === 'seat'
-
-                ? [1.6, 1.4, .7]
-
-                : [.8, 1.45, 1.25]
-            );
-
-      if (t < limit) {
-
-        limit = t;
-        best = z;
-      }
-    }
-
-    // Interacciones especiales.
-
-    if (mode === 'walk' && !thirdRender) {
-
-      const q = secret.pick(
-
-        eye, d, limit
-      );
-
-      if (q) {
-
-        best = q.o;
-        limit = q.t;
-      }
-    }
-
-    if (!best) return null;
-
-    // Limitar alcance en tercera persona.
-
-    if (
-
-      mode === 'walk' &&
-
-      thirdRender &&
-
-      Math.hypot(
-
-        ...sub(
-
-          add(eye, mul(d, limit)),
-
-          walk.pos
-        )
-
-      ) > 4.2
-
-    ) return null;
-
-    // Impedir seleccionar a través de muebles.
-
-    for (const f of furniture) {
-
-      if (
-
-        best.id &&
-
-        Number.isFinite(best.x) &&
-
-        Math.hypot(
-
-          f.x - best.x,
-
-          f.z - best.z
-
-        ) < .1
-
-      ) continue;
-
-      const t = hitBox(
-
-        eye, d,
-
-        [
-
-          f.x - f.w / 2,
-
-          0,
-
-          f.z - f.d / 2
-
-        ],
-
-        [
-
-          f.x + f.w / 2,
-
-          f.h || 1.25,
-
-          f.z + f.d / 2
-
-        ]
-      );
-
-      if (t < limit - .08) {
-
-        return null;
-      }
-    }
-
-    return best;
-  }
-
-  function aimed() {
-
-    return pick(
-
-      canvas.clientWidth / 2,
-
-      canvas.clientHeight / 2,
-
-      mode === 'walk' ? 4.2 : Infinity
-    );
-  }
-
-  function activate(o) {
-
-    if (!o || !free()) return;
-
-    if (secret.interact(o)) {
-
-      beep(360);
-
-      refresh();
-
-      return;
-    }
-
-    if (o.id) {
-
-      enterZone(o);
-
-    } else {
-
-      focus(o);
-    }
-  }
-
-  function interact() {
-
-    if (free() && !menuOpen && !dirOpen) {
-
-      activate(aimed());
-    }
-  }
-
-  // ==========================================
-  // LANZAMIENTO DE PAPEL
-  // ==========================================
-
-  function launch() {
-
-    if (
-
-      exploring() &&
-
-      secret.throwBall(eye, viewDir())
-
-    ) {
-
-      beep(180);
-
-      refresh();
-    }
-  }
-
-  function cancelAim() {
-
-    aiming = false;
-    aimPointer = null;
-    aimSource = null;
-    aimPoints = null;
-
-    secret.launch.classList.remove('aiming');
-
-    ROOM08.trajectory(null);
-  }
-
-  function beginAim(source) {
-
-    if (!exploring() || !secret.isHeld()) {
-
-      return false;
-    }
-
-    aiming = true;
-
-    aimSource = source;
-
-    aimClock = 1;
-
-    secret.launch.classList.add('aiming');
-
-    return true;
-  }
-
-  function finishAim() {
-
-    if (!aiming) return;
-
-    cancelAim();
-
-    launch();
-  }
-
-  secret.launch.onpointerdown = e => {
-
-    if (
-
-      e.button !== 0 ||
-
-      aiming ||
-
-      !beginAim('pointer')
-
-    ) return;
-
-    e.preventDefault();
-
-    aimPointer = e.pointerId;
-
-    secret.launch.setPointerCapture(
-      e.pointerId
-    );
+    clear();
   };
 
-  secret.launch.onpointerup = e => {
+  $('exitGame').onclick = stopGame;
 
-    if (aimPointer === e.pointerId) {
+  $('restart').onclick = startGame;
 
-      e.preventDefault();
+  $('prev').onclick = () => navigate(-1);
 
-      finishAim();
-    }
-  };
+  $('next').onclick = () => navigate(1);
 
-  for (const ev of [
-
-    'pointercancel',
-
-    'lostpointercapture'
-
-  ]) {
-
-    secret.launch.addEventListener(ev, e => {
-
-      if (aimPointer === e.pointerId) {
-
-        cancelAim();
-      }
-    });
-  }
-
-  secret.launch.onclick = e => {
-
-    if (e.detail === 0 && !aiming) {
-
-      launch();
-    }
-  };
+  $('start').onclick = startGame;
 
   // ==========================================
-  // BOTONES FÍSICOS
-  // ==========================================
-
-  function physical(x, y) {
-
-    if (!active?.buttons) return;
-
-    const d = ray(
-
-      eye, target, fov,
-
-      canvas, x, y
-    );
-
-    const o = inverse(eye, active);
-
-    const v = sub(
-
-      inverse(add(eye, d), active),
-
-      o
-    );
-
-    let best = Infinity;
-
-    let act;
-
-    for (const [a, c, k] of active.buttons) {
-
-      const t = hitBox(
-
-        o, v,
-
-        [a - .12, 1.37, .64],
-
-        [a + .12, 1.57, .94]
-      );
-
-      if (t < best) {
-
-        best = t;
-        act = k;
-      }
-    }
-
-    if (act === 'prev') navigate(-1);
-
-    if (act === 'next') navigate(1);
-
-    if (act === 'start') start();
-
-    if (act === 'back') leave();
-  }
-
-  // ==========================================
-  // COLISIONES DEL JUGADOR
-  // ==========================================
-
-  function canWalk(p) {
-
-    // Paredes.
-
-    if (
-
-      Math.abs(p[0]) > 8.35 ||
-
-      Math.abs(p[2]) > 8.35
-
-    ) return false;
-
-    // Mobiliario.
-
-    if (furniture.some(f =>
-
-      Math.abs(p[0] - f.x) < f.w / 2 + .24 &&
-
-      Math.abs(p[2] - f.z) < f.d / 2 + .24
-
-    )) return false;
-
-    // Máquinas.
-
-    return !machines.some(m => {
-
-      const q = inverse(p, m);
-
-      const [a, b] = bounds(m);
-
-      return (
-
-        Math.abs(q[0]) < m.w / 2 + .24 &&
-
-        q[2] > a[2] - .24 &&
-
-        q[2] < b[2] + .24
-
-      );
-    });
-  }
-
-  // ==========================================
-  // NUEVO SISTEMA DE PERSPECTIVAS
-  // ==========================================
-
-  function changeView() {
-
-    if (!free()) return;
-
-    closeMenus();
-    unlock();
-    clearKeys();
-
-    // Mantener precisión en el lanzamiento.
-
-    if (secret.isHeld()) {
-
-      mode = 'walk';
-
-      perspective = 'first';
-
-      ROOM08.toast(
-        'Papel: cámara en primera persona'
-      );
-
-    } else if (mode === 'orbit') {
-
-      mode = 'walk';
-
-      perspective = 'first';
-
-    } else if (perspective === 'first') {
-
-      perspective = 'third';
-
-    } else {
-
-      mode = 'orbit';
-
-      perspective = 'first';
-    }
-
-    refresh();
-  }
-
-  function lookDelta(dx, dy) {
-
-    const s = +$('sensitivity').value;
-
-    walk.yaw += dx * .003 * s;
-
-    walk.pitch = clamp(
-
-      walk.pitch - dy * .003 * s,
-
-      -1.15, 1.15
-    );
-  }
-
-  // ==========================================
-  // RATÓN Y PANTALLA TÁCTIL
-  // ==========================================
-
-  canvas.onpointerdown = e => {
-
-    if (mode === 'cinema') return;
-
-    if (document.pointerLockElement === canvas) {
-
-      if (e.button === 0) {
-
-        interact();
-      }
-
-      return;
-    }
-
-    if (menuOpen || dirOpen) {
-
-      closeMenus();
-
-      refresh();
-
-      return;
-    }
-
-    if (e.button !== 0) return;
-
-    canvas.setPointerCapture(e.pointerId);
-
-    pointers.set(e.pointerId, {
-
-      x: e.clientX,
-
-      y: e.clientY
-
-    });
-
-    if (pointers.size === 1) {
-
-      gesture = {
-
-        total: 0,
-
-        pinch: false
-
-      };
-
-      // Selección de barras del futbolín.
-
-      if (activity?.kind === 'football') {
-
-        const d = ray(
-
-          eye, target, fov,
-
-          canvas,
-
-          e.clientX, e.clientY
-        );
-
-        const t = (1.34 - eye[1]) / d[1];
-
-        if (t > 0 && Number.isFinite(t)) {
-
-          const q = inverse(
-
-            add(eye, mul(d, t)),
-
-            activity
-          );
-
-          const i = Math.round(
-            (q[2] + .87) / .35
-          );
-
-          if (
-
-            i >= 0 && i < 6 &&
-
-            Math.abs(q[0]) < 1.2 &&
-
-            Math.abs(
-
-              q[2] - (-.87 + i * .35)
-
-            ) < .16
-
-          ) {
-
-            gesture.rod = i;
-
-            $('rodSelect').value = i;
-
-            $('rodSelect').onchange();
-          }
-        }
-      }
-
-    } else if (gesture) {
-
-      gesture.pinch = true;
-    }
-  };
-
-  canvas.onpointermove = e => {
-
-    if (mode === 'cinema') return;
-
-    const p = pointers.get(e.pointerId);
-
-    if (!p || !gesture) {
-
-      if (
-
-        e.pointerType === 'mouse' &&
-
-        free() &&
-
-        !menuOpen &&
-
-        !dirOpen &&
-
-        document.pointerLockElement !== canvas
-
-      ) {
-
-        canvas.style.cursor =
-
-          pick(
-
-            e.clientX,
-
-            e.clientY,
-
-            mode === 'walk' ? 4.2 : Infinity
-
-          ) ? 'pointer' : 'default';
-      }
-
-      return;
-    }
-
-    const dx = e.clientX - p.x;
-    const dy = e.clientY - p.y;
-
-    gesture.total +=
-
-      Math.abs(dx) + Math.abs(dy);
-
-    // Zoom táctil de cámara orbital.
-
-    if (
-
-      pointers.size === 2 &&
-
-      mode === 'orbit'
-
-    ) {
-
-      const q = [...pointers.entries()]
-
-        .find(([id]) => id !== e.pointerId)[1];
-
-      orbit.radius = clamp(
-
-        orbit.radius - (
-
-          Math.hypot(
-
-            e.clientX - q.x,
-
-            e.clientY - q.y
-
-          ) -
-
-          Math.hypot(
-
-            p.x - q.x,
-
-            p.y - q.y
-
-          )
-
-        ) * .025,
-
-        5.8, 9.3
-      );
-
-    } else if (
-
-      pointers.size === 1 &&
-
-      !gesture.pinch
-
-    ) {
-
-      if (mode === 'orbit') {
-
-        orbit.yaw -= dx * .004;
-
-        orbit.pitch = clamp(
-
-          orbit.pitch + dy * .003,
-
-          .13, .37
-        );
-
-      } else if (mode === 'walk') {
-
-        lookDelta(dx, dy);
-
-      } else if (
-
-        activity?.kind === 'football' &&
-
-        gesture.rod !== undefined
-
-      ) {
-
-        const i = gesture.rod;
-
-        const r = LIFE.getRod(i);
-
-        LIFE.setRod(
-
-          i,
-
-          r.slide + dx * .004,
-
-          r.angle - dy * .04
-        );
-
-        $('rodSelect').onchange();
-
-      } else if (activity?.kind === 'seat') {
-
-        seatYaw = clamp(
-
-          seatYaw + dx * .004,
-
-          -1.1, 1.1
-        );
-      }
-    }
-
-    p.x = e.clientX;
-
-    p.y = e.clientY;
-  };
-
-  function release(e, click) {
-
-    if (!pointers.has(e.pointerId)) {
-
-      return;
-    }
-
-    const valid =
-
-      click &&
-
-      pointers.size === 1 &&
-
-      gesture &&
-
-      !gesture.pinch &&
-
-      gesture.total < 9;
-
-    pointers.delete(e.pointerId);
-
-    if (!pointers.size) {
-
-      gesture = null;
-    }
-
-    if (
-
-      valid &&
-
-      !activity &&
-
-      mode !== 'cinema'
-
-    ) {
-
-      if (active && !playing) {
-
-        physical(e.clientX, e.clientY);
-
-      } else if (!active) {
-
-        activate(
-
-          pick(
-
-            e.clientX,
-
-            e.clientY,
-
-            mode === 'walk' ? 4.2 : Infinity
-          )
-        );
-      }
-    }
-  }
-
-  canvas.onpointerup = e =>
-    release(e, true);
-
-  canvas.onpointercancel = e =>
-    release(e, false);
-
-  canvas.addEventListener(
-
-    'lostpointercapture',
-
-    e => release(e, false)
-  );
-
-  canvas.addEventListener('wheel', e => {
-
-    e.preventDefault();
-
-    if (mode === 'orbit') {
-
-      orbit.radius = clamp(
-
-        orbit.radius + e.deltaY * .008,
-
-        5.8, 9.3
-      );
-    }
-
-  }, { passive: false });
-
-  // Captura del ratón.
-
-  document.addEventListener('mousemove', e => {
-
-    if (
-
-      document.pointerLockElement === canvas &&
-
-      exploring()
-
-    ) {
-
-      lookDelta(
-
-        e.movementX,
-
-        e.movementY
-      );
-    }
-  });
-
-  document.addEventListener(
-
-    'pointerlockchange',
-
-    () => {
-
-      clearKeys();
-
-      $('lock').textContent =
-
-        document.pointerLockElement === canvas
-
-          ? 'Soltar ratón'
-
-          : 'Capturar ratón';
-    }
-  );
-
-  // ==========================================
-  // TECLADO
+  // CONTROLES DE TECLADO
   // ==========================================
 
   window.addEventListener('keydown', e => {
 
-    if (mode === 'cinema') {
-
-      e.preventDefault();
-
-      return;
-    }
+    if (CLUB10.isOpen() || page101) return;
 
     if (
 
@@ -2462,31 +1932,31 @@
 
       e.metaKey ||
 
-      e.key === 'Tab' ||
-
-      ['INPUT', 'SELECT'].includes(
+      ['INPUT', 'SELECT', 'TEXTAREA'].includes(
         e.target.tagName
       )
 
     ) return;
 
-    // Mantener Espacio para apuntar.
+    const k = e.key.toLowerCase();
+
+    // APUNTAR CON EL PAPEL
 
     if (
 
-      e.key === ' ' &&
+      k === ' ' &&
 
-      exploring() &&
+      secret.isHeld() &&
 
-      secret.isHeld()
+      exploring()
 
     ) {
 
       e.preventDefault();
 
-      if (!e.repeat && !aiming) {
+      if (!e.repeat) {
 
-        beginAim('keyboard');
+        startAim('key');
       }
 
       return;
@@ -2496,241 +1966,122 @@
 
       e.target.tagName === 'BUTTON' &&
 
-      ['Enter', ' '].includes(e.key)
+      [' ', 'enter'].includes(k)
 
     ) return;
-
-    const k = e.key.toLowerCase();
 
     if ([
 
       ...K.flat(),
 
-      'enter',
-      'escape',
-      'v',
+      'shift',
+
       'e',
-      ' ',
-      'shift'
+
+      'v',
+
+      'escape',
+
+      'enter',
+
+      ' '
 
     ].includes(k)) {
 
       e.preventDefault();
     }
 
-    keyboard.add(k);
+    keys.add(k);
 
     if (e.repeat) return;
 
     if (k === 'escape') {
 
-      if (menuOpen || dirOpen) {
+      leave();
 
-        closeMenus();
-
-        clearKeys();
-
-        refresh();
-
-      } else if (activity) {
-
-        exitZone();
-
-      } else if (playing) {
-
-        stopGame();
-
-      } else if (active) {
-
-        leave();
-
-      } else if (
-
-        document.pointerLockElement !== canvas
-
-      ) {
-
-        menuOpen = true;
-
-        clearKeys();
-
-        refresh();
-      }
-
-    } else if (
-
-      k === 'enter' &&
-
-      active &&
-
-      (!playing || playing.end)
-
-    ) {
-
-      start();
-
-    } else if (k === 'v' && !active) {
+    } else if (k === 'v') {
 
       changeView();
 
-    } else if (k === 'e' && !active) {
+    } else if (k === 'e') {
 
       interact();
 
-    } else if (
+    } else if (mode === 'focus') {
 
-      active && !playing && k === 'arrowleft'
+      if (k === 'enter') startGame();
 
-    ) {
+      if (k === 'arrowleft') navigate(-1);
 
-      navigate(-1);
-
-    } else if (
-
-      active && !playing && k === 'arrowright'
-
-    ) {
-
-      navigate(1);
+      if (k === 'arrowright') navigate(1);
     }
   });
 
   window.addEventListener('keyup', e => {
 
-    keyboard.delete(
+    keys.delete(
       e.key.toLowerCase()
     );
 
     if (
-
       e.key === ' ' &&
-
-      aimSource === 'keyboard'
-
+      aimSource === 'key'
     ) {
-
-      e.preventDefault();
 
       finishAim();
     }
   });
 
-  window.addEventListener('blur', clearKeys);
+  window.addEventListener('blur', clear);
 
   document.addEventListener(
-
     'visibilitychange',
 
     () => {
 
-      if (document.hidden) clearKeys();
+      if (document.hidden) clear();
     }
   );
 
   // ==========================================
-  // DIRECTORIO DE INSTALACIONES
-  // ==========================================
-
-  for (const m of machines) {
-
-    screen(m);
-
-    const b = button(
-
-      $('machines'),
-
-      '',
-
-      () => focus(m)
-    );
-
-    b.className = 'machine';
-
-    b.style.setProperty('--mc', m.c);
-
-    b.innerHTML = `
-
-      <b>${m.tag}</b>
-
-      <span>
-
-        ${m.name}
-
-        <small>
-
-          ${m.games.length
-
-            ? m.games.length + ' juegos'
-
-            : 'Sin juegos'}
-
-        </small>
-
-      </span>
-
-    `;
-  }
-
-  const zTitle = document.createElement('small');
-
-  zTitle.textContent = 'ZONAS INTERACTIVAS';
-
-  $('machines').append(zTitle);
-
-  for (const z of [
-
-    ...LIFE.zones,
-
-    ROOM08.vending,
-
-    AVATAR09.shop
-
-  ]) {
-
-    button(
-
-      $('machines'),
-
-      z.title,
-
-      () => enterZone(z)
-
-    ).className = 'machine';
-  }
-
-  // ==========================================
-  // MENÚ DE OPCIONES
+  // MENÚ PRINCIPAL
   // ==========================================
 
   $('menuToggle').onclick = () => {
 
-    if (mode === 'cinema') return;
+    if (!free()) return;
+
+    const hidden = $('settings').hidden;
+
+    closeMenus();
 
     unlock();
 
-    clearKeys();
+    clear();
 
-    dirOpen = false;
-
-    menuOpen = !menuOpen;
+    $('settings').hidden = !hidden;
 
     refresh();
   };
 
   $('view').onclick = changeView;
 
-  // Nuevo inventario.
-
   $('inventory09').onclick = () =>
 
     enterZone(AVATAR09.wardrobe);
 
+  $('directoryToggle').onclick = () => {
+
+    closeMenus();
+
+    $('directory').hidden = false;
+
+    clear();
+
+    refresh();
+  };
+
   $('lock').onclick = () => {
-
-    if (!free() || mode !== 'walk') {
-
-      return;
-    }
 
     closeMenus();
 
@@ -2745,59 +2096,6 @@
     } catch {}
   };
 
-  $('directoryToggle').onclick = () => {
-
-    if (free()) {
-
-      menuOpen = false;
-
-      dirOpen = true;
-
-      clearKeys();
-
-      refresh();
-    }
-  };
-
-  $('comfort').onchange = () =>
-
-    document.body.classList.toggle(
-
-      'no-bob',
-
-      $('comfort').checked
-    );
-
-  $('interact').onclick = interact;
-
-  $('prev').onclick = () => navigate(-1);
-
-  $('next').onclick = () => navigate(1);
-
-  $('start').onclick = start;
-
-  $('back').onclick = () => {
-
-    closeMenus();
-
-    if (activity) {
-
-      exitZone();
-
-    } else {
-
-      leave();
-    }
-  };
-
-  $('restart').onclick = start;
-
-  $('gameView').onclick = () =>
-
-    setCabinet(!cabinet);
-
-  $('exitGame').onclick = stopGame;
-
   $('sound').onclick = () => {
 
     sound = !sound;
@@ -2809,13 +2107,6 @@
         ? 'Sonido activado'
 
         : 'Sonido desactivado';
-
-    $('sound').setAttribute(
-
-      'aria-pressed',
-
-      String(sound)
-    );
 
     beep();
   };
@@ -2837,54 +2128,80 @@
     } catch {}
   };
 
+  $('interact').onclick = interact;
+
+  $('back').onclick = leave;
+
+  // DIRECTORIO
+
+  for (const m of machines) {
+
+    screen(m);
+
+    button(
+
+      $('machines'),
+
+      m.tag + ' ' + m.name,
+
+      () => focus(m)
+    );
+  }
+
+  for (const z of zones) {
+
+    button(
+
+      $('machines'),
+
+      z.title,
+
+      () => enterZone(z)
+    );
+  }
+
   // ==========================================
   // CÁMARA ORBITAL
   // ==========================================
 
   function orbitEye() {
 
-    const {
-
-      center: c,
-
-      yaw: a,
-
-      pitch: p
-
-    } = orbit;
-
-    let r = orbit.radius;
+    const c = orbit.center;
 
     const d = [
 
-      Math.sin(a) * Math.cos(p),
+      Math.sin(orbit.yaw) *
+        Math.cos(orbit.pitch),
 
-      Math.sin(p),
+      Math.sin(orbit.pitch),
 
-      Math.cos(a) * Math.cos(p)
+      Math.cos(orbit.yaw) *
+        Math.cos(orbit.pitch)
 
     ];
+
+    let n = orbit.radius;
 
     for (const i of [0, 2]) {
 
       if (Math.abs(d[i]) > 1e-6) {
 
-        r = Math.min(
+        n = Math.min(
 
-          r,
+          n,
 
-          ((d[i] > 0 ? 8.35 : -8.35) - c[i]) /
+          ((d[i] > 0 ? 8.3 : -8.3) - c[i]) /
 
           d[i]
         );
       }
     }
 
-    r = Math.min(
+    n = Math.min(
 
-      r,
+      n,
 
-      (4.30 - c[1]) / d[1]
+      (4.3 - c[1]) / d[1]
     );
 
     for (const m of machines) {
@@ -2902,166 +2219,83 @@
         o, v, ...bounds(m)
       );
 
-      if (t < r) {
+      if (t < n) {
 
-        r = Math.max(.5, t - .3);
+        n = Math.max(.5, t - .3);
       }
     }
 
-    for (const f of furniture) {
-
-      const t = hitBox(
-
-        c, d,
-
-        [
-
-          f.x - f.w / 2 - .1,
-
-          0,
-
-          f.z - f.d / 2 - .1
-
-        ],
-
-        [
-
-          f.x + f.w / 2 + .1,
-
-          f.h || 1.55,
-
-          f.z + f.d / 2 + .1
-
-        ]
-      );
-
-      if (t < r) {
-
-        r = Math.max(.5, t - .3);
-      }
-    }
-
-    return add(c, mul(d, r));
+    return add(c, mul(d, n));
   }
 
   // ==========================================
-  // CINEMÁTICA DEL SALÓN
+  // RECORRIDO DE SALIDA
   // ==========================================
 
   function exitPath(start) {
 
-    const step = .30;
-
     const N = 57;
 
-    const toP = (x, z) => [
+    const step = .30;
 
-      (x - 28) * step,
+    const p = i => [
+
+      (i % N - 28) * step,
 
       1.72,
 
-      (z - 28) * step
+      (Math.floor(i / N) - 28) * step
 
     ];
 
-    const index = (x, z) => z * N + x;
+    const parent =
+      new Int32Array(N * N).fill(-2);
 
-    const valid = (x, z) =>
+    const q = [];
 
-      x >= 0 && x < N &&
+    let near = -1;
 
-      z >= 0 && z < N;
+    let best = Infinity;
 
-    const goal = [28, 54];
+    for (let i = 0; i < N * N; i++) {
 
-    const goalId = index(...goal);
+      const a = p(i);
 
-    const parent = new Int32Array(N * N);
-
-    parent.fill(-2);
-
-    const queue = [];
-
-    const sx = clamp(
-
-      Math.round(start[0] / step) + 28,
-
-      0, N - 1
-    );
-
-    const sz = clamp(
-
-      Math.round(start[2] / step) + 28,
-
-      0, N - 1
-    );
-
-    const clear = (a, b) => {
-
-      const d = sub(b, a);
-
-      const n = Math.max(
-
-        1,
-
-        Math.ceil(Math.hypot(...d) / .10)
+      const d = Math.hypot(
+        ...sub(a, start)
       );
 
-      for (let i = 0; i <= n; i++) {
+      if (canWalk(a) && d < best) {
 
-        if (!canWalk(
+        near = i;
 
-          add(a, mul(d, i / n))
-
-        )) return false;
-      }
-
-      return true;
-    };
-
-    // Encontrar punto de inicio accesible.
-
-    for (let r = 0; r <= 3 && !queue.length; r++) {
-
-      for (let x = sx - r; x <= sx + r; x++) {
-
-        for (let z = sz - r; z <= sz + r; z++) {
-
-          if (
-
-            valid(x, z) &&
-
-            clear(start, toP(x, z))
-
-          ) {
-
-            const id = index(x, z);
-
-            parent[id] = -1;
-
-            queue.push(id);
-          }
-        }
+        best = d;
       }
     }
 
-    // Encontrar recorrido.
+    if (near < 0) return null;
+
+    const goal = 54 * N + 28;
+
+    parent[near] = -1;
+
+    q.push(near);
 
     for (
 
-      let i = 0;
+      let k = 0;
 
-      i < queue.length && parent[goalId] === -2;
+      k < q.length && parent[goal] === -2;
 
-      i++
+      k++
 
     ) {
 
-      const id = queue[i];
+      const i = q[k];
 
-      const x = id % N;
+      const x = i % N;
 
-      const z = Math.floor(id / N);
+      const z = Math.floor(i / N);
 
       for (const [dx, dz] of [
 
@@ -3079,34 +2313,41 @@
 
         const Z = z + dz;
 
-        if (!valid(X, Z)) continue;
-
-        const q = index(X, Z);
+        const j = Z * N + X;
 
         if (
 
-          parent[q] !== -2 ||
+          X < 0 ||
 
-          !clear(toP(x, z), toP(X, Z))
+          X >= N ||
+
+          Z < 0 ||
+
+          Z >= N ||
+
+          parent[j] !== -2 ||
+
+          !canWalk(p(j)) ||
+
+          !canWalk(
+            mul(add(p(i), p(j)), .5)
+          )
 
         ) continue;
 
-        parent[q] = id;
+        parent[j] = i;
 
-        queue.push(q);
+        q.push(j);
       }
     }
 
-    if (parent[goalId] === -2) {
-
-      return null;
-    }
+    if (parent[goal] === -2) return null;
 
     const path = [];
 
     for (
 
-      let i = goalId;
+      let i = goal;
 
       i >= 0;
 
@@ -3114,37 +2355,14 @@
 
     ) {
 
-      path.push(
-
-        toP(i % N, Math.floor(i / N))
-      );
+      path.push(p(i));
     }
 
     path.reverse();
 
-    const smooth = [];
+    path.push([0, 1.72, 8.9]);
 
-    let p = start;
-
-    for (let i = 0; i < path.length;) {
-
-      let j = path.length - 1;
-
-      while (j > i && !clear(p, path[j])) {
-
-        j--;
-      }
-
-      smooth.push(path[j]);
-
-      p = path[j];
-
-      i = j + 1;
-    }
-
-    smooth.push([0, 1.72, 8.9]);
-
-    return smooth;
+    return path;
   }
 
   function beginExit() {
@@ -3153,15 +2371,9 @@
 
     unlock();
 
-    clearKeys();
+    clear();
 
     panel.hidden = true;
-
-    hand.hidden = true;
-
-    drinkTime = 0;
-
-    if (playing) stopGame();
 
     active = null;
 
@@ -3169,15 +2381,13 @@
 
     mode = 'cinema';
 
-    const start = walk.pos.slice();
-
-    const path = exitPath(start);
+    const path = exitPath(walk.pos);
 
     cinema = {
 
       p: path
 
-        ? start
+        ? walk.pos.slice()
 
         : [0, 1.72, 7.8],
 
@@ -3194,69 +2404,139 @@
     refresh();
   }
 
+  // ==========================================
+  // PANTALLA INTERNA 101
+  // ==========================================
+
+  function open101() {
+
+    if (page101) return;
+
+    try {
+
+      sessionStorage.setItem(
+        'game101.101',
+        '1'
+      );
+
+    } catch {}
+
+    const a = document.createElement('div');
+
+    a.style.cssText =
+
+      'position:fixed;inset:0;' +
+
+      'z-index:2147483000;' +
+
+      'background:#030408';
+
+    const f = document.createElement('iframe');
+
+    f.title = 'GAME 101';
+
+    f.src = './101.html';
+
+    f.style.cssText =
+
+      'width:100%;height:100%;border:0';
+
+    const b = button(
+
+      a,
+
+      'Regresar al salón',
+
+      () => location.reload()
+    );
+
+    b.style.cssText =
+
+      'position:absolute;bottom:15px;right:15px';
+
+    a.prepend(f);
+
+    window.addEventListener('message', e => {
+
+      if (
+
+        e.origin === location.origin &&
+
+        e.source === f.contentWindow &&
+
+        e.data === '101:return'
+
+      ) {
+
+        location.reload();
+      }
+
+      if (
+
+        e.origin === location.origin &&
+
+        e.source === f.contentWindow &&
+
+        e.data === '101:ready'
+
+      ) {
+
+        b.hidden = true;
+      }
+    });
+
+    document.body.append(a);
+
+    page101 = a;
+  }
+
+  // CINEMÁTICA
+
   function cinematic(dt) {
 
     const c = cinema;
 
-    let q = c.path[c.i];
+    const q = c.path[c.i];
 
     if (q) {
 
-      let d = sub(q, c.p);
+      const d = sub(q, c.p);
 
-      let dist = Math.hypot(...d);
+      const dist = Math.hypot(...d);
 
-      if (dist < .08) {
+      if (dist < .055) {
 
         c.i++;
 
-        q = c.path[c.i];
+      } else {
 
-        if (q) {
-
-          d = sub(q, c.p);
-
-          dist = Math.hypot(...d);
-        }
-      }
-
-      if (q && dist > 0) {
-
-        const dir = norm(d);
+        const v = norm(d);
 
         c.p = add(
 
           c.p,
 
-          mul(
-
-            dir,
-
-            Math.min(dist, dt * 3.7)
-          )
+          mul(v, Math.min(dist, dt * 3.7))
         );
 
         const y = Math.atan2(
-
-          dir[0],
-
-          -dir[2]
+          v[0],
+          -v[2]
         );
 
-        const delta = Math.atan2(
+        c.yaw += Math.atan2(
 
           Math.sin(y - c.yaw),
 
           Math.cos(y - c.yaw)
-        );
 
-        c.yaw += delta *
-
-          (1 - Math.exp(-dt * 7));
+        ) * (1 - Math.exp(-dt * 7));
       }
-    }
 
-    // Puertas automáticas.
+    } else {
+
+      open101();
+    }
 
     if (
 
@@ -3267,61 +2547,24 @@
     ) {
 
       c.door = Math.min(
-        1, c.door + dt * 1.6
+        1,
+        c.door + dt * 1.6
       );
     }
 
-    // Fundido.
+    secret.fade.style.opacity = String(
 
-    if (
-
-      c.p[2] > 8.0 &&
-
-      Math.abs(c.p[0]) < 1.6
-
-    ) {
-
-      secret.fade.style.opacity = String(
-
-        clamp(
-
-          (c.p[2] - 8.0) / .72,
-
-          0, 1
-        )
-      );
-    }
-
-    if (
-
-      c.i >= c.path.length &&
-
-      !c.navigated
-
-    ) {
-
-      c.navigated = true;
-
-      secret.fade.style.opacity = '1';
-
-      open101();
-    }
-
-    const bob = Math.sin(
-
-      c.p[0] * 12 +
-
-      c.p[2] * 12
-
-    ) * .015;
-
-    const p = add(c.p, [0, bob, 0]);
+      clamp(
+        (c.p[2] - 8) / .72,
+        0, 1
+      )
+    );
 
     return [
 
-      p,
+      c.p.slice(),
 
-      add(p, [
+      add(c.p, [
 
         Math.sin(c.yaw),
 
@@ -3335,175 +2578,32 @@
   }
 
   // ==========================================
-  // VISTA INTERNA 101
+  // GEOMETRÍAS DINÁMICAS
   // ==========================================
 
-  function open101() {
+  function mesh(old, g, detach = false) {
 
-    if (page101) return;
+    if (!old) {
 
-    try {
+      const m = R.mesh(g);
 
-      sessionStorage.setItem(
+      if (detach) R.meshes.pop();
 
-        'game101.101',
-
-        '1'
-      );
-
-    } catch {}
-
-    const layer = document.createElement('div');
-
-    layer.id = 'page101';
-
-    Object.assign(layer.style, {
-
-      position: 'fixed',
-
-      inset: '0',
-
-      zIndex: '2147483000',
-
-      background: '#030408',
-
-      display: 'block'
-
-    });
-
-    const frame = document.createElement('iframe');
-
-    frame.title = 'GAME 101';
-
-    frame.src = './101.html';
-
-    Object.assign(frame.style, {
-
-      position: 'absolute',
-
-      inset: '0',
-
-      width: '100%',
-
-      height: '100%',
-
-      border: '0',
-
-      display: 'block',
-
-      background: '#eee9dd'
-
-    });
-
-    const fallback = document.createElement('button');
-
-    fallback.type = 'button';
-
-    fallback.textContent = 'Regresar al salón';
-
-    fallback.hidden = true;
-
-    Object.assign(fallback.style, {
-
-      position: 'absolute',
-
-      right: '16px',
-
-      bottom: '16px',
-
-      zIndex: '2',
-
-      padding: '12px 16px',
-
-      background: '#172433',
-
-      color: '#fff'
-
-    });
-
-    const back = () => {
-
-      try {
-
-        sessionStorage.removeItem(
-          'game101.101'
-        );
-
-      } catch {}
-
-      location.reload();
-    };
-
-    fallback.onclick = back;
-
-    const timeout = setTimeout(
-
-      () => {
-
-        fallback.hidden = false;
-      },
-
-      5000
-    );
-
-    window.addEventListener('message', event => {
-
-      if (
-
-        event.origin !== location.origin ||
-
-        event.source !== frame.contentWindow
-
-      ) return;
-
-      if (event.data === '101:ready') {
-
-        clearTimeout(timeout);
-
-        fallback.hidden = true;
-
-        frame.focus();
-
-      } else if (event.data === '101:return') {
-
-        clearTimeout(timeout);
-
-        back();
-      }
-    });
-
-    layer.append(frame, fallback);
-
-    page101 = layer;
-
-    document.body.append(layer);
-  }
-
-  // ==========================================
-  // ACTUALIZACIÓN DE GEOMETRÍAS
-  // ==========================================
-
-  function replaceMesh(old, g) {
-
-    if (!old) return R.mesh(g);
+      return m;
+    }
 
     if (R.gl) {
 
       const gl = R.gl;
 
       gl.bindBuffer(
-
         gl.ARRAY_BUFFER,
-
         old.buffer
       );
 
       gl.bufferData(
-
         gl.ARRAY_BUFFER,
-
         new Float32Array(g.data),
-
         gl.DYNAMIC_DRAW
       );
 
@@ -3527,37 +2627,96 @@
 
   function animate(t) {
 
-    // Pausar renderizado de la sala.
-
     if (page101) return;
 
-    const dt = last
+    // PAUSAR EL SALÓN AL ENTRAR EN EL CLUB
 
-      ? Math.min(.08, (t - last) / 1000)
+    if (CLUB10.isOpen()) {
+
+      frameLast = 0;
+
+      PROGRESS10.tick(0, false);
+
+      requestAnimationFrame(animate);
+
+      return;
+    }
+
+    const elapsed = frameLast
+
+      ? Math.min(
+          2,
+          (t - frameLast) / 1000
+        )
 
       : .016;
 
-    last = t;
+    const dt = Math.min(.08, elapsed);
 
-    const k = keys();
+    frameLast = t;
+
+    // EXPERIENCIA
+
+    PROGRESS10.tick(
+
+      elapsed,
+
+      activity?.kind === 'seat' &&
+
+      mode === 'zone'
+    );
+
+    PROGRESS10.hud.hidden =
+
+      mode === 'cinema' ||
+
+      !!playing && !cabinet;
+
+    ROOM08.money.hidden =
+
+      mode === 'cinema' ||
+
+      !!playing && !cabinet;
+
+    const k = new Set([
+
+      ...keys,
+
+      ...held.values(),
+
+      ...pulse
+
+    ]);
 
     pulse.clear();
 
-    // Futuros videojuegos.
+    // FUTUROS VIDEOJUEGOS
 
     if (playing) {
 
-      spec().update(
+      const s = spec();
 
-        playing, dt, k, beep
+      s.update(
+        playing,
+        dt,
+        k,
+        beep
       );
 
-      spec().draw(
-
+      s.draw(
         play.getContext('2d'),
-
         playing
       );
+
+      if (playing.end && !rewarded) {
+
+        rewarded = true;
+
+        PROGRESS10.add(
+          50,
+          'partida completada'
+        );
+      }
 
       if (!cabinet) {
 
@@ -3581,9 +2740,9 @@
 
     let look;
 
-    let desired = 1.35;
+    let desired = 1.23;
 
-    thirdRender = false;
+    third = false;
 
     // ========================================
     // CINEMÁTICA
@@ -3593,11 +2752,7 @@
 
       [dest, look] = cinematic(dt);
 
-      desired = 1.12;
-
-    // ========================================
-    // VISTA ORBITAL
-    // ========================================
+    // CÁMARA ORBITAL
 
     } else if (mode === 'orbit') {
 
@@ -3605,16 +2760,10 @@
 
       look = orbit.center;
 
-      desired =
-
-        innerWidth / innerHeight < .85
-
-          ? 1.5
-
-          : 1.35;
+      desired = 1.35;
 
     // ========================================
-    // MOVIMIENTO DEL AVATAR
+    // MOVIMIENTO DEL JUGADOR
     // ========================================
 
     } else if (mode === 'walk') {
@@ -3655,62 +2804,56 @@
 
         joy[0];
 
-      if (menuOpen || dirOpen) {
+      if (menus()) {
 
         a = b = 0;
 
         velocity = [0, 0, 0];
       }
 
-      const input = add(
+      const v = add(
 
         mul(f, a),
 
         mul(r, b)
       );
 
-      const speed =
-
-        Math.min(
-
-          1,
-
-          Math.hypot(...input)
-
-        ) *
-
-        (k.has('shift') ? 4.8 : 2.8);
-
-      // Aceleración y frenado.
-
       velocity = mix(
 
         velocity,
 
-        mul(norm(input), speed),
+        mul(
+
+          norm(v),
+
+          Math.min(
+            1,
+            Math.hypot(...v)
+          ) *
+
+          (k.has('shift') ? 4.8 : 2.8)
+        ),
 
         1 - Math.exp(-dt * 12)
       );
 
       const old = walk.pos.slice();
 
-      // Colisión con objetos y visitantes.
-
       for (const i of [0, 2]) {
 
-        const q = walk.pos.slice();
+        const p = walk.pos.slice();
 
-        q[i] += velocity[i] * dt;
+        p[i] += velocity[i] * dt;
 
         if (
 
-          canWalk(q) &&
+          canWalk(p) &&
 
-          crowd09.allowsMove(walk.pos, q)
+          crowd.allowsMove(walk.pos, p)
 
         ) {
 
-          walk.pos = q;
+          walk.pos = p;
 
         } else {
 
@@ -3723,25 +2866,7 @@
         ...sub(walk.pos, old)
       );
 
-      stride += dist * 6;
-
-      steps += dist;
-
-      if (steps > .75) {
-
-        steps = 0;
-
-        footstep();
-      }
-
-      hands.classList.toggle(
-
-        'moving',
-
-        dist > .001
-      );
-
-      // Primera persona.
+      stride += dist * 7.2;
 
       dest = add(walk.pos, [
 
@@ -3752,7 +2877,6 @@
           ? 0
 
           : Math.sin(stride) *
-
             Math.min(.025, dist * .5),
 
         0
@@ -3761,21 +2885,15 @@
 
       look = add(dest, [
 
-        Math.sin(walk.yaw) *
-
-          Math.cos(walk.pitch),
+        f[0] * Math.cos(walk.pitch),
 
         Math.sin(walk.pitch),
 
-        -Math.cos(walk.yaw) *
-
-          Math.cos(walk.pitch)
+        f[2] * Math.cos(walk.pitch)
 
       ]);
 
-      desired = 1.23;
-
-      // Tercera persona de seguimiento.
+      // TERCERA PERSONA
 
       if (
 
@@ -3785,31 +2903,33 @@
 
       ) {
 
-        const cam = AVATAR09.camera(
+        const c = AVATAR09.camera(
 
-          walk, machines, furniture
+          walk,
+
+          machines,
+
+          furniture
         );
 
-        dest = cam.eye;
+        dest = c.eye;
 
-        look = cam.target;
+        look = c.target;
 
-        thirdRender = cam.third;
-
-        desired = 1.24;
+        third = c.third;
       }
 
     // ========================================
-    // INSTALACIONES
+    // ZONAS INTERACTIVAS
     // ========================================
 
     } else if (activity) {
 
-      // Vista del personaje en el inventario.
+      // INVENTARIO
 
       if (activity.kind === 'wardrobe') {
 
-        const cam = AVATAR09.camera(
+        const c = AVATAR09.camera(
 
           {
 
@@ -3826,98 +2946,36 @@
           furniture
         );
 
-        const alt = cam.third
+        const a = c.third
 
-          ? cam
+          ? c
 
           : AVATAR09.camera(
 
-              walk, machines, furniture
+              walk,
+
+              machines,
+
+              furniture
             );
 
-        dest = alt.eye;
+        dest = a.eye;
 
-        look = alt.third
+        look = a.third
 
-          ? [walk.pos[0], 1.05, walk.pos[2]]
+          ? [
+              walk.pos[0],
+              1.05,
+              walk.pos[2]
+            ]
 
-          : alt.target;
+          : a.target;
 
-        thirdRender = alt.third;
+        third = a.third;
 
         desired = 1.02;
 
-      // Tienda 101 OUTFIT.
-
-      } else if (activity.kind === 'shop') {
-
-        dest = transform(
-
-          [
-
-            0,
-
-            1.42,
-
-            innerWidth / innerHeight < .85
-
-              ? 3.5
-
-              : 3.3
-
-          ],
-
-          activity
-        );
-
-        look = transform(
-
-          [0, 1.35, .55],
-
-          activity
-        );
-
-        desired = 1.14;
-
-      // REFRESH.
-
-      } else if (activity.kind === 'vending') {
-
-        dest = transform(
-
-          [
-
-            0,
-
-            1.48,
-
-            innerWidth / innerHeight < .85
-
-              ? 3.0
-
-              : 2.9
-
-          ],
-
-          activity
-        );
-
-        look = transform(
-
-          [0, 1.40, .55],
-
-          activity
-        );
-
-        desired =
-
-          innerWidth / innerHeight < .85
-
-            ? 1.26
-
-            : 1.10;
-
-      // Sofás.
+      // SOFÁS
 
       } else if (activity.kind === 'seat') {
 
@@ -3943,9 +3001,33 @@
           activity
         );
 
-        desired = 1.18;
+      // TIENDAS
 
-      // Futbolín y billar.
+      } else if ([
+
+        'vending',
+
+        'shop'
+
+      ].includes(activity.kind)) {
+
+        dest = transform(
+
+          [0, 1.48, 3.2],
+
+          activity
+        );
+
+        look = transform(
+
+          [0, 1.40, .55],
+
+          activity
+        );
+
+        desired = 1.15;
+
+      // FUTBOLÍN Y BILLAR
 
       } else {
 
@@ -3967,141 +3049,112 @@
       }
 
     // ========================================
-    // MÁQUINAS RECREATIVAS
+    // RECREATIVAS Y SIMULADORES
     // ========================================
 
     } else if (active) {
 
-      if (active.kind) {
+      dest = transform(
 
-        dest = transform(
+        active.kind
 
-          [0, 1.45, .86],
+          ? [0, 1.45, .86]
 
-          active
-        );
+          : [
 
-        look = transform(
+              0,
 
-          [0, 1.7, -.7],
+              2.07,
 
-          active
-        );
+              innerWidth / innerHeight < .85
 
-        desired = 1.12;
+                ? 3.7
 
-      } else {
+                : 2.8
 
-        const portrait =
+            ],
 
-          innerWidth / innerHeight < .85;
+        active
+      );
 
-        dest = transform(
+      look = transform(
 
-          [
+        active.kind
 
-            0,
+          ? [0, 1.7, -.7]
 
-            2.07,
+          : [0, 1.96, .5],
 
-            portrait ? 4.1 : 3.05
+        active
+      );
 
-          ],
-
-          active
-        );
-
-        look = transform(
-
-          [0, 1.96, .5],
-
-          active
-        );
-
-        desired = portrait
-
-          ? 1.22
-
-          : 1.02;
-      }
+      desired = 1.10;
     }
 
     // ========================================
-    // TRANSICIONES Y LÍMITES DE CÁMARA
+    // TRANSICIONES DE CÁMARA
     // ========================================
 
-    const smooth = 1 - Math.exp(-dt * 6);
+    const s = 1 - Math.exp(-dt * 7);
 
-    const instant =
+    const instant = [
 
-      mode === 'walk' ||
+      'walk',
 
-      mode === 'cinema';
+      'cinema'
+
+    ].includes(mode);
 
     eye = instant
 
       ? dest.slice()
 
-      : mix(eye, dest, smooth);
+      : mix(eye, dest, s);
 
     target = instant
 
       ? look.slice()
 
-      : mix(target, look, smooth);
+      : mix(target, look, s);
 
     if (mode !== 'cinema') {
 
       eye[0] = clamp(
-        eye[0], -8.35, 8.35
-      );
-
-      eye[1] = clamp(
-        eye[1], 1.05, 4.30
+        eye[0],
+        -8.35, 8.35
       );
 
       eye[2] = clamp(
-        eye[2], -8.35, 8.35
+        eye[2],
+        -8.35, 8.35
+      );
+
+      eye[1] = clamp(
+        eye[1],
+        1.05, 4.3
       );
     }
 
-    if (
-
-      Math.hypot(...sub(target, eye)) < .08
-
-    ) {
-
-      target = look.slice();
-    }
-
-    fov += (desired - fov) * smooth;
-
-    // Consumo de bebida.
-
-    if (
-
-      drinkTime > 0 &&
-
-      (drinkTime -= dt) <= 0
-
-    ) {
-
-      hand.hidden = true;
-
-      drinkTime = 0;
-    }
+    fov += s * (desired - fov);
 
     // ========================================
-    // FÍSICA Y VISITANTES
+    // FÍSICAS Y ANIMACIONES
     // ========================================
+
+    drinkTime = Math.max(
+      0,
+      drinkTime - dt
+    );
 
     LIFE.physics(dt);
 
-    crowdClock += dt;
+    crowdClock += elapsed;
 
     tableClock += dt;
 
-    // Nuevos visitantes V0.9.
+    avatarClock += dt;
+
+    // VISITANTES
 
     if (
 
@@ -4111,26 +3164,32 @@
 
     ) {
 
-      const g = new Geometry();
+      const a = new Geometry();
 
-      crowd09.update(
+      crowd.update(
 
-        g,
+        a,
 
         crowdClock,
 
-        walk.pos
+        walk.pos,
+
+        activity?.kind === 'seat'
+
+          ? activity.id
+
+          : null
       );
 
       crowdClock = 0;
 
-      crowdMesh = replaceMesh(
-
-        crowdMesh, g
+      crowdMesh = mesh(
+        crowdMesh,
+        a
       );
     }
 
-    // Futbolín y billar.
+    // FUTBOLÍN Y BILLAR
 
     if (
 
@@ -4140,58 +3199,21 @@
 
     ) {
 
-      const g = new Geometry();
+      const a = new Geometry();
 
-      LIFE.tables(g);
+      LIFE.tables(a);
 
       tableClock = 0;
 
-      tableMesh = replaceMesh(
-
-        tableMesh, g
+      tableMesh = mesh(
+        tableMesh,
+        a
       );
     }
 
-    // ========================================
-    // CONTROLES CONTEXTUALES
-    // ========================================
+    // EXPENDEDORA Y PUERTAS
 
-    const ready =
-
-      exploring() && !!aimed();
-
-    $('cross').classList.toggle(
-
-      'ready', ready
-    );
-
-    $('interact').classList.toggle(
-
-      'ready', ready
-    );
-
-    $('interact').disabled = !ready;
-
-    hands.hidden =
-
-      !exploring() ||
-
-      secret.isHeld() ||
-
-      drinkTime > 0 ||
-
-      !!ROOM08.getDrink();
-
-    ROOM08.updateVisuals(
-
-      R,
-
-      exploring() &&
-
-      !secret.isHeld() &&
-
-      !drinkTime
-    );
+    ROOM08.updateVisuals(R);
 
     secret.draw(
 
@@ -4199,8 +3221,23 @@
 
       exploring(),
 
-      cinema?.door || 0
+      mode === 'cinema'
+
+        ? cinema.door
+
+        : crowd.door()
     );
+
+    const ready =
+
+      exploring() && !!aimed();
+
+    $('cross').classList.toggle(
+      'ready',
+      ready
+    );
+
+    $('interact').disabled = !ready;
 
     ROOM08.drinkButton.hidden =
 
@@ -4212,36 +3249,23 @@
 
       drinkTime > 0;
 
-    ROOM08.money.hidden =
-
-      mode === 'cinema';
-
-    // ========================================
     // TRAYECTORIA
-    // ========================================
 
-    if (!exploring() && aiming) {
+    if (aiming && !exploring()) {
 
       cancelAim();
     }
 
-    aimClock += dt;
-
-    if (aiming && aimClock > .05) {
-
-      aimPoints = secret.predict(
-
-        eye,
-
-        viewDir()
-      );
-
-      aimClock = 0;
-    }
-
     ROOM08.trajectory(
 
-      aiming ? aimPoints : null,
+      aiming
+
+        ? secret.predict(
+            eye,
+            direction()
+          )
+
+        : null,
 
       eye,
 
@@ -4253,183 +3277,133 @@
     );
 
     // ========================================
-    // NUEVO AVATAR TRIDIMENSIONAL V0.9
+    // AVATAR Y MANOS TRIDIMENSIONALES
     // ========================================
 
-    const visibleAvatar =
+    if (
 
-      mode === 'walk' ||
+      R.gl ||
 
-      activity?.kind === 'wardrobe' ||
+      avatarClock > .04 ||
 
-      activity?.kind === 'seat';
+      !avatarMesh
 
-    const item = secret.isHeld()
+    ) {
 
-      ? 'paper'
+      const a = new Geometry();
 
-      : ROOM08.getDrink() || drinkTime > 0
+      const v = R.gl
 
-        ? 'drink'
+        ? new Geometry()
 
-        : null;
-
-    avatarClock += dt;
-
-    if (visibleAvatar || avatarMesh) {
-
-      // Limitar la reconstrucción en Canvas.
+        : a;
 
       if (
 
-        R.gl ||
+        mode === 'walk' ||
 
-        avatarClock >= .04 ||
-
-        !avatarMesh ||
-
-        !visibleAvatar
+        ['seat', 'wardrobe'].includes(
+          activity?.kind
+        )
 
       ) {
 
-        const g = new Geometry();
+        AVATAR09.drawPlayer(
 
-        const view = R.gl
+          a,
 
-          ? new Geometry()
+          walk,
 
-          : g;
+          eye,
 
-        if (visibleAvatar) {
+          target,
 
-          AVATAR09.drawPlayer(
+          fov,
 
-            g,
+          canvas.clientWidth /
+            Math.max(1, canvas.clientHeight),
 
-            walk,
+          {
 
-            eye,
+            third,
 
-            target,
+            seated: activity?.kind === 'seat',
 
-            fov,
+            phase: stride,
 
-            canvas.clientWidth /
+            movement: Math.min(
 
-              Math.max(1, canvas.clientHeight),
+              1,
 
-            {
+              Math.hypot(...velocity) / 2.8
+            ),
 
-              third: thirdRender,
+            item: secret.isHeld()
 
-              seated: activity?.kind === 'seat',
+              ? 'paper'
 
-              phase: stride,
+              : ROOM08.getDrink() || drinkTime > 0
 
-              movement: Math.min(
+                ? 'drink'
 
-                1,
+                : null,
 
-                Math.hypot(...velocity) / 2.8
-              ),
+            aim: aiming,
 
-              item,
+            drinking: drinkTime > 0,
 
-              aim: aiming,
+            sip: 1 - drinkTime / 2.2,
 
-              drinking: drinkTime > 0,
+            drinkColor: drinkTime
 
-              sip: 1 - drinkTime / 2.2,
+              ? sipColor
 
-              drinkColor:
+              : ROOM08.getDrink()?.color
 
-                drinkTime > 0
+          },
 
-                  ? sipColor
-
-                  : ROOM08.getDrink()?.color
-
-            },
-
-            view
-          );
-        }
-
-        avatarMesh = replaceMesh(
-
-          avatarMesh,
-
-          g
+          v
         );
-
-        // Segunda pasada para brazos WebGL.
-
-        if (R.gl) {
-
-          if (!viewMesh) {
-
-            viewMesh = R.mesh(view);
-
-            R.meshes.pop();
-
-          } else {
-
-            viewMesh = replaceMesh(
-
-              viewMesh,
-
-              view
-            );
-          }
-        }
-
-        avatarClock = 0;
       }
+
+      avatarMesh = mesh(
+        avatarMesh,
+        a
+      );
+
+      if (R.gl) {
+
+        viewMesh = mesh(
+
+          viewMesh,
+
+          v,
+
+          true
+        );
+      }
+
+      avatarClock = 0;
     }
 
-    // ========================================
     // RENDERIZADO FINAL
-    // ========================================
 
     if (!page101) {
 
       R.draw(
-
         eye,
-
         target,
-
         fov
       );
 
       AVATAR09.drawViewmodel(
-
         R,
-
         viewMesh
       );
 
       requestAnimationFrame(animate);
     }
   }
-
-  // ==========================================
-  // REGRESAR AL SALÓN
-  // ==========================================
-
-  window.addEventListener('pageshow', e => {
-
-    if (
-
-      e.persisted &&
-
-      mode === 'cinema'
-
-    ) {
-
-      location.reload();
-    }
-  });
 
   // ==========================================
   // INICIAR GAME 101
@@ -4439,7 +3413,7 @@
 
   requestAnimationFrame(animate);
 
-  // Funcionamiento offline.
+  // FUNCIONAMIENTO OFFLINE
 
   if (
 
@@ -4453,7 +3427,7 @@
 
       .register('./sw.js')
 
-      .catch(() => {});
+      .catch(console.warn);
   }
 
 })();
