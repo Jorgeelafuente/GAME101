@@ -1,21 +1,17 @@
 <!doctype html>
 <html lang="es">
+
 <head>
   <meta charset="utf-8">
 
   <meta name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover">
 
-  <meta name="theme-color" content="#101522">
+  <meta name="theme-color" content="#18232d">
 
-  <title>GAME 101 | Arcade Life</title>
+  <title>GAME 101 | Arcade & Club</title>
 
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="life.css">
-  <link rel="stylesheet" href="hud06.css">
-  <link rel="stylesheet" href="room07.css">
-  <link rel="stylesheet" href="room08.css">
-  <link rel="stylesheet" href="avatar09.css">
+  <link rel="stylesheet" href="life10.css?v=101">
 </head>
 
 <body>
@@ -24,31 +20,16 @@
     aria-label="Salón recreativo">
   </canvas>
 
-  <header>
+  <header id="topbar">
 
     <div class="brand">
       GAME <i>101</i>
-      <small>ARCADE LIFE</small>
+      <small>ARCADE &amp; CLUB</small>
     </div>
 
     <nav>
-
-      <button id="back"
-        class="hudIcon"
-        aria-label="Volver"
-        title="Volver (Esc)"
-        hidden>
-        ↩
-      </button>
-
-      <button id="menuToggle"
-        class="hudIcon"
-        aria-label="Opciones"
-        title="Opciones"
-        aria-expanded="false">
-        ☰
-      </button>
-
+      <button id="back" hidden aria-label="Volver">↩</button>
+      <button id="menuToggle" aria-label="Opciones">☰</button>
     </nav>
 
   </header>
@@ -57,108 +38,62 @@
 
     <h2>Opciones</h2>
 
-    <button id="view">
-      Cambiar perspectiva (V)
-    </button>
+    <button id="view">Cambiar cámara (V)</button>
 
-    <button id="inventory09">
-      Mi personaje / Inventario
-    </button>
+    <button id="inventory09">Mi personaje</button>
 
-    <button id="lock">
-      Capturar ratón
-    </button>
+    <button id="directoryToggle">Instalaciones</button>
 
-    <button id="directoryToggle">
-      Directorio de instalaciones
-    </button>
+    <button id="lock">Capturar ratón</button>
 
-    <button id="sound" aria-pressed="false">
-      Sonido desactivado
-    </button>
+    <button id="sound">Sonido desactivado</button>
 
-    <button id="full">
-      Pantalla completa
-    </button>
+    <button id="full">Pantalla completa</button>
 
     <label>
-
       Sensibilidad
-
       <input id="sensitivity"
         type="range"
-        min="0.5"
+        min=".5"
         max="2"
-        step="0.1"
+        step=".1"
         value="1">
-
     </label>
 
     <label>
-
       <input id="comfort" type="checkbox">
-
       Reducir balanceo
-
     </label>
 
     <small>
-
-      WASD / flechas · Mayús correr ·
-      E interactuar ·
-      Mantén Espacio para apuntar,
-      suelta para lanzar ·
-      V cámara · Esc volver.
-
-      En móvil: joystick y arrastrar para mirar;
-      mantén el icono de lanzar para apuntar.
-
+      WASD / flechas · Mayús correr · E interactuar ·
+      V cámara · Espacio lanzar · Esc volver.
     </small>
 
   </aside>
 
   <aside id="directory" class="panel" hidden>
-
     <h2>Instalaciones</h2>
-
     <div id="machines"></div>
-
   </aside>
 
-  <div id="cross" aria-hidden="true"></div>
+  <div id="cross"></div>
 
   <div id="walkControls">
 
-    <div id="joystick"
-      aria-label="Joystick de movimiento">
-
+    <div id="joystick">
       <div id="stick"></div>
-
     </div>
 
     <button id="interact"
-      class="hudIcon"
-      aria-label="Interactuar"
-      title="Interactuar">
-      ✋
-    </button>
+      aria-label="Interactuar">✋</button>
 
   </div>
 
   <section id="cabUI" hidden>
-
-    <button id="prev" aria-label="Juego anterior">
-      ◀
-    </button>
-
-    <button id="start" aria-label="Iniciar juego">
-      ▶
-    </button>
-
-    <button id="next" aria-label="Juego siguiente">
-      ▶|
-    </button>
-
+    <button id="prev">◀</button>
+    <button id="start">Jugar · 1 €</button>
+    <button id="next">▶</button>
   </section>
 
   <section id="gameUI" hidden>
@@ -167,17 +102,11 @@
 
       <b id="gameTitle"></b>
 
-      <button id="gameView">
-        Vista máquina
-      </button>
+      <button id="gameView">Vista máquina</button>
 
-      <button id="restart">
-        Reiniciar
-      </button>
+      <button id="restart">Reiniciar · 1 €</button>
 
-      <button id="exitGame">
-        Salir ✕
-      </button>
+      <button id="exitGame">Salir</button>
 
     </div>
 
@@ -196,42 +125,41 @@
 
   </section>
 
-  <footer>
-    <span id="quality"></span>
-  </footer>
+  <footer id="quality">Cargando V1.0.1…</footer>
 
-  <div id="error" class="panel" hidden>
+  <div id="error" class="panel" hidden></div>
 
-    El motor gráfico no está disponible
-    en este navegador.
+  <!-- MOTOR Y REGISTRO DE JUEGOS -->
 
-  </div>
+  <script src="engine.js?v=101" defer></script>
 
-  <!-- MOTOR GRÁFICO -->
+  <script src="games.js?v=101" defer></script>
 
-  <script src="engine.js" defer></script>
+  <!-- ESCENARIO E INTERACCIONES -->
 
-  <!-- REGISTRO GENERAL -->
+  <script src="scene04.js?v=101" defer></script>
 
-  <script src="games.js" defer></script>
+  <script src="room07.js?v=101" defer></script>
 
-  <!-- Cargar aquí los futuros juegos originales. -->
+  <script src="room08.js?v=101" defer></script>
 
-  <!-- ESCENARIO -->
+  <!-- EXPERIENCIA Y PERSONALIZACIÓN -->
 
-  <script src="scene04.js" defer></script>
+  <script src="progress10.js?v=101" defer></script>
 
-  <script src="room07.js" defer></script>
+  <script src="fashion10.js?v=101" defer></script>
 
-  <script src="room08.js" defer></script>
+  <script src="avatar10.js?v=101" defer></script>
 
-  <!-- PERSONAJE E INVENTARIO -->
+  <script src="visitors10.js?v=101" defer></script>
 
-  <script src="avatar09.js" defer></script>
+  <!-- CLUB 101 -->
+
+  <script src="club10.js?v=101" defer></script>
 
   <!-- CONTROL GENERAL -->
 
-  <script src="world.js" defer></script>
+  <script src="world.js?v=101" defer></script>
 
 </body>
 </html>
