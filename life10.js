@@ -1,45 +1,346 @@
-/* ==========================================
-   GAME 101 V1.0
-   Progresión, vestuario y CLUB 101
-========================================== */
+/* GAME 101 V1.0.1
+   Única hoja de estilos del salón */
 
-/* EXPERIENCIA */
+* {
+  box-sizing: border-box;
+}
 
+:root {
+  color-scheme: dark;
+  font: 14px system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #101820;
+  color: #e6eeef;
+  overflow: hidden;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+select,
+input {
+  font: inherit;
+}
+
+button,
+select {
+  color: #e6eeef;
+  background: #263741;
+  border: 1px solid #667d86;
+  border-radius: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 2px solid #73f7e6;
+}
+
+/* ESCENARIO */
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+body.room-dark #scene {
+  filter: brightness(.38) saturate(.72);
+}
+
+/* CABECERA */
+
+#topbar {
+  position: fixed;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+#topbar nav {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+#topbar button {
+  width: 42px;
+  height: 42px;
+  font-size: 20px;
+  padding: 0;
+  background: #18242bda;
+}
+
+.brand {
+  font-weight: 900;
+  font-size: 23px;
+  letter-spacing: 1.5px;
+  text-shadow: 0 2px 6px #000;
+}
+
+.brand i {
+  font-style: normal;
+  color: #83dfcf;
+}
+
+.brand small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+#quality {
+  position: fixed;
+  bottom: 8px;
+  left: 12px;
+  color: #c1d4d7;
+  font-size: 10px;
+  pointer-events: none;
+}
+
+/* PANELES */
+
+.panel {
+  position: fixed;
+  z-index: 9;
+  border: 1px solid #61767f;
+  background: #14222ef5;
+  border-radius: 13px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+  width: min(340px, 90vw);
+  max-height: 80dvh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+
+.panel h2,
+.panel p {
+  margin: 0;
+}
+
+#settings,
+#directory {
+  right: 12px;
+  top: 66px;
+}
+
+#settings label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#settings input[type=range] {
+  min-width: 0;
+  flex: 1;
+}
+
+#machines {
+  display: grid;
+  gap: 5px;
+}
+
+#zonePanel {
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(430px, 94vw);
+  max-height: 57dvh;
+}
+
+#zoneActions {
+  display: grid;
+  gap: 6px;
+}
+
+#zoneActions label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+#zoneActions input[type=range] {
+  min-width: 0;
+  flex: 1;
+}
+
+/* PUNTO DE MIRA */
+
+#cross {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border: 1px solid white;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+#cross.ready {
+  background: #7ce6cb;
+  box-shadow: 0 0 8px #7ce6cb;
+}
+
+/* CONTROLES TÁCTILES */
+
+#walkControls {
+  pointer-events: none;
+}
+
+#joystick {
+  position: fixed;
+  bottom: 28px;
+  left: 20px;
+  width: 100px;
+  height: 100px;
+  border: 1px solid #b5c8cd77;
+  border-radius: 50%;
+  background: #172a3677;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+#stick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  background: #c5d8dfaa;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+#interact,
+#throwPaper,
+#drink08 {
+  position: fixed;
+  right: 18px;
+  bottom: 28px;
+  width: 60px;
+  height: 60px;
+  font-size: 22px;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 8;
+  background: #203746dc;
+}
+
+#throwPaper,
+#drink08 {
+  bottom: 100px;
+  border-color: #e4cf9b;
+}
+
+#throwPaper.aiming {
+  background: #9a7744;
+}
+
+#trajectory08 {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Se conservan las manos tridimensionales */
+
+#paperHand,
+#carryDrink08,
+#walkHands,
+#drinkHand {
+  display: none !important;
+}
+
+#exitFade {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ECONOMÍA Y EXPERIENCIA */
+
+#notice08 {
+  position: fixed;
+  z-index: 19;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 80vw;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: #21313eee;
+  color: #ffe3a2;
+  pointer-events: none;
+}
+
+#wallet08,
 #progress10 {
   position: fixed;
-  top: max(107px, calc(env(safe-area-inset-top) + 98px));
-  left: max(14px, env(safe-area-inset-left));
   z-index: 5;
-
-  width: 146px;
-  padding: 8px 10px;
-
-  background: #101927df;
+  left: 14px;
+  background: #101927dc;
   border: 1px solid #718a9255;
+  padding: 7px 10px;
   border-radius: 9px;
-
-  color: #e8f4ef;
-  font: 11px system-ui;
-
   pointer-events: none;
+}
+
+#wallet08 {
+  top: 70px;
+  color: #ffe3a2;
+  font-weight: 800;
+}
+
+#progress10 {
+  top: 108px;
+  width: 144px;
+  font-size: 11px;
 }
 
 #progress10 strong {
   display: block;
-  font-size: 15px;
-  color: #89e3d4;
+  color: #8ee4ce;
+  font-size: 14px;
 }
 
 #progress10 span {
   display: block;
   margin: 4px 0;
-  font-variant-numeric: tabular-nums;
 }
 
 #progress10 i {
   display: block;
   height: 5px;
-  background: #33424d;
+  background: #344651;
   border-radius: 5px;
   overflow: hidden;
 }
@@ -47,61 +348,159 @@
 #progress10 b {
   display: block;
   height: 100%;
-  background: #70d5b9;
-  border-radius: 5px;
+  background: #71d7b9;
 }
 
-#progress10[hidden] {
-  display: none !important;
-}
+/* TIENDA Y VESTUARIO */
 
-/* TIENDA E INVENTARIO */
-
-.outfitTabs {
-  grid-template-columns:
-    repeat(3, minmax(0, 1fr));
-}
-
-.outfitItems {
-  max-height: min(32vh, 240px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
+.outfitTabs,
+.outfitItems,
+.vendorList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .outfitItem {
-  min-height: 77px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 11px;
+  padding: 6px 3px;
+  min-width: 0;
+}
+
+.outfitItem i {
+  width: 42px;
+  height: 40px;
+}
+
+.outfitItem svg {
+  width: 100%;
+  height: 100%;
+}
+
+.outfitItem strong {
+  overflow-wrap: anywhere;
+}
+
+.outfitItems {
+  max-height: 24dvh;
+  overflow: auto;
+  touch-action: pan-y;
 }
 
 .outfitFilter {
   width: 100%;
-  padding: 7px;
-  background: #1b2935;
-  color: #eee;
-  border: 1px solid #52616d;
-  border-radius: 6px;
+  padding: 8px;
+  border-radius: 7px;
+  background: #253641;
+  border: 1px solid #61767f;
+  color: inherit;
 }
 
-.outfitItem i {
-  background: transparent;
-  box-shadow: none;
-  border: 0;
-  width: 44px;
-  height: 40px;
-}
-
-.outfitItem i svg {
-  width: 100%;
-  height: 100%;
-  display: block;
+.outfitTabs button[aria-pressed=true] {
+  border-color: #73f7e6;
+  background: #28504d;
 }
 
 .outfitPages {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+}
+
+.outfitTitle,
+.vendorTitle {
+  color: #84e4cf;
+  font-weight: 800;
+}
+
+.outfitStatus,
+.vendorStatus {
   font-size: 12px;
+  color: #d5c9aa;
+}
+
+/* FUTUROS VIDEOJUEGOS */
+
+#cabUI {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 7;
+}
+
+#gameUI {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  background: #101821;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 5px;
+}
+
+.gamebar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.gamebar b {
+  margin-right: auto;
+}
+
+#gameHelp {
+  margin: 0;
+  font-size: 12px;
+}
+
+#stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+
+#playScreen {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  touch-action: none;
+}
+
+#pads {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.playerPad {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+}
+
+.playerPad button {
+  touch-action: none;
+  padding: 6px 10px;
+}
+
+#gameUI.cabinet {
+  inset: auto 0 0;
+  background: #14222eee;
+}
+
+#gameUI.cabinet #stage,
+#gameUI.cabinet #pads {
+  display: none;
 }
 
 /* ==========================================
@@ -112,14 +511,8 @@
   position: fixed;
   inset: 0;
   z-index: 10000;
-
-  background: #10171d;
-  color: #eee;
-
-  font: 14px system-ui;
-
+  background: #101820;
   isolation: isolate;
-  touch-action: none;
 }
 
 #club10 canvas {
@@ -128,240 +521,145 @@
   width: 100%;
   height: 100%;
   touch-action: none;
-  filter: none !important;
 }
-
-/* CABECERA DEL CLUB */
 
 #club10 header {
   position: absolute;
-  inset: 0 0 auto;
-  z-index: 2;
-
+  top: 0;
+  left: 0;
+  right: 0;
   display: flex;
   align-items: center;
   gap: 12px;
-
-  padding: 12px max(
-    16px,
-    env(safe-area-inset-right)
-  );
-
-  background: #18232ddd;
-  color: #f0dfb9;
+  padding: 10px;
+  background: #17232de8;
 }
 
 #club10 header span {
   margin-left: auto;
-  font-weight: 700;
 }
 
-/* BOTONES Y DESPLEGABLES */
-
-#club10 button,
-#club10 select {
-  font: inherit;
-
-  background: #253643;
-  color: #f4ead7;
-
-  border: 1px solid #8b806d;
-  border-radius: 9px;
-
-  padding: 10px;
-
-  cursor: pointer;
-}
-
-#club10 button:disabled {
-  opacity: .45;
-  cursor: default;
-}
-
-/* PUNTO DE MIRA */
-
-#club10 .clubCross {
+.clubCross {
   position: absolute;
-  left: 50%;
   top: 50%;
-
-  transform: translate(-50%, -50%);
-
-  pointer-events: none;
-  color: white;
-}
-
-/* MENSAJES */
-
-#club10 .clubStatus {
-  position: absolute;
-  bottom: 15px;
   left: 50%;
-
-  transform: translateX(-50%);
-
-  max-width: 65%;
-  margin: 0;
-  padding: 7px 12px;
-
-  border-radius: 9px;
-  background: #14222cdd;
-
-  text-align: center;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-/* JOYSTICK */
-
-#club10 .clubPad {
+.clubStatus {
   position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #14232ddd;
+  pointer-events: none;
+  max-width: 65%;
+}
 
-  bottom: max(
-    50px,
-    env(safe-area-inset-bottom)
-  );
-
+.clubPad {
+  position: absolute;
   left: 18px;
-
+  bottom: 45px;
   width: 98px;
   height: 98px;
-
   border-radius: 50%;
   border: 1px solid #d5dad766;
   background: #192934aa;
-
   display: grid;
   place-items: center;
-
   touch-action: none;
 }
 
-#club10 .clubPad i {
+.clubPad i {
   width: 40px;
   height: 40px;
-
   border-radius: 50%;
   background: #c9d5d9bb;
-
   pointer-events: none;
 }
 
-/* INTERACCIONES */
-
-#club10 .clubUse,
-#club10 .clubDrink {
+.clubUse,
+.clubDrink {
   position: absolute;
-
-  right: 18px;
-  bottom: 60px;
-
+  right: 16px;
+  bottom: 48px;
   max-width: 145px;
 }
 
-#club10 .clubDrink {
-  bottom: 118px;
+.clubDrink {
+  bottom: 100px;
 }
 
-/* PANELES DE JUEGO Y BAR */
-
-#club10 .clubPanel {
+.clubPanel {
   position: absolute;
-
   top: 50%;
   left: 50%;
-
   transform: translate(-50%, -50%);
-
   width: min(420px, 90vw);
   max-height: 76dvh;
-
   overflow: auto;
-  overscroll-behavior: contain;
-
   touch-action: pan-y;
-
   background: #17242ef5;
-
   border: 1px solid #a68f67;
-  border-radius: 14px;
-
-  padding: 16px;
-
-  box-shadow: 0 14px 60px #0009;
-
+  border-radius: 13px;
+  padding: 14px;
   display: grid;
   gap: 8px;
-
-  z-index: 3;
 }
 
-#club10 .clubPanel h2,
-#club10 .clubPanel p {
+.clubPanel h2,
+.clubPanel p {
   margin: 0;
-  line-height: 1.35;
 }
 
-/* RESULTADOS DE TRAGAPERRAS */
-
-#club10 .clubReels {
-  font-size: 26px;
+.clubReels {
+  font-size: 24px;
   text-align: center;
-  letter-spacing: 5px;
-}
-
-#club10 [hidden] {
-  display: none !important;
 }
 
 /* ADAPTACIÓN A ORDENADOR */
 
 @media (pointer: fine) {
 
-  #club10 .clubPad {
+  #joystick,
+  #interact,
+  .clubPad {
     display: none;
   }
 }
 
 /* ADAPTACIÓN A MÓVIL HORIZONTAL */
 
-@media (orientation: landscape)
-and (max-height: 520px) {
+@media (max-height: 520px) {
 
-  #progress10 {
-    top: 87px;
-    width: 118px;
-    padding: 4px 7px;
+  #wallet08 {
+    top: 54px;
   }
 
-  #progress10 strong {
-    font-size: 12px;
+  #progress10 {
+    top: 88px;
+    width: 118px;
+  }
+
+  #zonePanel {
+    max-height: 80dvh;
+    bottom: 8px;
   }
 
   .outfitItems {
-    max-height: 100px;
+    max-height: 105px;
   }
 
-  .outfitItem {
-    min-height: 55px;
-  }
-
-  #zonePanel:has(.outfit09) {
-    max-height: 86dvh;
-    overflow: auto;
-    touch-action: pan-y;
-  }
-}
-
-@media (max-height: 520px) {
-
-  #club10 .clubPanel {
-    max-height: 70dvh;
+  .panel {
     padding: 9px;
-    gap: 5px;
+    gap: 4px;
   }
 
-  #club10 button,
-  #club10 select {
-    padding: 7px;
+  .clubPanel {
+    max-height: 70dvh;
   }
 }
