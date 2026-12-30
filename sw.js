@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "game101-core-1.1.0";
+const CACHE_NAME = "game101-core-1.2.0";
 
 const APP_FILES = [
   "./",
@@ -21,7 +21,13 @@ const APP_FILES = [
   "./assets/js/storage.js",
   "./assets/js/players.js",
   "./assets/js/settings.js",
-  "./assets/js/game-engine.js"
+  "./assets/js/game-engine.js",
+  "./assets/js/module-loader.js",
+  "./assets/js/game-launcher.js",
+
+  "./games/_template/index.js",
+  "./games/taboo/index.js",
+  "./games/taboo/taboo.css"
 ];
 
 self.addEventListener("install", event => {
@@ -37,7 +43,10 @@ self.addEventListener("activate", event => {
     caches.keys()
       .then(keys => Promise.all(
         keys
-          .filter(key => key.startsWith("game101-") && key !== CACHE_NAME)
+          .filter(key =>
+            key.startsWith("game101-") &&
+            key !== CACHE_NAME
+          )
           .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
