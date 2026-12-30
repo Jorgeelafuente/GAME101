@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "game101-core-1.2.0";
+const CACHE_NAME = "game101-core-1.3.0";
 
 const APP_FILES = [
   "./",
@@ -25,7 +25,7 @@ const APP_FILES = [
   "./assets/js/module-loader.js",
   "./assets/js/game-launcher.js",
 
-  "./games/_template/index.js",
+  "./games/taboo/words.js",
   "./games/taboo/index.js",
   "./games/taboo/taboo.css"
 ];
@@ -34,7 +34,7 @@ self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache => cache.addAll(APP_FILES))
-      .then(() => self.skipWaiting())
+
   );
 });
 
@@ -67,7 +67,7 @@ self.addEventListener("fetch", event => {
   }
 
   event.respondWith(
-    caches.match(request).then(cached => {
+    caches.open(CACHE_NAME).then(cache => cache.match(request)).then(cached => {
       if (cached) {
         return cached;
       }
@@ -89,7 +89,7 @@ self.addEventListener("fetch", event => {
       });
     }).catch(() => {
       if (request.mode === "navigate") {
-        return caches.match("./index.html");
+        return caches.open(CACHE_NAME).then(cache => cache.match("./index.html"));
       }
 
       return new Response("", {
