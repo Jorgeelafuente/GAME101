@@ -269,7 +269,7 @@ function renderPlayers() {
 }
 
 function renderRecords() {
-  const records = Storage.getRecords();
+  const records = Storage.getRecords().filter(Boolean).reverse();
 
   main.innerHTML = `
     <section class="page">
@@ -290,7 +290,7 @@ function renderRecords() {
                   <div class="player-avatar">★</div>
                   <div>
                     <div class="player-name">
-                      ${escapeHTML(record.gameName || "Partida")}
+                      ${escapeHTML(record.gameName || "Partida")} · ${record.createdAt && Number.isFinite(Date.parse(record.createdAt)) ? new Date(record.createdAt).toLocaleString("es-ES") : ""}
                     </div>
                     <div class="page-subtitle">
                       ${escapeHTML(record.description || "Resultado registrado")}
@@ -364,9 +364,9 @@ function renderSettings() {
         <div class="setting-row">
           <div class="setting-info">
             <strong>GAME 101</strong>
-            <span>Versión inicial del núcleo</span>
+            <span>Versión del núcleo</span>
           </div>
-          <span class="eyebrow">CORE 1.0</span>
+          <span class="eyebrow">CORE 1.3.0</span>
         </div>
 
         <div class="setting-row">
