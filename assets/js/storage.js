@@ -125,7 +125,9 @@ export const Storage = {
       createdAt: new Date().toISOString()
     });
 
-    return save();
+    if (save()) return true;
+    state.records.pop();
+    return false;
   },
 
   getGameData(gameId) {
