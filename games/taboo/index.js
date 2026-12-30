@@ -1,709 +1,247 @@
+import { WORDS } from "./words.js";
+import { Storage } from "../../assets/js/storage.js";
 
-/*
- * =========================================================
- * GAME 101 — TABOO
- * Módulo independiente
- * =========================================================
- */
+const modes = { single: "Por turnos", speed: "Contrarreloj", teams: "Equipos" };
+const actions = { hits: "+1 Acierto", skips: "Pasar", faults: "−1 Prohibida" };
+const defaults = { mode: "single", rounds: 3, duration: 60 };
+let root, style, timer, game;
 
-const WORDS = [
-  { word: "PLAYA", forbidden: ["ARENA", "MAR", "VERANO", "OLAS", "TOALLA"] },
-  { word: "AVIÓN", forbidden: ["VOLAR", "AEROPUERTO", "PILOTO", "ALAS", "VIAJE"] },
-  { word: "PIZZA", forbidden: ["QUESO", "TOMATE", "ITALIA", "MASA", "HORNO"] },
-  { word: "ORDENADOR", forbidden: ["TECLADO", "RATÓN", "PANTALLA", "INTERNET", "PORTÁTIL"] },
-  { word: "FÚTBOL", forbidden: ["BALÓN", "GOL", "PORTERÍA", "JUGADOR", "EQUIPO"] },
-  { word: "ELEFANTE", forbidden: ["TROMPA", "GRANDE", "ANIMAL", "AFRICA", "OREJAS"] },
-  { word: "CUMPLEAÑOS", forbidden: ["TARTA", "VELAS", "REGALO", "FIESTA", "AÑOS"] },
-  { word: "HELADO", forbidden: ["FRÍO", "VERANO", "SABOR", "CUCHARA", "CONO"] },
-  { word: "CINE", forbidden: ["PELÍCULA", "PANTALLA", "PALOMITAS", "ACTOR", "ENTRADAS"] },
-  { word: "BICICLETA", forbidden: ["RUEDAS", "PEDALES", "CASCO", "MANILLAR", "MONTAR"] },
-  { word: "MÉDICO", forbidden: ["HOSPITAL", "ENFERMO", "CONSULTA", "RECETA", "SALUD"] },
-  { word: "GUITARRA", forbidden: ["MÚSICA", "CUERDAS", "TOCAR", "INSTRUMENTO", "ACORDES"] },
-  { word: "NAVIDAD", forbidden: ["ÁRBOL", "REGALOS", "PAPÁ NOEL", "DICIEMBRE", "REYES"] },
-  { word: "ASCENSOR", forbidden: ["SUBIR", "BAJAR", "EDIFICIO", "BOTONES", "PLANTAS"] },
-  { word: "PIRATA", forbidden: ["BARCO", "TESORO", "PARCHE", "MAR", "ESPADA"] },
-  { word: "FOTOGRAFÍA", forbidden: ["CÁMARA", "FOTO", "IMAGEN", "FLASH", "RETRATO"] },
-  { word: "DENTISTA", forbidden: ["DIENTES", "BOCA", "MÉDICO", "CARIES", "SILLA"] },
-  { word: "SEMÁFORO", forbidden: ["ROJO", "VERDE", "AMARILLO", "COCHE", "CALLE"] },
-  { word: "BIBLIOTECA", forbidden: ["LIBROS", "LEER", "SILENCIO", "ESTUDIAR", "PRESTAR"] },
-  { word: "CHOCOLATE", forbidden: ["DULCE", "CACAO", "TABLETA", "LECHE", "POSTRE"] },
-  { word: "ASTRONAUTA", forbidden: ["ESPACIO", "LUNA", "COHETE", "NASA", "TRAJE"] },
-  { word: "PARAGUAS", forbidden: ["LLUVIA", "MOJARSE", "AGUA", "ABRIR", "TORMENTA"] },
-  { word: "COCINERO", forbidden: ["COMIDA", "RESTAURANTE", "CHEF", "SARTÉN", "RECETA"] },
-  { word: "MONOPOLY", forbidden: ["JUEGO", "DINERO", "CALLES", "CASAS", "HOTELES"] },
-  { word: "DRAGÓN", forbidden: ["FUEGO", "ALAS", "FANTASÍA", "VOLADOR", "MONSTRUO"] },
-  { word: "ESPEJO", forbidden: ["REFLEJO", "MIRAR", "CRISTAL", "CARA", "BAÑO"] },
-  { word: "PISCINA", forbidden: ["AGUA", "NADAR", "VERANO", "CLORO", "BAÑADOR"] },
-  { word: "MICROONDAS", forbidden: ["CALENTAR", "COMIDA", "COCINA", "PLATO", "MINUTOS"] },
-  { word: "SUPERMERCADO", forbidden: ["COMPRAR", "CARRITO", "COMIDA", "CAJA", "PASILLOS"] },
-  { word: "VOLCÁN", forbidden: ["LAVA", "FUEGO", "MONTAÑA", "ERUPCIÓN", "ROCAS"] },
-  { word: "PAYASO", forbidden: ["CIRCO", "NARIZ", "ROJA", "RISA", "MAQUILLAJE"] },
-  { word: "TREN", forbidden: ["VÍAS", "ESTACIÓN", "VAGONES", "LOCOMOTORA", "BILLETE"] },
-  { word: "RELOJ", forbidden: ["HORA", "TIEMPO", "MINUTOS", "MUÑECA", "AGUJAS"] },
-  { word: "BODA", forbidden: ["NOVIOS", "MATRIMONIO", "ANILLO", "VESTIDO", "CELEBRACIÓN"] },
-  { word: "GAFAS", forbidden: ["OJOS", "VER", "LENTES", "MONTURA", "SOL"] },
-  { word: "BOMBERO", forbidden: ["FUEGO", "MANGUERA", "INCENDIO", "CAMIÓN", "RESCATE"] },
-  { word: "DESIERTO", forbidden: ["ARENA", "CALOR", "CAMELLO", "SECO", "DUNAS"] },
-  { word: "PINGÜINO", forbidden: ["HIELO", "FRÍO", "ANTÁRTIDA", "AVE", "BLANCO"] },
-  { word: "ASCENSOR", forbidden: ["SUBIR", "BAJAR", "BOTONES", "EDIFICIO", "PLANTA"] },
-  { word: "TORTILLA", forbidden: ["HUEVO", "PATATA", "CEBOLLA", "SARTÉN", "COMIDA"] }
-];
-
-const state = {
-  initialized: false,
-  context: null,
-  container: null,
-  phase: "setup",
-  config: null,
-  teams: [],
-  round: 1,
-  turnCount: 0,
-  turnSeconds: 0,
-  remainingSeconds: 0,
-  timer: null,
-  deck: [],
-  currentCard: null,
-  lastTurn: null
-};
-
-let styleElement = null;
-
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[character]);
+function safe(value) {
+  const span = document.createElement("span");
+  span.textContent = value;
+  return span.innerHTML;
 }
 
-function shuffle(items) {
-  const result = [...items];
-
-  for (let i = result.length - 1; i > 0; i--) {
+function shuffled(items) {
+  const list = [...items];
+  for (let i = list.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
+    [list[i], list[j]] = [list[j], list[i]];
   }
-
-  return result;
+  return list;
 }
 
-function getTotalTurns() {
-  return state.config.rounds * 2;
-}
-
-function getActiveTeamIndex() {
-  return state.turnCount % 2;
-}
-
-function getActivePlayer() {
-  const team = state.teams[getActiveTeamIndex()];
-  if (!team || !team.players.length) return null;
-
-  const playerIndex =
-    Math.floor(state.turnCount / 2) % team.players.length;
-
-  return team.players[playerIndex];
-}
-
-function getNextCard() {
-  if (!state.deck.length) {
-    state.deck = shuffle(WORDS);
+function draw() {
+  if (!game.deck.length) {
+    game.deck = shuffled(WORDS);
+    if (game.deck.at(-1) === game.card) game.deck.reverse();
   }
-
-  return state.deck.pop();
+  game.card = game.deck.pop();
 }
 
-function loadStylesheet() {
-  if (styleElement && styleElement.isConnected) return;
-
-  styleElement = document.createElement("link");
-  styleElement.rel = "stylesheet";
-  styleElement.href = new URL("./taboo.css", import.meta.url).href;
-  styleElement.dataset.game101Taboo = "true";
-
-  document.head.appendChild(styleElement);
+function clock(seconds) {
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
 
-function stopTimer() {
-  if (state.timer !== null) {
-    window.clearInterval(state.timer);
-    state.timer = null;
-  }
+function button(key, label, attrs = "") {
+  return `<button type="button" data-key="${key}" ${attrs}>${label}</button>`;
 }
 
-function createTeams(players) {
-  const shuffledPlayers = shuffle(players);
+function screen(phase, content) {
+  game.phase = phase;
+  root.innerHTML = `<div class="t-head"><b>TABOO <i> / 101</i></b>
+    ${button("exit", "Salir ×")}</div>${content}`;
+  if (phase !== "setup" || !game.configuring) window.scrollTo({top:0, behavior:"instant"});
+}
 
-  state.teams = [
-    {
-      id: "team-a",
-      name: "EQUIPO CIAN",
-      color: "cyan",
-      score: 0,
-      players: []
-    },
-    {
-      id: "team-b",
-      name: "EQUIPO PÚRPURA",
-      color: "purple",
-      score: 0,
-      players: []
+function options(field, values, format) {
+  return `<div class="t-row">${values.map(value =>
+    button(field + "-" + value, format(value),
+      `aria-pressed="${game[field] === value}"`)).join("")}</div>`;
+}
+
+function profile(player, history, all) {
+  const stats = all.flatMap(record => Array.isArray(record.results)
+    ? record.results.filter(p => p?.id === player.id && Number.isFinite(p.points)) : []);
+  const sum = key => stats.reduce((total, p) => total + (Number.isFinite(p[key]) ? p[key] : 0), 0);
+  const count = key => stats.filter(p => p.outcome === key).length;
+  const best = history.reduce((max, r) => {
+    const result = Array.isArray(r.results) && r.results.find(p => p?.id === player.id);
+    return Number.isFinite(result?.points) ? Math.max(max, result.points) : max;
+  }, -Infinity);
+  return `<details><summary>${safe(player.name)} <i>${stats.length} PJ · ${sum("points")} pts</i></summary>
+    <p>${count("win")} ganadas · ${count("draw")} empatadas · ${count("loss")} perdidas</p>
+    <p>${sum("hits")} aciertos · ${sum("faults")} prohibidas · ${sum("skips")} pases</p>
+    Mejor puntuación con estos ajustes · ${Number.isFinite(best) ? best : "—"}</details>`;
+}
+
+function setup() {
+  const speed = game.mode === "speed";
+  const teams = game.mode === "teams";
+  const all = Storage.getRecords().filter(r => r?.gameId === "taboo");
+  const history = all.filter(r =>
+    r.mode === game.mode && r.duration === game.duration && (speed || r.rounds === game.rounds));
+  screen("setup", `
+    <h1>Prepara la partida</h1>
+    <div class="t-panel">
+      <h3>Modo de juego</h3>
+      ${options("mode", Object.keys(modes).filter(m => m !== "teams" || game.players.length >= 4), m => modes[m])}
+      <p>${speed ? "Cada persona juega una vez. Encadena palabras sin parar el reloj." :
+        teams ? "Dos equipos al azar. Una tarjeta por equipo y ronda. El portavoz va rotando." :
+        "Una tarjeta por persona y ronda. El móvil cambia de manos tras cada palabra."}</p>
+      ${speed ? "" : "<h3>Rondas</h3>" + options("rounds", [1,2,3,4,5,6,8,10], String)}
+      <h3>Tiempo por turno</h3>
+      ${options("duration", speed ? [30,60,120,300,600] : [30,45,60,75,90,120], clock)}
+      <details><summary>Cómo jugar</summary>
+        <p>Quien sostiene el móvil da pistas sin enseñar la pantalla. Adivina ${teams ? "su equipo" : "el resto del grupo"}. Evita la palabra, las cinco prohibidas, sus derivados, gestos y deletreos.</p>
+        <p>Puntúa ${teams ? "el equipo" : "quien describe"}. Acierto +1, prohibida −1, pase o tiempo agotado 0. Marcad el resultado en el móvil. Gana la puntuación más alta.</p>
+      </details>
+    </div>
+    ${button("prepare", "Preparar turnos →", 'class="t-go"')}
+    <h3>Estadísticas de TABOO</h3>
+    <div class="t-panel">${game.players.map(p => profile(p, history, all)).join("")}</div>`);
+  game.configuring = true;
+}
+
+function prepare() {
+  game.results = shuffled(game.players).map(({id,name}) =>
+    ({id,name,points:0,hits:0,skips:0,faults:0}));
+  const teams = game.mode === "teams";
+  game.groups = teams ? ["Cian","Violeta"].map((name,i) => ({
+    name, members: game.results.filter((_,j) => j % 2 === i), points:0
+  })) : game.results.map(p => ({name:p.name, members:[p], points:0}));
+  game.turn = 0;
+  game.previous = "";
+  game.total = game.groups.length * (game.mode === "speed" ? 1 : game.rounds);
+  ready();
+}
+
+function ready() {
+  const groups = game.groups;
+  const round = Math.floor(game.turn / groups.length);
+  game.group = groups[game.turn % groups.length];
+  const members = game.group.members;
+  game.player = members[round % members.length];
+  screen("ready", `
+    <div class="t-panel t-center">
+      <h3>${modes[game.mode]} · Turno ${game.turn+1} de ${game.total}</h3>
+      <p>${game.previous}</p>
+      <p>Pasa el móvil a</p><h1>${safe(game.player.name)}</h1>
+      <p>${game.mode === "teams" ? "Equipo " + game.group.name + " · " : ""}${clock(game.duration)} · Solo tú debes ver la tarjeta</p>
+      ${button("play", "Estoy listo ▶", 'class="t-go"')}
+    </div>
+    ${scores()}`);
+}
+
+function scores() {
+  return game.groups.map(g => `<div class="t-score"><span>${safe(g.name)}
+    ${game.mode === "teams" ? "<br>" + g.members.map(p => safe(p.name)).join(", ") : ""}</span>
+    <i>${g.points} pts</i></div>`).join("");
+}
+
+function play() {
+  game.deadline = Date.now() + 1000 * game.duration;
+  game.before = game.group.points;
+  draw();
+  screen("play", `
+    <div class="t-score"><span>${safe(game.player.name)}</span><i data-score></i><strong data-clock></strong></div>
+    <progress max="${game.duration}" aria-label="Tiempo restante"></progress>
+    <div class="t-panel t-center"><h1 data-word></h1><h3>Palabras prohibidas</h3><div data-list></div></div>
+    <div class="t-row">${["faults","skips","hits"].map(k => button(k,actions[k])).join("")}</div>`);
+  showCard();
+  timer = setInterval(tick, 100);
+  tick();
+}
+
+function showCard() {
+  root.querySelector("[data-word]").textContent = game.card.word;
+  root.querySelector("[data-list]").innerHTML = game.card.forbidden.map(w => `<div>${safe(w)}</div>`).join("");
+  root.querySelector("[data-score]").textContent = game.group.points + " pts";
+}
+
+function tick() {
+  const left = (game.deadline - Date.now()) / 1000;
+  if (left <= 0) return endTurn("Tiempo agotado");
+  const display = root.querySelector("[data-clock]");
+  display.textContent = clock(Math.ceil(left));
+  display.classList.toggle("t-low",left <= 10);
+  root.querySelector("progress").value = left;
+}
+
+function resolve(key) {
+  if (Date.now() >= game.deadline) return tick();
+  const delta = key === "hits" ? 1 : key === "faults" ? -1 : 0;
+  game.player[key]++;
+  game.player.points += delta;
+  game.group.points += delta;
+  if (game.mode !== "speed") return endTurn(actions[key]);
+  draw();
+  showCard();
+}
+
+function endTurn(label) {
+  clearInterval(timer);
+  game.previous = `${safe(game.player.name)} · ${label} · ${game.group.points - game.before} pts`;
+  if (++game.turn < game.total) return ready();
+  game.groups.sort((a,b) => b.points - a.points);
+  const leaders = game.groups.filter(g => g.points === game.groups[0].points);
+  for (const group of game.groups) {
+    for (const player of group.members) {
+      player.outcome = !leaders.includes(group) ? "loss" : leaders.length > 1 ? "draw" : "win";
+      if (game.mode === "teams") player.team = group.name;
     }
-  ];
-
-  shuffledPlayers.forEach((player, index) => {
-    state.teams[index % 2].players.push({ ...player });
+  }
+  const title = (leaders.length > 1 ? "Empate · " : "Gana ") + leaders.map(g => g.name).join(", ");
+  const {mode, duration, rounds, results, sessionId} = game;
+  const saved = Storage.addRecord({
+    version:1, gameId:"taboo", gameName:"TABOO", sessionId, mode, duration,
+    rounds: mode === "speed" ? 1 : rounds, results,
+    description: [modes[mode], clock(duration), title, ...game.groups.map(g => g.name + " " + g.points)].join(" · ")
   });
+  screen("done", `<h3>Resultado final</h3><h1>${safe(title)}</h1>
+    ${scores()}<p role="status">${saved ? "Guardado en Récords" : "No se pudo guardar. Comprueba el espacio disponible."}</p>
+    ${button("again","Jugar otra vez", 'class="t-go"')}`);
 }
 
-function startTurn() {
-  stopTimer();
-
-  state.currentCard = getNextCard();
-  state.remainingSeconds = state.config.turnDuration;
-  state.phase = "playing";
-
-  renderCurrent();
-
-  state.timer = window.setInterval(() => {
-    state.remainingSeconds -= 1;
-
-    const timerElement = state.container?.querySelector(
-      "[data-taboo-timer]"
-    );
-
-    if (timerElement) {
-      timerElement.textContent = state.remainingSeconds;
-      timerElement.classList.toggle(
-        "taboo-timer-danger",
-        state.remainingSeconds <= 10
-      );
-    }
-
-    if (state.remainingSeconds <= 0) {
-      finishTurn("time");
-    }
-  }, 1000);
-}
-
-function finishTurn(result) {
-  if (state.phase !== "playing") return;
-
-  stopTimer();
-
-  const team = state.teams[getActiveTeamIndex()];
-  const player = getActivePlayer();
-
-  let points = 0;
-  let label = "";
-
-  if (result === "correct") {
-    points = 1;
-    label = "¡PALABRA ACERTADA!";
-  } else if (result === "taboo") {
-    points = -1;
-    label = "¡PALABRA PROHIBIDA!";
-  } else if (result === "pass") {
-    label = "PALABRA PASADA";
-  } else {
-    label = "¡TIEMPO AGOTADO!";
+function click(event) {
+  const target = event.target.closest("[data-key]");
+  if (!target || !root.contains(target)) return;
+  const key = target.dataset.key;
+  if (key === "exit") {
+    if (["play","ready"].includes(game.phase) && !confirm("¿Abandonar sin guardar la partida?")) return;
+    return window.dispatchEvent(new CustomEvent("game101:exit"));
   }
-
-  team.score += points;
-
-  state.lastTurn = {
-    teamName: team.name,
-    playerName: player?.name || "Jugador",
-    word: state.currentCard?.word || "",
-    result,
-    label,
-    points
-  };
-
-  state.turnCount += 1;
-
-  if (state.turnCount >= getTotalTurns()) {
-    state.phase = "finished";
-  } else {
-    state.phase = "between";
-    state.round = Math.floor(state.turnCount / 2) + 1;
-  }
-
-  renderCurrent();
-}
-
-function beginGame() {
-  const roundsInput = state.container.querySelector("#taboo-rounds");
-  const durationInput = state.container.querySelector("#taboo-duration");
-
-  const rounds = Number(roundsInput?.value);
-  const duration = Number(durationInput?.value);
-
-  if (!Number.isInteger(rounds) || rounds < 1 || rounds > 10) {
-    showMessage("Selecciona entre 1 y 10 rondas.");
-    return;
-  }
-
-  if (!Number.isInteger(duration) || duration < 30 || duration > 120) {
-    showMessage("La duración debe estar entre 30 y 120 segundos.");
-    return;
-  }
-
-  state.config.rounds = rounds;
-  state.config.turnDuration = duration;
-
-  createTeams(state.context.players);
-  state.round = 1;
-  state.turnCount = 0;
-  state.deck = shuffle(WORDS);
-  state.phase = "ready";
-
-  renderCurrent();
-}
-
-function showMessage(message) {
-  const element = state.container?.querySelector(
-    "[data-taboo-message]"
-  );
-
-  if (element) {
-    element.textContent = message;
+  if (game.phase === "setup") {
+    if (key === "prepare") return prepare();
+    const [field,value] = key.split("-");
+    game[field] = field === "mode" ? value : Number(value);
+    if (field === "mode" && ![30,60,120].includes(game.duration)) game.duration = 60;
+    setup();
+    root.querySelector('[data-key="' + key + '"]')?.focus({preventScroll:true});
+  } else if (game.phase === "ready" && key === "play") play();
+  else if (game.phase === "play" && Object.hasOwn(actions,key)) resolve(key);
+  else if (game.phase === "done" && key === "again") {
+    game.configuring = false;
+    setup();
   }
 }
 
-function renderSetup() {
-  const players = state.context.players;
-
-  return `
-    <section class="taboo-shell">
-      <header class="taboo-header">
-        <div class="taboo-eyebrow">GAME 101 · JUEGO DE PALABRAS</div>
-        <h1 class="taboo-title">TABOO</h1>
-        <p class="taboo-subtitle">
-          Describe la palabra. ¡Pero cuidado con las prohibidas!
-        </p>
-      </header>
-
-      <div class="taboo-panel">
-        <h2>PREPARAR PARTIDA</h2>
-
-        <div class="taboo-player-count">
-          <span>JUGADORES</span>
-          <strong>${players.length}</strong>
-        </div>
-
-        <div class="taboo-player-preview">
-          ${players.map(player => `
-            <span class="taboo-player-chip">
-              ${escapeHTML(player.name)}
-            </span>
-          `).join("")}
-        </div>
-
-        <div class="taboo-form-grid">
-          <label class="taboo-field">
-            <span>NÚMERO DE RONDAS</span>
-            <select id="taboo-rounds">
-              ${[1, 2, 3, 4, 5, 6, 8, 10].map(value => `
-                <option value="${value}" ${
-                  value === state.config.rounds ? "selected" : ""
-                }>${value} ${value === 1 ? "ronda" : "rondas"}</option>
-              `).join("")}
-            </select>
-          </label>
-
-          <label class="taboo-field">
-            <span>TIEMPO POR TURNO</span>
-            <select id="taboo-duration">
-              ${[30, 45, 60, 75, 90, 120].map(value => `
-                <option value="${value}" ${
-                  value === state.config.turnDuration ? "selected" : ""
-                }>${value} segundos</option>
-              `).join("")}
-            </select>
-          </label>
-        </div>
-
-        <div class="taboo-rules">
-          <h3>REGLAS</h3>
-          <p><strong>+1 punto</strong> por cada palabra acertada.</p>
-          <p><strong>−1 punto</strong> si se dice una palabra prohibida.</p>
-          <p><strong>0 puntos</strong> si se decide pasar.</p>
-          <p>Los equipos se forman automáticamente y se equilibran.</p>
-        </div>
-
-        <p class="taboo-message" data-taboo-message aria-live="polite"></p>
-
-        <button class="taboo-button taboo-button-primary"
-          type="button" data-action="begin">
-          CREAR EQUIPOS Y CONTINUAR
-        </button>
-      </div>
-    </section>
-  `;
-}
-
-function renderTeams() {
-  return `
-    <section class="taboo-shell">
-      <header class="taboo-header">
-        <div class="taboo-eyebrow">TABOO · EQUIPOS</div>
-        <h1 class="taboo-title">¡QUE EMPIECE EL JUEGO!</h1>
-        <p class="taboo-subtitle">
-          Estos son los equipos de la partida.
-        </p>
-      </header>
-
-      <div class="taboo-team-grid">
-        ${state.teams.map(team => `
-          <article class="taboo-team-card taboo-team-${team.color}">
-            <h2>${team.name}</h2>
-            <div class="taboo-team-score">${team.score}</div>
-            <div class="taboo-team-members">
-              ${team.players.map(player => `
-                <span>${escapeHTML(player.name)}</span>
-              `).join("")}
-            </div>
-          </article>
-        `).join("")}
-      </div>
-
-      <div class="taboo-panel">
-        <p class="taboo-instruction">
-          Cada equipo tendrá un turno por ronda. El móvil irá pasando
-          de un equipo al siguiente.
-        </p>
-        <button class="taboo-button taboo-button-primary"
-          type="button" data-action="start-turn">
-          COMENZAR PRIMER TURNO
-        </button>
-      </div>
-    </section>
-  `;
-}
-
-function renderPlaying() {
-  const team = state.teams[getActiveTeamIndex()];
-  const player = getActivePlayer();
-  const card = state.currentCard;
-
-  return `
-    <section class="taboo-shell">
-      <div class="taboo-game-top">
-        <span class="taboo-round">RONDA ${state.round} / ${state.config.rounds}</span>
-        <span class="taboo-team-indicator taboo-team-${team.color}">
-          ${team.name}
-        </span>
-      </div>
-
-      <div class="taboo-turn-player">
-        <span>EXPLICA LA PALABRA</span>
-        <strong>${escapeHTML(player?.name || "Jugador")}</strong>
-      </div>
-
-      <div class="taboo-timer" data-taboo-timer>
-        ${state.remainingSeconds}
-      </div>
-
-      <article class="taboo-word-card">
-        <div class="taboo-card-label">PALABRA A ADIVINAR</div>
-        <h2>${escapeHTML(card.word)}</h2>
-
-        <div class="taboo-forbidden">
-          <span>NO PUEDES DECIR</span>
-          <ul>
-            ${card.forbidden.map(word => `
-              <li>${escapeHTML(word)}</li>
-            `).join("")}
-          </ul>
-        </div>
-      </article>
-
-      <div class="taboo-score-strip">
-        ${state.teams.map(item => `
-          <div class="taboo-score-item taboo-team-${item.color}">
-            <span>${item.name}</span>
-            <strong>${item.score}</strong>
-          </div>
-        `).join("")}
-      </div>
-
-      <div class="taboo-actions">
-        <button class="taboo-button taboo-button-correct"
-          type="button" data-action="correct">
-          ✓ ACERTADA (+1)
-        </button>
-
-        <button class="taboo-button taboo-button-forbidden"
-          type="button" data-action="taboo">
-          ✕ PROHIBIDA (−1)
-        </button>
-
-        <button class="taboo-button taboo-button-pass"
-          type="button" data-action="pass">
-          PASAR PALABRA
-        </button>
-      </div>
-
-      <p class="taboo-small-note">
-        El turno termina automáticamente cuando el tiempo llega a cero.
-      </p>
-    </section>
-  `;
-}
-
-function renderBetween() {
-  const last = state.lastTurn;
-  const roundFinished = state.turnCount % 2 === 0;
-  const nextTeam = state.teams[getActiveTeamIndex()];
-
-  return `
-    <section class="taboo-shell">
-      <header class="taboo-header">
-        <div class="taboo-eyebrow">TABOO · RESULTADO DEL TURNO</div>
-        <h1 class="taboo-title">${escapeHTML(last.label)}</h1>
-        <p class="taboo-subtitle">
-          ${escapeHTML(last.playerName)} · ${escapeHTML(last.teamName)}
-        </p>
-      </header>
-
-      <div class="taboo-panel taboo-result-panel">
-        <div class="taboo-result-word">${escapeHTML(last.word)}</div>
-        <div class="taboo-result-points ${
-          last.points > 0 ? "is-positive" :
-          last.points < 0 ? "is-negative" : ""
-        }">
-          ${last.points > 0 ? "+1 punto" :
-            last.points < 0 ? "−1 punto" : "Sin cambios"}
-        </div>
-
-        <div class="taboo-score-strip">
-          ${state.teams.map(team => `
-            <div class="taboo-score-item taboo-team-${team.color}">
-              <span>${team.name}</span>
-              <strong>${team.score}</strong>
-            </div>
-          `).join("")}
-        </div>
-
-        ${roundFinished ? `
-          <h2 class="taboo-round-complete">RONDA ${state.round - 1} COMPLETADA</h2>
-        ` : `
-          <h2 class="taboo-next-team">PREPARAD EL MÓVIL</h2>
-          <p>Ahora juega ${escapeHTML(nextTeam.name)}.</p>
-        `}
-
-        <button class="taboo-button taboo-button-primary"
-          type="button" data-action="continue">
-          ${roundFinished ? "CONTINUAR A LA SIGUIENTE RONDA" : "PASAR AL SIGUIENTE EQUIPO"}
-        </button>
-      </div>
-    </section>
-  `;
-}
-
-function renderFinished() {
-  const [teamA, teamB] = state.teams;
-  let resultTitle = "¡EMPATE!";
-
-  if (teamA.score > teamB.score) {
-    resultTitle = `${teamA.name} GANA`;
-  } else if (teamB.score > teamA.score) {
-    resultTitle = `${teamB.name} GANA`;
-  }
-
-  return `
-    <section class="taboo-shell">
-      <header class="taboo-header">
-        <div class="taboo-eyebrow">GAME 101 · TABOO</div>
-        <h1 class="taboo-title">¡PARTIDA TERMINADA!</h1>
-        <p class="taboo-subtitle">${resultTitle}</p>
-      </header>
-
-      <div class="taboo-final-scores">
-        ${state.teams.map(team => `
-          <article class="taboo-team-card taboo-team-${team.color}">
-            <h2>${team.name}</h2>
-            <div class="taboo-team-score">${team.score}</div>
-            <div class="taboo-team-members">
-              ${team.players.map(player => `
-                <span>${escapeHTML(player.name)}</span>
-              `).join("")}
-            </div>
-          </article>
-        `).join("")}
-      </div>
-
-      <div class="taboo-panel">
-        <h2>${resultTitle}</h2>
-        <p class="taboo-instruction">
-          Gracias por jugar a TABOO en GAME 101.
-        </p>
-        <button class="taboo-button taboo-button-primary"
-          type="button" data-action="restart">
-          JUGAR OTRA VEZ
-        </button>
-        <button class="taboo-button taboo-button-secondary"
-          type="button" data-action="exit">
-          VOLVER A LOS JUEGOS
-        </button>
-      </div>
-    </section>
-  `;
-}
-
-function renderCurrent() {
-  if (!state.container) return;
-
-  const screens = {
-    setup: renderSetup,
-    ready: renderTeams,
-    playing: renderPlaying,
-    between: renderBetween,
-    finished: renderFinished
-  };
-
-  state.container.innerHTML = (
-    screens[state.phase] || renderSetup
-  )();
-}
-
-function handleClick(event) {
-  const button = event.target.closest("[data-action]");
-  if (!button || !state.container.contains(button)) return;
-
-  const action = button.dataset.action;
-
-  switch (action) {
-    case "begin":
-      beginGame();
-      break;
-
-    case "start-turn":
-      startTurn();
-      break;
-
-    case "correct":
-      finishTurn("correct");
-      break;
-
-    case "taboo":
-      finishTurn("taboo");
-      break;
-
-    case "pass":
-      finishTurn("pass");
-      break;
-
-    case "continue":
-      if (state.phase !== "between") return;
-
-      if (state.turnCount >= getTotalTurns()) {
-        state.phase = "finished";
-        renderCurrent();
-      } else {
-        startTurn();
-      }
-      break;
-
-    case "restart":
-      stopTimer();
-      state.phase = "setup";
-      state.round = 1;
-      state.turnCount = 0;
-      state.teams = [];
-      state.lastTurn = null;
-      renderCurrent();
-      break;
-
-    case "exit":
-      window.dispatchEvent(new CustomEvent("game101:exit"));
-      break;
-  }
-}
-
-const GameModule = {
-  id: "taboo",
-  name: "TABOO",
-
-  getConfig() {
-    return {
-      rounds: 2,
-      turnDuration: 60
-    };
+export default {
+  id:"taboo", name:"TABOO",
+  getConfig() { return {...defaults}; },
+  start(context) {
+    const {players,sessionId,config} = context;
+    if (game || players.length < 2 || players.length > 20 || new Set(players.map(p => p.id)).size !== players.length)
+      throw new Error("Se necesitan entre 2 y 20 jugadores distintos.");
+    game = {...defaults,...config,players,sessionId,deck:[]};
+    if (game.mode === "teams" && players.length < 4) game.mode = "single";
+    style = document.createElement("link");
+    style.rel = "stylesheet";
+    style.href = new URL("./taboo.css",import.meta.url).href;
+    document.head.append(style);
   },
-
-  async start(context) {
-    if (state.initialized) {
-      throw new Error("TABOO ya está inicializado.");
-    }
-
-    if (
-      !context ||
-      !Array.isArray(context.players) ||
-      context.players.length < 4 ||
-      context.players.length > 20
-    ) {
-      throw new Error(
-        "TABOO necesita entre 4 y 20 jugadores."
-      );
-    }
-
-    state.context = context;
-    state.config = {
-      ...this.getConfig(),
-      ...(context.config || {})
-    };
-
-    state.phase = "setup";
-    state.initialized = true;
-
-    loadStylesheet();
-  },
-
   render(container) {
-    if (!state.initialized) {
-      throw new Error("TABOO no está inicializado.");
-    }
-
-    if (!(container instanceof HTMLElement)) {
-      throw new Error("El contenedor de TABOO no es válido.");
-    }
-
-    state.container = container;
-    state.container.addEventListener("click", handleClick);
-
-    renderCurrent();
+    root = document.createElement("section");
+    root.className = "tb101";
+    container.replaceChildren(root);
+    root.addEventListener("click",click);
+    setup();
   },
-
-  async destroy() {
-    stopTimer();
-
-    if (state.container) {
-      state.container.removeEventListener("click", handleClick);
-      state.container.replaceChildren();
-    }
-
-    if (styleElement) {
-      styleElement.remove();
-      styleElement = null;
-    }
-
-    state.initialized = false;
-    state.context = null;
-    state.container = null;
-    state.config = null;
-    state.teams = [];
-    state.deck = [];
-    state.currentCard = null;
-    state.lastTurn = null;
-    state.phase = "setup";
-    state.round = 1;
-    state.turnCount = 0;
-    state.remainingSeconds = 0;
+  destroy() {
+    clearInterval(timer);
+    root?.removeEventListener("click",click);
+    root?.remove();
+    style?.remove();
+    root = style = game = null;
   }
 };
-
-export default GameModule;
