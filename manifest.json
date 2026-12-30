@@ -1,1 +1,17 @@
-
+{
+  "id": "./",
+  "name": "GAME 101",
+  "short_name": "GAME 101",
+  "description": "The Party Starts Here. Juegos para compartir con amigos.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090B16",
+  "theme_color": "#090B16",
+  "categories": [
+    "games",
+    "entertainment"
+  ]
+}
