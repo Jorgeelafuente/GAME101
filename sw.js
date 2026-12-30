@@ -1,16 +1,21 @@
-const CACHE_NAME = "game101-core-1.0.0";
+
+const CACHE_NAME = "game101-core-1.1.0";
 
 const APP_FILES = [
   "./",
   "./index.html",
   "./manifest.json",
+
   "./assets/css/tokens.css",
   "./assets/css/reset.css",
   "./assets/css/layout.css",
   "./assets/css/components.css",
   "./assets/css/navigation.css",
   "./assets/css/responsive.css",
+  "./assets/css/intro.css",
+
   "./assets/js/app.js",
+  "./assets/js/intro.js",
   "./assets/js/router.js",
   "./assets/js/registry.js",
   "./assets/js/storage.js",
