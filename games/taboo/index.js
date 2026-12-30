@@ -489,7 +489,7 @@ function renderBetween() {
         </div>
 
         ${roundFinished ? `
-          <h2 class="taboo-round-complete">RONDA ${state.round} COMPLETADA</h2>
+          <h2 class="taboo-round-complete">RONDA ${state.round - 1} COMPLETADA</h2>
         ` : `
           <h2 class="taboo-next-team">PREPARAD EL MÓVIL</h2>
           <p>Ahora juega ${escapeHTML(nextTeam.name)}.</p>
