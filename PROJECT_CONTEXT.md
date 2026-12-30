@@ -237,7 +237,7 @@ Las actualizaciones deben evitar mezclar recursos
 de diferentes versiones durante una partida.
 
 Versión actual de caché:
-game101-core-1.1.0
+game101-core-1.3.0
 
 Los nuevos recursos deben incorporarse a APP_FILES
 cuando se añadan al proyecto.
@@ -282,6 +282,9 @@ GAME-101/
 ├── sw.js
 ├── PROJECT_CONTEXT.md
 │
+├── games/
+│   ├── template/index.js
+│   └── taboo/ (index.js, taboo.css, words.js)
 └── assets/
     ├── css/
     │   ├── tokens.css
@@ -300,12 +303,14 @@ GAME-101/
         ├── storage.js
         ├── players.js
         ├── settings.js
+        ├── module-loader.js
+        ├── game-launcher.js
         └── game-engine.js
 
 ## 12. Estado actual
 
 Versión:
-CORE 1.1.0 — Identidad audiovisual integrada.
+CORE 1.3.0 — Partidas y resultados locales.
 
 Implementado en CORE 1.0:
 
@@ -331,14 +336,17 @@ Añadido en CORE 1.1.0:
 - Compatibilidad con movimiento reducido.
 - Caché de los nuevos recursos.
 
-Pendiente:
+Desde CORE 1.2 y 1.3
 
-- Contrato definitivo de configuración y ejecución.
-- Integración de módulos reales.
-- TABOO.
+- GameLauncher selecciona participantes, ModuleLoader importa el módulo y GameEngine controla la sesión.
+- TABOO admite turnos individuales, contrarreloj y equipos. Baraja de 200 tarjetas.
+- Cada partida terminada genera un registro local con gameId, gameName, description, mode, duration, rounds, results y createdAt. Cada resultado identifica al jugador por id y guarda puntos, aciertos, infracciones, pases y desenlace. Las estadísticas se calculan sobre el historial.
+- Las actualizaciones del service worker esperan al cierre de las pestañas activas.
+
+Pendiente:
 - LA BOMBA.
 - IMPOSTOR.
-- Récords reales de partidas.
+- Incorporar resultados de los próximos módulos.
 - Pruebas completas de funcionamiento offline.
 - Pruebas de rendimiento en distintos dispositivos.
 
