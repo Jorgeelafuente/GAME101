@@ -1,0 +1,553 @@
+
+/* =========================================================
+   GAME 101 — TABOO
+   Estilos aislados del módulo
+   ========================================================= */
+
+.taboo-shell {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+  color: #f5f7ff;
+  animation: taboo-appear 0.3s ease both;
+}
+
+.taboo-shell,
+.taboo-shell * {
+  box-sizing: border-box;
+}
+
+.taboo-header {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.taboo-eyebrow {
+  color: #00d9ff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  margin-bottom: 10px;
+}
+
+.taboo-title {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(2rem, 7vw, 3.5rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 22px rgba(0, 217, 255, 0.22);
+}
+
+.taboo-subtitle {
+  margin: 10px 0 0;
+  color: #aeb5cc;
+  line-height: 1.6;
+}
+
+.taboo-panel {
+  padding: 24px;
+  background: #171a2b;
+  border: 1px solid rgba(168, 85, 247, 0.22);
+  border-radius: 20px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.2);
+}
+
+.taboo-panel h2 {
+  margin: 0 0 20px;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+}
+
+.taboo-player-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 12px;
+  color: #aeb5cc;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.taboo-player-count strong {
+  color: #00d9ff;
+  font-size: 1.5rem;
+}
+
+.taboo-player-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.taboo-player-chip {
+  padding: 7px 11px;
+  color: #e9eaff;
+  background: #22263c;
+  border: 1px solid #343953;
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+
+.taboo-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.taboo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.taboo-field span {
+  color: #aeb5cc;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.taboo-field select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  color: #fff;
+  background: #090b16;
+  border: 1px solid #373d58;
+  border-radius: 10px;
+  font: inherit;
+}
+
+.taboo-field select:focus-visible,
+.taboo-button:focus-visible {
+  outline: 2px solid #00d9ff;
+  outline-offset: 3px;
+}
+
+.taboo-rules {
+  margin: 24px 0;
+  padding: 18px;
+  background: rgba(9, 11, 22, 0.6);
+  border-radius: 12px;
+}
+
+.taboo-rules h3 {
+  margin: 0 0 12px;
+  color: #00d9ff;
+  font-size: 0.76rem;
+  letter-spacing: 0.12em;
+}
+
+.taboo-rules p {
+  margin: 8px 0;
+  color: #c4c9da;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.taboo-rules strong {
+  color: #fff;
+}
+
+.taboo-message {
+  min-height: 20px;
+  color: #ff9b42;
+  font-size: 0.85rem;
+}
+
+.taboo-button {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.taboo-button:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.taboo-button:active {
+  transform: translateY(0);
+}
+
+.taboo-button-primary {
+  color: #07101a;
+  background: linear-gradient(110deg, #00d9ff, #65e9ff);
+  box-shadow: 0 6px 24px rgba(0, 217, 255, 0.16);
+}
+
+.taboo-button-secondary {
+  margin-top: 12px;
+  color: #e9eaff;
+  background: #292d43;
+  border: 1px solid #424863;
+}
+
+.taboo-team-grid,
+.taboo-final-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.taboo-team-card {
+  min-width: 0;
+  padding: 20px;
+  text-align: center;
+  background: #171a2b;
+  border: 1px solid #343953;
+  border-radius: 18px;
+}
+
+.taboo-team-card h2 {
+  margin: 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+}
+
+.taboo-team-cyan {
+  border-color: rgba(0, 217, 255, 0.5);
+}
+
+.taboo-team-purple {
+  border-color: rgba(168, 85, 247, 0.55);
+}
+
+.taboo-team-cyan h2,
+.taboo-team-cyan .taboo-score-item strong {
+  color: #00d9ff;
+}
+
+.taboo-team-purple h2,
+.taboo-team-purple .taboo-score-item strong {
+  color: #c58aff;
+}
+
+.taboo-team-score {
+  margin: 14px 0;
+  font-size: 2.7rem;
+  font-weight: 900;
+}
+
+.taboo-team-cyan .taboo-team-score {
+  color: #00d9ff;
+}
+
+.taboo-team-purple .taboo-team-score {
+  color: #c58aff;
+}
+
+.taboo-team-members {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #c4c9da;
+  font-size: 0.85rem;
+}
+
+.taboo-instruction {
+  color: #c4c9da;
+  line-height: 1.65;
+  text-align: center;
+}
+
+.taboo-game-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.taboo-round,
+.taboo-team-indicator {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.taboo-round {
+  color: #aeb5cc;
+}
+
+.taboo-team-indicator {
+  padding: 9px 12px;
+  background: #171a2b;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.taboo-team-indicator.taboo-team-cyan {
+  color: #00d9ff;
+}
+
+.taboo-team-indicator.taboo-team-purple {
+  color: #c58aff;
+}
+
+.taboo-turn-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.taboo-turn-player span {
+  color: #aeb5cc;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+
+.taboo-turn-player strong {
+  font-size: 1.2rem;
+}
+
+.taboo-timer {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  margin: 0 auto 20px;
+  color: #00d9ff;
+  background: rgba(0, 217, 255, 0.07);
+  border: 3px solid #00d9ff;
+  border-radius: 50%;
+  font-size: 2.5rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 28px rgba(0, 217, 255, 0.13);
+}
+
+.taboo-timer-danger {
+  color: #ff626f;
+  border-color: #ff626f;
+  background: rgba(255, 98, 111, 0.1);
+  box-shadow: 0 0 28px rgba(255, 98, 111, 0.2);
+  animation: taboo-pulse 0.7s ease infinite alternate;
+}
+
+.taboo-word-card {
+  padding: 26px 20px;
+  text-align: center;
+  background: #171a2b;
+  border: 1px solid rgba(0, 217, 255, 0.35);
+  border-radius: 20px;
+}
+
+.taboo-card-label {
+  color: #00d9ff;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+}
+
+.taboo-word-card h2 {
+  margin: 14px 0 24px;
+  color: #fff;
+  font-size: clamp(2rem, 8vw, 3.3rem);
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.taboo-forbidden > span {
+  color: #ff9b42;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.taboo-forbidden ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 460px;
+  margin: 14px auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.taboo-forbidden li {
+  padding: 10px 8px;
+  color: #ffd0a5;
+  background: rgba(255, 155, 66, 0.09);
+  border: 1px solid rgba(255, 155, 66, 0.2);
+  border-radius: 9px;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.taboo-score-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.taboo-score-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px;
+  background: #171a2b;
+  border: 1px solid #343953;
+  border-radius: 11px;
+}
+
+.taboo-score-item span {
+  color: #c4c9da;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.taboo-score-item strong {
+  font-size: 1.2rem;
+}
+
+.taboo-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.taboo-button-correct {
+  color: #07180f;
+  background: #63e6a4;
+}
+
+.taboo-button-forbidden {
+  color: #fff;
+  background: #bd4055;
+}
+
+.taboo-button-pass {
+  grid-column: 1 / -1;
+  color: #e9eaff;
+  background: #292d43;
+  border: 1px solid #424863;
+}
+
+.taboo-small-note {
+  margin: 14px 0 0;
+  color: #8e96b0;
+  font-size: 0.75rem;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.taboo-result-panel {
+  text-align: center;
+}
+
+.taboo-result-word {
+  color: #00d9ff;
+  font-size: 2rem;
+  font-weight: 900;
+}
+
+.taboo-result-points {
+  margin: 12px 0 20px;
+  color: #c4c9da;
+  font-weight: 800;
+}
+
+.taboo-result-points.is-positive {
+  color: #63e6a4;
+}
+
+.taboo-result-points.is-negative {
+  color: #ff626f;
+}
+
+.taboo-round-complete,
+.taboo-next-team {
+  margin: 24px 0 14px;
+  color: #fff;
+  font-size: 1rem;
+}
+
+.taboo-next-team {
+  color: #00d9ff;
+}
+
+@keyframes taboo-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes taboo-pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.05); }
+}
+
+@media (max-width: 560px) {
+  .taboo-shell {
+    padding: 18px 12px 30px;
+  }
+
+  .taboo-panel {
+    padding: 18px;
+  }
+
+  .taboo-form-grid,
+  .taboo-team-grid,
+  .taboo-final-scores {
+    grid-template-columns: 1fr;
+  }
+
+  .taboo-game-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .taboo-timer {
+    width: 90px;
+    height: 90px;
+    font-size: 2.1rem;
+  }
+
+  .taboo-word-card {
+    padding: 22px 14px;
+  }
+
+  .taboo-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .taboo-button-pass {
+    grid-column: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .taboo-shell,
+  .taboo-timer-danger {
+    animation: none;
+  }
+
+  .taboo-button {
+    transition: none;
+  }
+}
