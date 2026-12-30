@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -17,9 +18,90 @@
   <link rel="stylesheet" href="./assets/css/components.css">
   <link rel="stylesheet" href="./assets/css/navigation.css">
   <link rel="stylesheet" href="./assets/css/responsive.css">
+  <link rel="stylesheet" href="./assets/css/intro.css">
 </head>
 
 <body>
+
+  <!-- GAME 101 INTRO -->
+  <div
+    id="game101-intro"
+    class="intro-overlay"
+    role="region"
+    aria-label="Presentación de GAME 101"
+  >
+    <div class="intro-background">
+      <div class="intro-grid"></div>
+      <div class="intro-glow intro-glow-one"></div>
+      <div class="intro-glow intro-glow-two"></div>
+      <div class="intro-scanline"></div>
+      <div class="intro-particles" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+    </div>
+
+    <div class="intro-content">
+
+      <div class="intro-system">
+        <span class="intro-system-dot"></span>
+        SYSTEM ONLINE
+      </div>
+
+      <div class="intro-energy intro-energy-one"></div>
+      <div class="intro-energy intro-energy-two"></div>
+
+      <div class="intro-logo" aria-label="GAME 101">
+        <span class="intro-logo-game">GAME</span>
+        <span class="intro-logo-number">101</span>
+      </div>
+
+      <div class="intro-logo-line"></div>
+
+      <p class="intro-tagline">
+        THE PARTY STARTS HERE
+      </p>
+
+      <div class="intro-loading">
+        <span class="intro-loading-label">INITIALIZING EXPERIENCE</span>
+        <div class="intro-loading-track">
+          <div class="intro-loading-progress"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="intro-corner intro-corner-top">
+      <span>G101</span>
+      <span>EST. 2026</span>
+    </div>
+
+    <div class="intro-corner intro-corner-bottom">
+      <span>PARTY SYSTEM</span>
+      <span>READY_</span>
+    </div>
+
+    <button
+      id="intro-skip"
+      class="intro-skip"
+      type="button"
+      aria-label="Saltar introducción"
+    >
+      SALTAR INTRO <span>→</span>
+    </button>
+  </div>
+
+  <!-- MAIN APPLICATION -->
   <div id="app">
     <header class="topbar">
       <button class="brand" type="button" data-action="home" aria-label="GAME 101 inicio">
@@ -71,6 +153,8 @@
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
   </div>
 
+  <script type="module" src="./assets/js/intro.js"></script>
   <script type="module" src="./assets/js/app.js"></script>
+
 </body>
 </html>
