@@ -1,3 +1,4 @@
+
 const games = [
   {
     id: "taboo",
@@ -12,10 +13,9 @@ const games = [
     color: "#00D9FF",
     icon: "▤",
     featured: false,
-    modulePath: null,
-    status: "preparing"
+    modulePath: "../../games/taboo/index.js",
+    status: "ready"
   },
-
   {
     id: "bomb",
     name: "LA BOMBA",
@@ -32,13 +32,12 @@ const games = [
     modulePath: null,
     status: "preparing"
   },
-
   {
     id: "impostor",
     name: "IMPOSTOR",
     description: "Descubre quién no conoce la palabra secreta.",
     shortDescription: "Todos saben algo... menos uno.",
-    category: "DED UCCIÓN",
+    category: "DEDUCCIÓN",
     players: {
       min: 3,
       max: 20
@@ -66,25 +65,32 @@ function validateGame(game) {
   );
 }
 
+function cloneGame(game) {
+  return {
+    ...game,
+    players: { ...game.players }
+  };
+}
+
 export const GameRegistry = {
   getAll() {
-    return games.map(game => ({ ...game }));
+    return games.map(cloneGame);
   },
 
   getById(id) {
     const game = games.find(item => item.id === id);
-    return game ? { ...game } : null;
+    return game ? cloneGame(game) : null;
   },
 
   getFeatured() {
     const game = games.find(item => item.featured);
-    return game ? { ...game } : null;
+    return game ? cloneGame(game) : null;
   },
 
   getAvailable() {
     return games
       .filter(game => game.status === "ready")
-      .map(game => ({ ...game }));
+      .map(cloneGame);
   },
 
   register(game) {
@@ -100,12 +106,13 @@ export const GameRegistry = {
 
     const normalized = {
       ...game,
+      players: { ...game.players },
       status: game.status || "ready",
       featured: Boolean(game.featured)
     };
 
     games.push(normalized);
 
-    return { ...normalized };
+    return cloneGame(normalized);
   }
 };
