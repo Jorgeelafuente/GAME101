@@ -237,7 +237,7 @@ Las actualizaciones deben evitar mezclar recursos
 de diferentes versiones durante una partida.
 
 Versión actual de caché:
-game101-core-1.3.0
+game101-core-1.3.2
 
 Los nuevos recursos deben incorporarse a APP_FILES
 cuando se añadan al proyecto.
@@ -284,6 +284,7 @@ GAME-101/
 │
 ├── games/
 │   ├── template/index.js
+│   ├── bomb/ (index.js, bomb.css, challenges.js)
 │   └── taboo/ (index.js, taboo.css, words.js)
 └── assets/
     ├── css/
@@ -310,7 +311,7 @@ GAME-101/
 ## 12. Estado actual
 
 Versión:
-CORE 1.3.0 — Partidas y resultados locales.
+CORE 1.3.0 con LA BOMBA 1.0 y caché 1.3.2.
 
 Implementado en CORE 1.0:
 
