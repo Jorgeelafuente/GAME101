@@ -1,4 +1,3 @@
-
 const games = [
   {
     id: "taboo",
@@ -7,7 +6,7 @@ const games = [
     shortDescription: "¡Que no se te escape ninguna palabra prohibida!",
     category: "PALABRAS",
     players: {
-      min: 4,
+      min: 2,
       max: 20
     },
     color: "#00D9FF",
