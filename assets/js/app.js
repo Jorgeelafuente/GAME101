@@ -1,3 +1,4 @@
+
 import { GameLauncher } from "./game-launcher.js";
 import { Router } from "./router.js";
 import { GameRegistry } from "./registry.js";
@@ -123,7 +124,9 @@ function renderGames() {
         return;
       }
 
-      toast("Preparando " + game.name);
+      GameLauncher.open(game, () => {
+        Router.navigate("games");
+      });
     });
   });
 }
