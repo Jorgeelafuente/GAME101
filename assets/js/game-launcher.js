@@ -197,10 +197,11 @@ async function startSelectedGame() {
 
   } finally {
     isLaunching = false;
+    if (selectedGame) updateSelection();
   }
 }
 
-async function closeGame() {
+async function closeGame(notify = true) {
   if (isClosing) return;
 
   isClosing = true;
@@ -226,7 +227,7 @@ async function closeGame() {
 
     isClosing = false;
 
-    if (typeof callback === "function") {
+    if (notify && typeof callback === "function") {
       callback();
     }
   }
@@ -246,7 +247,7 @@ function handleClick(event) {
   }
 
   if (cancelButton && main.contains(cancelButton)) {
-    closeGame();
+    if (!isLaunching) closeGame();
   }
 }
 
@@ -284,6 +285,18 @@ function handleChange(event) {
   }
 }
 
+// Mantener el router independiente y cerrar el módulo antes de navegar.
+document.addEventListener("click", async event => {
+  const button = event.target.closest(".topbar [data-page], .bottom-nav [data-page], .topbar [data-action=home]");
+  if (!button || !selectedGame) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (isClosing || isLaunching) return;
+  if (GameEngine.isPlaying() && !window.confirm("¿Salir del juego? Las partidas sin terminar no se guardan.")) return;
+  await closeGame(false);
+  button.click();
+}, true);
+
 export const GameLauncher = {
   open(game, onExit = null) {
     if (!game || game.status !== "ready") {
@@ -314,6 +327,7 @@ export const GameLauncher = {
     main.addEventListener("change", handleChange);
 
     renderPlayerSelection();
+    window.scrollTo(0, 0);
   },
 
   async close() {
