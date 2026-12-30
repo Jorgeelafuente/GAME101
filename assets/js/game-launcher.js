@@ -209,7 +209,10 @@ async function closeGame() {
     if (GameEngine.isPlaying()) {
       await GameEngine.stop();
     }
-  } finally {
+    } finally {
+    main.removeEventListener("click", handleClick);
+    main.removeEventListener("change", handleChange);
+
     window.removeEventListener(
       "game101:exit",
       handleGameExit
