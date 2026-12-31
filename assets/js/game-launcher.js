@@ -1,3 +1,4 @@
+import { avatar, escapeHTML } from "./avatars.js";
 import { Players } from "./players.js";
 import { ModuleLoader } from "./module-loader.js";
 import { GameEngine } from "./game-engine.js";
@@ -9,16 +10,6 @@ let selectedPlayerIds = new Set();
 let onExitCallback = null;
 let isLaunching = false;
 let isClosing = false;
-
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[character]);
-}
 
 function showMessage(message) {
   const element = main.querySelector("[data-launch-message]");
@@ -83,13 +74,7 @@ function renderPlayerSelection() {
               <div class="player-list">
                 ${players.map(player => `
                   <label class="player-row">
-                    <div
-                      class="player-avatar"
-                      style="--avatar-color: ${escapeHTML(player.color || "#00D9FF")}"
-                    >
-                      ${escapeHTML(player.name.charAt(0).toUpperCase())}
-                    </div>
-
+                    ${avatar(player,42)}
                     <span class="player-name">
                       ${escapeHTML(player.name)}
                     </span>
