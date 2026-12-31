@@ -95,9 +95,9 @@ function renderGames() {
                 <button
                   class="button button-secondary"
                   type="button"
-                  disabled
+                  ${featured.status==="ready" ? `data-game-id="${escapeHTML(featured.id)}"` : "disabled"}
                 >
-                  PRÓXIMAMENTE
+                  ${featured.status==='ready'?'JUGAR →':'PRÓXIMAMENTE'}
                 </button>
               </div>
             </section>
@@ -366,7 +366,7 @@ function renderSettings() {
             <strong>GAME 101</strong>
             <span>Versión del núcleo</span>
           </div>
-          <span class="eyebrow">CORE 1.3.0</span>
+          <span class="eyebrow">CORE 1.4.0</span>
         </div>
 
         <div class="setting-row">
