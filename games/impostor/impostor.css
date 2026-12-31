@@ -1,0 +1,35 @@
+.im101{max-width:660px;margin:auto;font-size:14px;overflow-wrap:anywhere;--violet:#d5a5ff}
+.im101 header,.im101 .im-check{display:flex;align-items:center;gap:8px}
+.im101 header{justify-content:space-between;font-size:20px;letter-spacing:-.7px;margin-bottom:16px}
+.im101 i,.im101 h2,.im101 [role=alert]{color:var(--violet)}
+.im101 h1{font-size:clamp(25px,5vw,36px);letter-spacing:-1px;margin:12px 0}
+.im101 small,.im101 h3{font-weight:850;font-size:11px;letter-spacing:1.6px;color:var(--cyan)}
+.im101 p{line-height:1.55;color:#bbc4e3;margin:13px 0}
+.im101 .im-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.im101 section,.im101 .im-intro,.im101 form,.im101>details{
+ padding:clamp(14px,3vw,24px);margin-bottom:13px;border:1px solid #ab71eb4f;border-radius:22px;
+ background:radial-gradient(ellipse at 90% 0%,#a855f726,transparent 58%),linear-gradient(125deg,#201936,#14182a)}
+.im101 section{text-align:center}
+.im101 section p{max-width:400px;margin:16px auto}
+.im101 section h2{margin:18px auto}
+.im101 label{font-size:12px;font-weight:700;color:#d9def3;min-width:0}
+.im101 input{accent-color:#c282ff;width:18px;height:18px;flex-shrink:0}
+.im101 button,.im101 select,.im101 textarea{border:1px solid #454863;background:#20243a;border-radius:13px;color:white;min-height:46px;padding:8px;font-size:13px;cursor:pointer;font-weight:750}
+.im101 select,.im101 textarea{width:100%;margin-top:7px;background:#111429}
+.im101 textarea{min-height:115px;font-size:16px}
+.im101 button[aria-pressed=true]{border-color:#d6aaff;background:#7230b24d;color:#e4caff;box-shadow:inset 0 0 15px #af70ff23}
+.im101 .im-main{width:100%;background:linear-gradient(110deg,#7932c5,#6636c4);border:1px solid #b981ff;font-size:16px;min-height:54px;margin:9px 0}
+.im101 details{padding:10px 0;border-top:1px solid #ffffff20}
+.im101 summary{cursor:pointer;font-weight:800;padding:6px 0}
+.im101 .im-check{min-height:37px}
+.im101 .im-card{
+ width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:clamp(182px,30svh,310px);
+ background:radial-gradient(circle,#682abb66,transparent 65%),repeating-linear-gradient(45deg,#ffffff06 0 1px,transparent 1px 14px),#15172b;
+ border:1px solid #c693ff99;box-shadow:inset 0 0 0 6px #131629,inset 0 0 0 7px #8454b755;
+ font-size:16px;gap:10px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.im101 .im-card b{font-size:62px;color:#dcafff;text-shadow:0 0 25px #9f44ff}
+.im101 .im-card strong{font-size:clamp(24px,6vw,36px);max-width:100%}
+@media(prefers-reduced-motion:no-preference){
+ .im101.im-motion section{animation:im101-in .2s ease-out}
+ @keyframes im101-in{from{opacity:.35;transform:translateY(6px)}}
+}
