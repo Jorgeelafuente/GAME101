@@ -237,7 +237,7 @@ Las actualizaciones deben evitar mezclar recursos
 de diferentes versiones durante una partida.
 
 Versión actual de caché:
-game101-core-1.3.2
+game101-core-1.4.0
 
 Los nuevos recursos deben incorporarse a APP_FILES
 cuando se añadan al proyecto.
@@ -284,7 +284,8 @@ GAME-101/
 │
 ├── games/
 │   ├── template/index.js
-│   ├── bomb/ (index.js, bomb.css, challenges.js)
+│   ├── bomb/ (index.js, challenges.js, fuse.js, bomb.css)
+│   ├── impostor/ (index.js, rules.js, words.js, impostor.css)
 │   └── taboo/ (index.js, taboo.css, words.js)
 └── assets/
     ├── css/
@@ -311,7 +312,7 @@ GAME-101/
 ## 12. Estado actual
 
 Versión:
-CORE 1.3.0 con LA BOMBA 1.0 y caché 1.3.2.
+CORE 1.4.0 con IMPOSTOR y LA BOMBA 1.1.
 
 Implementado en CORE 1.0:
 
@@ -344,12 +345,18 @@ Desde CORE 1.2 y 1.3
 - Cada partida terminada genera un registro local con gameId, gameName, description, mode, duration, rounds, results y createdAt. Cada resultado identifica al jugador por id y guarda puntos, aciertos, infracciones, pases y desenlace. Las estadísticas se calculan sobre el historial.
 - Las actualizaciones del service worker esperan al cierre de las pestañas activas.
 
-Pendiente:
-- LA BOMBA.
-- IMPOSTOR.
-- Incorporar resultados de los próximos módulos.
-- Pruebas completas de funcionamiento offline.
-- Pruebas de rendimiento en distintos dispositivos.
+CORE 1.4.0
+
+- El botón destacado utiliza el registro y abre el mismo lanzador que las tarjetas.
+- TABOO permanece intacto.
+- LA BOMBA para 2–20 jugadores. Rondas y Supervivencia con retos fijos, distintos en cada pase o de dos y tres respuestas. La mecha dibujada en canvas sigue el tiempo de la ronda. Los pases no reinician el reloj. Se conservan las marcas anteriores del modo fijo.
+- IMPOSTOR para 3–20 jugadores, Doble amenaza desde 5. Seis modos, votación pública o privada, desempate, opción de última oportunidad y estadísticas. Los roles se revelan manteniendo pulsado. El reparto activo y las papeletas no se guardan en localStorage. Los resultados incluyen roles al acabar. Las parejas propias quedan en el dispositivo.
+- 660 parejas en 15 categorías. El nivel modifica las reglas de pistas y debate. Interrogatorio usa únicamente Lugares. Las respuestas y los intentos finales se validan en grupo.
+- APP_FILES incluye todas las dependencias. Al actualizar, cerrar las pestañas de la versión anterior.
+
+Pendiente
+
+- Comprobar dispositivos físicos, ajustar el equilibrio de roles y revisar la dificultad de las parejas tras las primeras partidas.
 
 ## 13. Normas permanentes de desarrollo
 
