@@ -98,8 +98,11 @@ export const Storage = {
   },
 
   setPlayers(players) {
+    const previous = state.players;
     state.players = [...players];
-    return save();
+    if (save()) return true;
+    state.players = previous;
+    return false;
   },
 
   getSettings() {
