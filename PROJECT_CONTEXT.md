@@ -237,7 +237,7 @@ Las actualizaciones deben evitar mezclar recursos
 de diferentes versiones durante una partida.
 
 Versión actual de caché:
-game101-core-1.4.0
+game101-core-1.5.0
 
 Los nuevos recursos deben incorporarse a APP_FILES
 cuando se añadan al proyecto.
@@ -291,6 +291,7 @@ GAME-101/
     ├── css/
     │   ├── tokens.css
     │   ├── reset.css
+    │   ├── profiles.css
     │   ├── layout.css
     │   ├── components.css
     │   ├── navigation.css
@@ -303,6 +304,9 @@ GAME-101/
         ├── router.js
         ├── registry.js
         ├── storage.js
+        ├── profiles.js
+        ├── statistics.js
+        ├── avatars.js
         ├── players.js
         ├── settings.js
         ├── module-loader.js
@@ -312,7 +316,7 @@ GAME-101/
 ## 12. Estado actual
 
 Versión:
-CORE 1.4.0 con IMPOSTOR y LA BOMBA 1.1.
+CORE 1.5.0 — Avatares y fichas de jugador.
 
 Implementado en CORE 1.0:
 
@@ -353,6 +357,14 @@ CORE 1.4.0
 - IMPOSTOR para 3–20 jugadores, Doble amenaza desde 5. Seis modos, votación pública o privada, desempate, opción de última oportunidad y estadísticas. Los roles se revelan manteniendo pulsado. El reparto activo y las papeletas no se guardan en localStorage. Los resultados incluyen roles al acabar. Las parejas propias quedan en el dispositivo.
 - 660 parejas en 15 categorías. El nivel modifica las reglas de pistas y debate. Interrogatorio usa únicamente Lugares. Las respuestas y los intentos finales se validan en grupo.
 - APP_FILES incluye todas las dependencias. Al actualizar, cerrar las pestañas de la versión anterior.
+
+CORE 1.5.0
+
+- Jugadores y Récords incorporan perfiles, avatares SVG locales y clasificación por juego. No se modifican los tres módulos.
+- Se conserva el formato de datos v1. El campo avatar es opcional, con inicial por defecto y color de la paleta. La selección de participantes utiliza la misma imagen.
+- Los resultados se agrupan por id, en orden de guardado y sin reescribir el historial. No se suman puntos de juegos diferentes. Las entradas sin resultados individuales solo aparecen en Historial.
+- La clasificación ordena por victorias, porcentaje y partidas. Empate o derrota interrumpen la racha. Los votos de IMPOSTOR siguen el criterio de su módulo. Las marcas de TABOO y LA BOMBA se separan por configuración.
+- Los jugadores eliminados conservan sus resultados históricos. Al recrearlos se genera una identidad nueva.
 
 Pendiente
 
