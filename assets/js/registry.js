@@ -44,8 +44,8 @@ const games = [
     color: "#A855F7",
     icon: "◉",
     featured: true,
-    modulePath: null,
-    status: "preparing"
+    modulePath: "../../games/impostor/index.js",
+    status: "ready"
   }
 ];
 
