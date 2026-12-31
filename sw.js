@@ -1,4 +1,4 @@
-const CACHE_NAME = "game101-core-1.3.3";
+const CACHE_NAME = "game101-core-1.4.0";
 
 const APP_FILES = [
   "./",
@@ -24,6 +24,11 @@ const APP_FILES = [
   "./assets/js/module-loader.js",
   "./assets/js/game-launcher.js",
 
+  "./games/impostor/index.js",
+  "./games/impostor/rules.js",
+  "./games/impostor/words.js",
+  "./games/impostor/impostor.css",
+  "./games/bomb/fuse.js",
   "./games/bomb/index.js",
   "./games/bomb/challenges.js",
   "./games/bomb/bomb.css",
