@@ -1,15 +1,13 @@
 import { Storage } from "./storage.js";
 
-const COLORS = [
-  "#00D9FF",
-  "#A855F7",
-  "#FF9B42",
-  "#35D39A",
-  "#FF5577",
-  "#FFD166",
-  "#5B8CFF",
-  "#F472B6"
-];
+import {palette, icons} from "./avatars.js";
+
+function profile(input,index) {
+  return {
+    avatar:icons.includes(input.avatar)?input.avatar:"Inicial",
+    color:palette.includes(input.color)?input.color:palette[index%palette.length]
+  };
+}
 
 function createId() {
   return "player_" +
@@ -22,7 +20,7 @@ export const Players = {
     return Storage.getPlayers();
   },
 
-  add(name) {
+  add(name,options={}) {
     const cleanName = String(name || "").trim();
 
     if (!cleanName) {
@@ -56,13 +54,13 @@ export const Players = {
     const player = {
       id: createId(),
       name: cleanName,
-      color: COLORS[players.length % COLORS.length],
+      ...profile(options,players.length),
       createdAt: new Date().toISOString()
     };
 
     players.push(player);
 
-    Storage.setPlayers(players);
+    if(!Storage.setPlayers(players))return {success:false,message:'No se pudo guardar en este navegador.'};
 
     return {
       success: true,
@@ -70,34 +68,21 @@ export const Players = {
     };
   },
 
-  rename(id, name) {
-    const cleanName = String(name || "").trim();
+  rename(id,name) {
+    return this.update(id,{name}).success;
+  },
 
-    if (!cleanName || cleanName.length > 22) {
-      return false;
-    }
-
-    const players = Storage.getPlayers();
-
-    const duplicate = players.some(
-      player =>
-        player.id !== id &&
-        player.name.toLowerCase() === cleanName.toLowerCase()
-    );
-
-    if (duplicate) {
-      return false;
-    }
-
-    const player = players.find(item => item.id === id);
-
-    if (!player) {
-      return false;
-    }
-
-    player.name = cleanName;
-
-    return Storage.setPlayers(players);
+  update(id,changes) {
+    const players=Storage.getPlayers();
+    const i=players.findIndex(p=>p.id===id);
+    if(i<0)return {success:false,message:"No se ha encontrado el jugador."};
+    const name=String(changes.name??players[i].name).trim();
+    if(!name || name.length>22)return {success:false,message:"Escribe entre 1 y 22 caracteres."};
+    if(players.some(p=>p.id!==id && p.name.toLowerCase()===name.toLowerCase()))
+      return {success:false,message:"Ese jugador ya existe."};
+    Object.assign(players[i],{name},profile({...players[i],...changes},i));
+    if(!Storage.setPlayers(players))return {success:false,message:"No se pudo guardar el perfil."};
+    return {success:true,player:players[i]};
   },
 
   remove(id) {
