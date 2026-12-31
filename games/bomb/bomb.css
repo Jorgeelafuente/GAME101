@@ -36,36 +36,19 @@
   background:radial-gradient(ellipse at center,#502739,transparent 70%),#15182a;
 }
 .bm101 .bm-stage h3:first-child {margin-top:2px}
-.bm101 .bm-orb {
-  position:relative; isolation:isolate; display:grid; place-items:center;
-  width:clamp(86px,16vh,154px); aspect-ratio:1; margin:44px auto 16px;
-  border-radius:50%; border:2px solid #ffbd71; color:#ffd3a1;
-  background:radial-gradient(circle at 32% 22%,#656276,#242338 34%,#100e23 68%,#af4617 95%);
-  box-shadow:0 0 28px #ff882b66,inset -4px -4px 14px #ff681840;
-  font:bold clamp(24px,5vh,42px) monospace; text-shadow:0 0 13px #ff8233;
-}
-.bm101 .bm-orb:before {
-  content:""; position:absolute; top:-14px; left:45%; width:26%; height:12px;
-  border:2px solid #ffab66; border-bottom:none; border-radius:5px 5px 0 0;
-  background:repeating-linear-gradient(90deg,#36354c 0 4px,#17182b 4px 7px);
-}
-.bm101 .bm-orb:after {
-  content:""; position:absolute; top:-35px; left:56%; width:29%; height:17px;
-  border-radius:20px 4px 0 0; border-top:4px solid #ffac49; border-left:4px solid #ffac49;
-  background:radial-gradient(circle at right top,#fff 0 3px,#ffac29 4px,transparent 11px);
-  filter:drop-shadow(3px -3px 4px #ff7b00);
-}
+ .bm101 canvas {display:block;width:100%;height:clamp(128px,26svh,260px);object-fit:contain}
+.bm101 .bm-stage h1 {font-size:clamp(18px,4vw,27px);min-height:3.75em;line-height:1.25;display:grid;align-items:center}
+.bm101 .bm-burst h1 {min-height:0}
+.bm101 .bm-stage h3 {margin:5px 0}
+.bm101 .bm-options {flex-wrap:wrap}
 .bm101 .bm-burst {background:radial-gradient(ellipse at top,#973b23,transparent 62%),#18192b}
-@media (prefers-reduced-motion:no-preference) {
-  .bm101.bm-motion .bm-orb {animation:bm101-pulse .8s ease-out infinite}
-  @keyframes bm101-pulse {0% {transform:scale(1.05)} 45%,100% {transform:scale(1)}}
-}
-@media (max-height:680px) {
-  .bm101 .bm-orb {width:65px; margin:39px auto 8px; font-size:22px}
-  .bm101 .bm-stage h3 {margin:6px 0}
-  .bm101 header {margin-bottom:6px}
-}
-@media (max-height:470px) {
-  .bm101 .bm-orb {display:none}
+@media (max-height:720px) {
+  .bm101 canvas {height:118px}
   .bm101 .bm-stage {padding:8px}
+  .bm101 header {margin-bottom:5px}
+  .bm101 .bm-stage h2 {margin:4px 0}
+}
+@media (max-height:480px) {
+  .bm101 canvas {float:left;width:30%;height:88px}
+  .bm101 .bm-stage h1 {min-height:0}
 }
