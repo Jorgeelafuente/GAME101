@@ -28,8 +28,8 @@ const games = [
     color: "#FF9B42",
     icon: "✹",
     featured: false,
-    modulePath: null,
-    status: "preparing"
+    modulePath: "../../games/bomb/index.js",
+    status: "ready"
   },
   {
     id: "impostor",
