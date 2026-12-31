@@ -1,11 +1,14 @@
+import { burn, makeFuse } from "./fuse.js";
+let stopFuse;
 import { decks } from "./challenges.js";
 import { Storage } from "../../assets/js/storage.js";
 import { Settings } from "../../assets/js/settings.js";
 
-const labels = { rounds:"Rondas", lives:"Supervivencia", topics:"Categorías",
+decks.initials=decks.letters.filter(v=>v.startsWith("Empieza por "));
+const labels = { initials:"Iniciales", fixed:"Fijo", change:"Por pase", multiple:"2 o 3 por pase", rounds:"Rondas", lives:"Supervivencia", topics:"Categorías",
   letters:"Letras", mix:"Mixto", fast:"Exprés", normal:"Normal", long:"Larga" };
 const durations = { fast:[15,30], normal:[30,60], long:[45,90] };
-const defaults = { mode:"rounds", rounds:5, lives:2, deck:"mix", pace:"normal" };
+const defaults = { mode:"rounds", rounds:5, lives:2, deck:"mix", pace:"normal", flow:"fixed" };
 let root, sheet, state, timer, audio;
 
 function escape(value) {
@@ -21,6 +24,7 @@ function options(field, list) {
     `aria-pressed="${state.config[field] === v}"`)).join("")}</div>`;
 }
 function shell(phase, content) {
+  stopFuse?.();
   const keepScroll = state.phase === phase;
   state.phase = phase;
   root.innerHTML = `<header><strong>LA <em>BOMBA</em></strong>
@@ -30,7 +34,7 @@ function shell(phase, content) {
 function isSurvival() { return state.config.mode === "lives"; }
 function signature() {
   const c = state.config;
-  return [c.mode, c[c.mode], c.deck, c.pace, state.players.length].join("/");
+  return [c.mode, c[c.mode], c.deck, c.pace, state.players.length,...(c.flow==="fixed"?[]:[c.flow])].join("/");
 }
 function profiles() {
   const history = Storage.getRecords().filter(r => r?.gameId === "bomb" && Array.isArray(r.results));
@@ -60,10 +64,12 @@ function setup() {
     "Si sobrevives a la ronda, sumas un punto. Gana quien más puntos tenga."}</p>
     <h3>${isSurvival() ? "Vidas por persona" : "Número de rondas"}</h3>
     ${isSurvival() ? options("lives",[1,2,3]) : options("rounds",[3,5,10])}
-    <h3>Retos</h3>${options("deck",["topics","letters","mix"])}
+    <h3>Retos</h3>${options("deck",["topics","initials","letters","mix"])}
+    <h3>Cambio de reto</h3>${options("flow",["fixed","change","multiple"])}
+    <p>${c.flow==="fixed" ? "Una respuesta por persona. Mismo reto hasta la explosión." : c.flow==="change" ? "Una respuesta y un reto diferente al pasar." : "Di dos o tres respuestas antes de pasar. El reto cambia en cada pase."}</p>
     <h3>Mecha oculta · ${min}–${max} s</h3>${options("pace",["fast","normal","long"])}
     <details><summary>Cómo se juega</summary>
-    <p>Seguid el orden de la lista. Cada ronda tiene un reto común. Di una respuesta válida en voz alta, pulsa Pasar y entrega el móvil. El tiempo sigue corriendo.</p>
+    <p>Seguid el orden de la lista. Da las respuestas indicadas en voz alta, pulsa Pasar y entrega el móvil. El tiempo sigue corriendo.</p>
     <p>El grupo decide si vale. Si se repite una respuesta o hay un error, prueba otra antes de pasar. En Letras, usa palabras en español sin nombres propios.</p>
     <p>Al pulsar, la responsabilidad pasa al nombre que aparece en pantalla. Si explota durante la entrega, cuenta ese nombre. El inicio rota entre los jugadores activos.</p>
     </details></section>
@@ -88,10 +94,11 @@ function ready() {
   state.round++;
   state.current=state.starter;
   shell("ready", `<section class="bm-stage"><h3>Ronda ${state.round} · ${labels[state.config.deck]}</h3>
-    <div class="bm-orb" aria-hidden="true">101</div><p>Empieza</p>
+    <canvas width="640" height="520" aria-hidden="true"></canvas><p>Empieza</p>
     <h1>${escape(state.current.name)}</h1>
     <p>Responde en voz alta sin repetir y pulsa Pasar. La mecha sigue encendida.</p>
     ${button("light","Encender mecha",'class="bm-main"')}</section>${scoreboard()}`);
+  stopFuse=burn(root.querySelector("canvas"),()=>[1,false],false);
 }
 function initAudio() {
   if (!state.settings.sound || audio) return;
@@ -111,12 +118,31 @@ function tone(hz, seconds, boom=false) {
     osc.start(); osc.stop(t+seconds);
   } catch {}
 }
+function newPrompt() {
+  if (!state.pool.length) {
+    state.pool=[...decks[state.config.deck]];
+    if(state.config.flow==="multiple" && ["topics","mix"].includes(state.config.deck))
+      state.pool.push("Palabras sobre la muerte","Objetos que se rompen al caer","Cosas que se derriten","Cosas que brillan en la oscuridad");
+  }
+  let i=Math.floor(Math.random()*state.pool.length);
+  if(state.pool[i]===state.previous) i=(i+1)%state.pool.length;
+  const raw=state.previous=state.pool.splice(i,1)[0];
+  const count=state.config.flow==="multiple" ? 2+Math.floor(Math.random()*2) : 1;
+  const first=raw.startsWith("Empieza por ");
+  const inside=raw.startsWith("Contiene ");
+  const what=count===1 ? "una palabra" : count+" palabras";
+  state.prompt=first ? "Di "+what+" que "+(count===1?"empiece":"empiecen")+" por "+raw.slice(12)
+    : inside ? "Di "+what+" que "+(count===1?"contenga":"contengan")+" "+raw.slice(9)
+    : count===1 ? raw : (/^(Palabras|Objetos|Cosas|Animales|Países|Lugares|Instrumentos|Nombres|Frutas|Profesiones|Platos|Deportes|Prendas|Marcas|Personajes|Sitios|Ciudades|Excusas|Títulos|Regalos|Tipos|Comidas|Sabores|Capitales|Medios|Destinos|Ingredientes|Juegos) /.test(raw)
+      ? "Di "+count+" "+raw[0].toLowerCase()+raw.slice(1)
+      : "Di "+count+" ejemplos · "+raw);
+}
 function light() {
-  if (!state.pool.length) state.pool=[...decks[state.config.deck]];
-  const i=Math.floor(Math.random()*state.pool.length);
-  state.prompt=state.pool.splice(i,1)[0];
+  newPrompt();
   const [min,max]=durations[state.config.pace];
   state.remaining=1000*(min+Math.random()*(max-min));
+  state.duration=state.remaining;
+  state.fuse=makeFuse(state.duration);
   resume();
 }
 function resume() {
@@ -125,11 +151,12 @@ function resume() {
   shell("live", `<section class="bm-stage">
     <h3>Ronda ${state.round} · Sin repetir</h3>
     <h1>${escape(state.prompt)}</h1>
-    <div class="bm-orb" aria-hidden="true">101</div>
+    <canvas width="640" height="520" aria-hidden="true"></canvas>
     <h3>La tiene</h3><h2 aria-live="polite"></h2>
     ${button("pass","",'class="bm-main"')}</section>`);
   displayHolder();
   state.deadline=Date.now()+state.remaining;
+  stopFuse=burn(root.querySelector("canvas"),()=>state.fuse(1-(state.deadline-Date.now())/state.duration),state.settings.animations);
   let tick=0;
   timer=setInterval(()=>{
     if (Date.now()>=state.deadline) return explode();
@@ -177,7 +204,7 @@ function finish() {
   const saved=Storage.addRecord({
     version:1,gameId:"bomb",gameName:"LA BOMBA",sessionId,signature:signature(),
     ...config,rounds:state.round,results,
-    description:[labels[config.mode],labels[config.deck],title,...players.map(p=>p.name+" "+p.points+(p.points===1 ? " pt" : " pts"))].join(" · ")
+    description:[labels[config.mode],labels[config.deck],labels[config.flow],title,...players.map(p=>p.name+" "+p.points+(p.points===1 ? " pt" : " pts"))].join(" · ")
   });
   return `<h2>${escape(title)}</h2><p>${saved ? "Guardado en Récords" : "No se pudo guardar el resultado"}</p>
     ${button("again","Volver a jugar",'class="bm-main"')}`;
@@ -206,6 +233,10 @@ function click(event) {
     state.lastPass=Date.now();
     state.current.passes++;
     state.current=nextPlayer(state.current);
+    if(state.config.flow!=="fixed"){
+      newPrompt();
+      root.querySelector("h1").textContent=state.prompt;
+    }
     tone(1150,0.09);
     displayHolder();
   } else if (phase==="between" && key==="next") ready();
@@ -235,6 +266,7 @@ export default {
     setup();
   },
   destroy() {
+    stopFuse?.(); stopFuse=null;
     clearInterval(timer);
     document.removeEventListener("visibilitychange",visibility);
     root?.removeEventListener("click",click);
