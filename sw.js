@@ -1,4 +1,4 @@
-const CACHE_NAME = "game101-core-1.3.2";
+const CACHE_NAME = "game101-core-1.3.3";
 
 const APP_FILES = [
   "./",
@@ -36,7 +36,7 @@ const APP_FILES = [
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_FILES))
+      .then(cache => cache.addAll(APP_FILES.map(path => new Request(path, { cache: "reload" }))))
 
   );
 });
