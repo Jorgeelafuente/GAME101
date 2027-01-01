@@ -38,6 +38,7 @@ function mount(slot){
   const qrUI=studio(root,()=>db,(id,isPlace)=>isPlace?view(id):detail(id));
   function msg(text){
     if(closed)return;
+    if(quick.open){$("#quickError").textContent=text;return;}
     const alert=$("#notice");
     if(alert){alert.textContent=text;alert.hidden=!text;if(text)alert.scrollIntoView({block:"nearest"});}
   }
@@ -52,21 +53,21 @@ function mount(slot){
     return !(dirty||editing)||confirm("Hay cambios pendientes. ¿Salir y descartarlos sin exportar?");
   }
   on(document,"click",e=>{
-    if(!e.target.closest?.(".topbar button,.bottom-nav button"))return;
+    if(!e.target.closest?.(".topbar [data-page],.topbar [data-action=home],.bottom-nav button"))return;
     if(!permit()){e.preventDefault();e.stopImmediatePropagation();return;}
     leave();
   },{capture:true});
   on(window,"beforeunload",e=>{if(dirty||editing||busy){e.preventDefault();e.returnValue="";}});
   on(window,"pagehide",()=>{leave();Router.navigate("games");});
   on(document,"visibilitychange",()=>{
-    if(document.hidden&&db){qrUI.close();stopMic();$("#cover").hidden=false;box.hidden=true;}
+    if(document.hidden&&db){if(quick.open){quick.close();quick.dataset.paused="yes";}qrUI.close();stopMic();$("#cover").hidden=false;box.hidden=true;}
   });
   async function run(task){
     if(busy||closed)return;
-    busy=true;box.inert=true;
+    busy=true;box.inert=true;quick.inert=true;
     try{await task();}
     catch(e){if(!closed && e.name!=="AbortError")msg(e.message||"Operación fallida.");}
-    finally{busy=false;box.inert=false;}
+    finally{busy=false;box.inert=false;quick.inert=false;}
   }
   function page(tab,body){
     if(closed)return;
@@ -193,31 +194,33 @@ function mount(slot){
     }else if(f.has("remove"))delete db.photos[id];
   }
   function editItem(id="",batch=false){
-    if(!db.places.length)return locationForm();
+
     const x=object(id)||{};
 
     page("add",`<div class="modes">${id?"":button("add","Individual",!batch?"active":"")+button("batch","Pegar lista",batch?"active":"")}</div>
       <form autocomplete="off" data-type="${batch?"batch":"item"}" data-id="${id}">
         <h2>${id?"Editar objeto":batch?"Añadir varios":"Nuevo objeto"}</h2>
         ${batch?'<label>Una línea por objeto · cantidad opcional tras |<textarea required name="lines" rows="7" placeholder="Globos blancos | 50&#10;Mantel rojo | 2&#10;Alfombra cocina"></textarea></label>':
-          input("name","Nombre",x.name,'required')+input("qty","Cantidad",x.qty??1,'type="number" min="1" max="999999999" step="1" required')}
+          '<div class="main-fields">'+input("name","Nombre",x.name,'required')+input("qty","Cantidad",x.qty??1,'type="number" min="1" max="999999999" step="1" required')+'</div>'}
         ${chooser(x.place||lastPlace)}
         ${select("cat","Categoría",categories(),x.cat||"Otros")}
-        ${input("tags","Etiquetas separadas por comas",x.tags)}
+        <details class="extras"><summary>${batch?"Etiquetas":"Etiquetas, notas y foto"}</summary>${input("tags","Etiquetas separadas por comas",x.tags)}
         ${batch?"":`${input("alias","Otros nombres",x.alias)}
           <label>Notas<textarea name="notes" rows="2" maxlength="3000">${esc(x.notes)}</textarea></label>
           ${check("fav","Favorito",x.fav==="Sí")}
-          <details ${x.state && x.state!=="Guardado"?"open":""}><summary>Estado, préstamo y referencia</summary>
+          ${photoField(id)}`}</details>
+        ${batch?"":`          <details ${x.state && x.state!=="Guardado"?"open":""}><summary>Estado, préstamo y referencia</summary>
           ${select("state","Estado",states,x.state||"Guardado")}
           <div id="loan" ${x.state==="Prestado"?"":"hidden"}>${input("who","Prestado a",x.who)}${input("since","Desde",x.since||today(),'type="date"')}</div>
           ${input("brand","Referencia",x.brand)}
           ${id?check("split","Separar esta cantidad en una ficha nueva y descontarla del origen",false):""}</details>
-          ${photoField(id)}`}
+          `}
         <button class="primary full">${batch?"Revisar lista":"Guardar en esta sesión"}</button>
         ${button("list","Cancelar","link")}</form>`);
   }
   async function saveItem(form,f,data){
     const id=form.dataset.id,old=object(id),batch=form.dataset.type==="batch";
+    if(!db.places.length){newFromItem();return;}
     if(!place(data.place)){$("#pickPanel").hidden=false;$("#findPlace").focus();throw Error("Elige una ubicación para continuar.");}
     const lines=batch?data.lines.split(/\r?\n/).filter(t=>t.trim()).map(t=>t.split("|").map(v=>v.trim())):[[data.name,data.qty]];
     if(!lines.length||lines.length>500)throw Error("Pega entre 1 y 500 líneas.");
@@ -249,22 +252,76 @@ function mount(slot){
     lastPlace=data.place;list();msg("Guardado en memoria. Exporta para conservarlo.");
   }
 
-  const colors=["#69ead1","#8acbff","#b8a5ff","#ffc686","#ffa1ba"];
+  const colors=["#69EAD1","#91CAFF","#BD9BFF","#FFD166","#FFA5C2","#FB916A","#87E18D","#91A1FF","#F47E98","#59D5FE","#DBFA86","#E4ACFF","#FFA437","#58DEB0","#96E9F9","#EFA987","#DB89C0","#AFC5DE","#ACD67A","#EFD8AD"];
+  const emojiList="🚽 🛋️ 🍳 🛏️ 🚗 📦 🧺 🪴 💻 🛠️ 📚 🧸 🧴 🛁 👕 🧹 🏡 🪜 🚲 🎄 🗄️ 🔑 🎮 🐾".split(" ");
+  const rules=[
+    [/bano|aseo|lavabo|wc/,"🚽"],[/salon|sala de estar|comedor/,"🛋️"],[/cocina/,"🍳"],
+    [/cuarto|dormitorio|habitacion/,"🛏️"],[/garaje|parking/,"🚗"],[/trastero|almacen/,"📦"],
+    [/lavanderia|lavadero/,"🧺"],[/terraza|jardin|balcon|patio/,"🪴"],[/oficina|estudio|despacho/,"💻"],
+    [/taller/,"🛠️"],[/biblioteca/,"📚"],[/infantil|juguetes/,"🧸"],[/vestidor/,"👕"],
+    [/entrada|recibidor/,"🔑"],[/despensa/,"🥫"],[/pasillo/,"🚪"]
+  ];
+  function tone(p){
+    const room=norm(p.room),index=rules.findIndex(([re])=>re.test(room));
+    const hash=Array.from(norm(path(p))).reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,1);
+    const accent=/^#[0-9a-f]{6}$/i.test(p.accent)?p.accent:colors[(index>=0&&!p.box&&!p.unit&&!p.level?index:hash)%colors.length];
+    return accent;
+  }
+  function look(p){
+    const accent=tone(p),index=rules.findIndex(([re])=>re.test(norm(p.room)));
+    const emoji=p.emoji||rules[index]?.[1]||(p.box?"📦":p.unit||p.level?"🗄️":"🏡");
+    return `<i class="badge" style="--tone:${accent}" aria-hidden="true">${esc(emoji)}</i>`;
+  }
+  function appearance(p){
+    return `<details class="appearance"><summary>Emoji y color de la tarjeta</summary>
+      <input type="hidden" name="emoji" value="${esc(p.emoji)}">
+      <input type="hidden" name="accent" value="${esc(p.accent)}">
+      <div class="palette">${emojiList.map(v=>`<button type="button" data-emoji="${v}">${v}</button>`).join("")}</div>
+      <div class="palette">${colors.map(v=>`<button type="button" data-accent="${v}" aria-label="Tono ${v}" style="--tone:${v}"></button>`).join("")}</div>
+      <button type="button" class="link" data-auto>Restablecer automático</button></details>`;
+  }
+  const quick=document.createElement("dialog");
+  quick.className="studio quick";root.append(quick);
+  let previousEdit=false,changed=false;
+  function dismiss(force=false){
+    if(busy&&!force)return;
+    if(!force&&changed&&!confirm("¿Descartar el lugar que estás creando?"))return;
+    quick.close();quick.replaceChildren();editing=previousEdit;changed=false;
+  }
+  quick.oncancel=e=>{e.preventDefault();dismiss();};
+  function newFromItem(){
+    previousEdit=editing;changed=false;
+    const source=place($('[name="place"]').value)||{};
+    const p={home:source.home||place(lastPlace)?.home||db.places[0]?.home||"Casa",room:source.room||"",unit:source.unit||"",level:source.level||"",box:""};
+    quick.innerHTML=`<header><h2>Nuevo lugar</h2>${button("dismiss","Cerrar")}</header>
+      <form class="location" data-type="place" data-id="" autocomplete="off">
+        <div class="preview"><span id="symbol"></span><div><strong id="headline"></strong><p id="route"></p></div></div>
+        <div class="grid">${input("home","Inmueble",p.home,"required")}${input("room","Habitación",p.room,'required list="available-rooms"')}</div>
+        <datalist id="available-rooms">${[...new Set(db.places.map(x=>x.room))].map(r=>`<option value="${esc(r)}"></option>`).join("")}</datalist>
+        ${input("unit","Mueble",p.unit,'placeholder="Ej. Armario del lavabo"')}
+        ${input("level","Cajón o balda",p.level,'placeholder="Ej. Segundo cajón"')}
+        ${input("box","Contenedor opcional","",'placeholder="Ej. Cesta de tela"')}
+        ${appearance(p)}
+        <p id="quickError" role="alert"></p>
+        <button class="primary full">Crear y seleccionar</button></form>`;
+    quick.showModal();quick.scrollTop=0;preview();
+  }
+
   const glyph=(type="box")=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true"><path d="${type==="house"?"M3 11L12 3L21 11V21H15V14H9V21H3Z":type==="unit"?"M4 3H20V21H4ZM4 9H20M4 15H20M11 6H13M11 12H13M11 18H13":"M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22M8 5L17 10"}"/></svg>`;
   function tile(p,action,meta=""){
     if(!p)return button("pick","＋ Elegir lugar","full");
-    const color=colors[Array.from(p.home+p.room).reduce((a,c)=>a+c.charCodeAt(0),0)%colors.length];
-    const label=p.box||p.unit||p.room;
-    const caption=[p.home,(p.unit||p.box)?p.room:"",p.box?p.unit:"",p.level,p.color].filter(Boolean).join(" › ");
-    return `<button type="button" class="tile" data-act="${action}">
-      ${photo(db.photos[p.id])||`<i style="color:${color}">${glyph(p.box?"box":p.unit?"unit":"house")}</i>`}
+
+    const label=p.box||p.level||p.unit||p.room;
+    const caption=[p.home,(p.unit||p.box||p.level)?p.room:"",(p.box||p.level)?p.unit:"",p.box?p.level:"",p.color].filter(Boolean).join(" › ");
+    return `<button type="button" class="tile" style="--stripe:${tone(p)}" data-act="${action}">
+      ${look(p)}${photo(db.photos[p.id])}
       <span><strong>${esc(label)}</strong><span>${esc(caption)}</span>${meta?`<small>${esc(meta)}</small>`:""}</span><b>›</b></button>`;
   }
   function chooser(id){
     const p=place(id);
     return `<div class="picker"><div class="row"><strong>Ubicación</strong>${button("scanplace","Escanear QR","link")}</div>
-      <input type="hidden" name="place" value="${p?.id||""}"><div id="picked">${tile(p,"pick","Cambiar lugar")}</div>
-      <div id="pickPanel" ${p?"hidden":""}><input type="search" autocomplete="off" id="findPlace" placeholder="Buscar casa, sala o caja…" aria-label="Filtrar lugares"><div id="places">${cards("",true)}</div></div></div>`;
+      <input type="hidden" name="place" value="${p?.id||""}"><div id="picked">${p?tile(p,"pick","Cambiar lugar"):""}</div>${button("quick","＋ Crear lugar aquí","link quickBtn")}
+      <div id="pickPanel" ${p||!db.places.length?"hidden":""}><input type="search" autocomplete="off" id="findPlace" placeholder="Buscar casa, sala o caja…" aria-label="Filtrar lugares"><div id="places">${cards("",true)}</div></div></div>`;
   }
   function choose(id){
     $('[name="place"]').value=id;
@@ -306,21 +363,26 @@ function mount(slot){
     }
     page("places",`<form autocomplete="off" data-type="place" data-id="${id}" class="location">
       <small>${id?"Editar lugar":"Nuevo lugar"}</small>
-      <div class="preview">${glyph("house")}<div><strong id="headline"></strong><p id="route"></p></div></div>
+      <div class="preview"><span id="symbol"></span><div><strong id="headline"></strong><p id="route"></p></div></div>
       ${input("home","Casa o inmueble",p.home||place(lastPlace)?.home||homes[0]||"Casa",'required placeholder="Mi casa"')}
       ${homes.length>1?shortcuts("home",[]):""}
       ${input("room","Habitación o zona",p.room,'required placeholder="Ej. Trastero"')}
-      ${shortcuts("room",["Trastero","Cocina","Salón","Garaje"])}
+      ${shortcuts("room",["Trastero","Cocina","Salón","Baño","Garaje"])}
       ${input("box","Caja o contenedor · opcional",p.box,'placeholder="Ej. Caja morada"')}
-      <details ${p.unit||p.level||p.color||p.notes||db.photos[id]?"open":""}><summary>${glyph("unit")} Mueble, nivel, color y foto</summary>
-      <div class="grid">${input("unit","Mueble",p.unit,'placeholder="Estantería"')}${input("level","Nivel",p.level,'placeholder="Balda 3"')}</div>
-      ${input("color","Color",p.color)}${input("notes","Notas",p.notes)}${photoField(id)}</details>
+      ${appearance(p)}
+      <details ${p.unit||p.level||p.color||p.notes||db.photos[id]?"open":""}><summary>${glyph("unit")} Mueble, cajón, balda y foto</summary>
+      <div class="grid">${input("unit","Mueble",p.unit,'placeholder="Estantería"')}${input("level","Cajón o balda",p.level,'placeholder="Balda 3"')}</div>
+      ${input("color","Color físico del contenedor",p.color)}${input("notes","Notas",p.notes)}${photoField(id)}</details>
       <button class="primary full">${id?"Guardar cambios":"Crear lugar"}</button>${button("places","Cancelar","link")}</form>`);
     preview();
   }
   function preview(){
     const d=Object.fromEntries(new FormData($(".location")));
-    $("#headline").textContent=d.box||d.unit||d.room||"Tu nuevo lugar";
+    $("#symbol").innerHTML=look(d);
+    for(const el of root.querySelectorAll("[data-emoji],[data-accent]")){
+      el.setAttribute("aria-pressed",String(el.dataset.emoji?d.emoji===el.dataset.emoji:d.accent?.toUpperCase()===el.dataset.accent));
+    }
+    $("#headline").textContent=d.box||d.level||d.unit||d.room||"Tu nuevo lugar";
     $("#route").textContent=path(d)||"Elige una zona";
   }
 
@@ -335,7 +397,13 @@ function mount(slot){
     if(closed)return;
     if(old)Object.assign(old,p);else db.places.push(p);
     record(old?"Cambio de ubicación":"Nueva ubicación",p,before,path(p));
-    lastPlace=p.id;view(p.id);
+    lastPlace=p.id;
+    if(quick.contains(form)){
+      delete quick.dataset.paused;dismiss(true);
+      $("#findPlace").value="";$("#places").innerHTML=cards("",true);
+      choose(p.id);return;
+    }
+    view(p.id);
   }
   function manage(){
     page("manage",`<section><small>Revisión web ${db.rev} · ${when(db.stamp)}</small><h2>INVENTARIO101.xlsx</h2>
@@ -368,6 +436,7 @@ function mount(slot){
   on(root,"input",({target:t})=>{
     if(qrUI.dialog.contains(t))return;
     if(t.form)editing=true;
+    if(quick.contains(t))changed=true;
     if(t.form?.classList.contains("location"))preview();
     if(t.id==="query"){query=t.value;limit=50;results();}
     if(t.id==="findPlace")$("#places").innerHTML=cards(t.value,Boolean(t.form));
@@ -375,6 +444,7 @@ function mount(slot){
   on(root,"change",({target:t})=>{
     if(qrUI.dialog.contains(t))return;
     if(t.form)editing=true;
+    if(quick.contains(t))changed=true;
     if(t.form?.classList.contains("location"))preview();
     if(t.name==="state")$("#loan").hidden=t.value!=="Prestado";
     if(!t.form&&t.tagName==="SELECT"){
@@ -397,14 +467,25 @@ function mount(slot){
   });
   on(root,"click",e=>{
     if(qrUI.dialog.contains(e.target))return;
+    const control=e.target.closest("[data-emoji],[data-accent],[data-auto]");
+    if(control){
+      const f=control.form.elements;
+      if(control.dataset.emoji)f.emoji.value=control.dataset.emoji;
+      else if(control.dataset.accent)f.accent.value=control.dataset.accent;
+      else f.emoji.value=f.accent.value="";
+      editing=true;if(quick.contains(control))changed=true;
+      preview();return;
+    }
     if(e.target.dataset.fill){
       e.target.form.elements[e.target.dataset.fill].value=e.target.textContent;
       editing=true;preview();return;
     }
     const b=e.target.closest("[data-act]");if(!b)return;
     const [a,id]=b.dataset.act.split(":");
-    if(a==="unlock"){$("#cover").hidden=true;box.hidden=false;return;}
+    if(a==="unlock"){$("#cover").hidden=true;box.hidden=false;if(quick.dataset.paused){delete quick.dataset.paused;quick.showModal();}return;}
     if(busy)return;
+    if(a==="quick"){newFromItem();return;}
+    if(a==="dismiss"){dismiss();return;}
     if(a==="pick"){$("#pickPanel").hidden=!$("#pickPanel").hidden;if(!$("#pickPanel").hidden)$("#findPlace").focus();return;}
     if(a==="choose"){choose(id);return;}
     if(a==="scanplace"){qrUI.camera(choose,true);return;}
