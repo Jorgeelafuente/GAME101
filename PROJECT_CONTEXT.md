@@ -237,7 +237,7 @@ Las actualizaciones deben evitar mezclar recursos
 de diferentes versiones durante una partida.
 
 Versión actual de caché:
-game101-core-1.5.0
+game101-core-1.8.0
 
 Los nuevos recursos deben incorporarse a APP_FILES
 cuando se añadan al proyecto.
@@ -284,6 +284,7 @@ GAME-101/
 │
 ├── games/
 │   ├── template/index.js
+│   ├── buscador/index.js
 │   ├── bomb/ (index.js, challenges.js, fuse.js, bomb.css)
 │   ├── impostor/ (index.js, rules.js, words.js, impostor.css)
 │   └── taboo/ (index.js, taboo.css, words.js)
@@ -304,6 +305,9 @@ GAME-101/
         ├── router.js
         ├── registry.js
         ├── storage.js
+        ├── rewards.js
+        ├── groups.js
+        ├── championship.js
         ├── profiles.js
         ├── statistics.js
         ├── avatars.js
@@ -316,7 +320,7 @@ GAME-101/
 ## 12. Estado actual
 
 Versión:
-CORE 1.5.0 — Avatares y fichas de jugador.
+CORE 1.8.0 — Logros, grupos y campeonatos.
 
 Implementado en CORE 1.0:
 
@@ -365,6 +369,13 @@ CORE 1.5.0
 - Los resultados se agrupan por id, en orden de guardado y sin reescribir el historial. No se suman puntos de juegos diferentes. Las entradas sin resultados individuales solo aparecen en Historial.
 - La clasificación ordena por victorias, porcentaje y partidas. Empate o derrota interrumpen la racha. Los votos de IMPOSTOR siguen el criterio de su módulo. Las marcas de TABOO y LA BOMBA se separan por configuración.
 - Los jugadores eliminados conservan sus resultados históricos. Al recrearlos se genera una identidad nueva.
+
+CORE 1.8.0
+
+- Logros, niveles y medallas calculados sobre resultados por id. Premios cosméticos en los niveles 6, 11, 21, 36 y 51.
+- Los grupos permiten seleccionar participantes en el lanzador y en las copas. Se conservan en gameData.groups.
+- Campeonatos de 2 a 10 partidas en gameData.cups. Se enlaza cada ronda por sessionId al primer resultado de la sesión. El podio comparte posiciones si coinciden puntos y victorias.
+- El buscador es un módulo de presentación sin mecánicas ni resultados. No participa en estadísticas ni en campeonatos. Su estado de presentación es temporal y no constituye una medida de seguridad.
 
 Pendiente
 
