@@ -3,6 +3,15 @@ import { Players } from "./players.js";
 import { ModuleLoader } from "./module-loader.js";
 import { GameEngine } from "./game-engine.js";
 
+import {groups,groupPicker} from "./groups.js";
+let stage=null;
+let stageSession=null;
+function savedResult(e){
+  if(stage && stageSession && stageSession===e.detail){
+    const session=stageSession;
+    queueMicrotask(()=>{if(stageSession===session)closeGame();});
+  }
+}
 const main = document.getElementById("main-content");
 
 let selectedGame = null;
@@ -46,7 +55,7 @@ function updateSelection() {
 }
 
 function renderPlayerSelection() {
-  const players = Players.getAll();
+  const players = Players.getAll().filter(p=>!stage||selectedPlayerIds.has(p.id));
 
   main.innerHTML = `
     <section class="page">
@@ -54,13 +63,14 @@ function renderPlayerSelection() {
         <div class="eyebrow">GAME 101 · PREPARAR PARTIDA</div>
         <h1 class="page-title">${escapeHTML(selectedGame.name)}</h1>
         <p class="page-subtitle">
-          Selecciona los participantes de esta partida.
+          ${stage?"Campeonato · Participantes fijos.":"Selecciona los participantes de esta partida."}
           Necesitas entre ${selectedGame.players.min}
           y ${selectedGame.players.max} jugadores.
         </p>
       </div>
 
       <div class="panel">
+        ${stage?"":groupPicker()}
         <div class="section-heading">
           <h2>Participantes</h2>
           <span class="eyebrow" data-selected-count>
@@ -80,7 +90,7 @@ function renderPlayerSelection() {
                     </span>
 
                     <input
-                      type="checkbox"
+                      type="checkbox" ${stage?"disabled":""}
                       data-select-player="${escapeHTML(player.id)}"
                       ${selectedPlayerIds.has(player.id) ? "checked" : ""}
                       aria-label="Seleccionar ${escapeHTML(player.name)}"
@@ -105,7 +115,7 @@ function renderPlayerSelection() {
           ${
             players.length < selectedGame.players.min
               ? "Añade más jugadores desde la sección Jugadores."
-              : "Puedes seleccionar o deseleccionar participantes."
+              : stage?"El resultado de la partida contará para la copa.":"Puedes seleccionar o deseleccionar participantes."
           }
         </p>
 
@@ -158,12 +168,16 @@ async function startSelectedGame() {
 
     const gameModule = await ModuleLoader.load(selectedGame);
 
-    await GameEngine.start(
+    const session=await GameEngine.start(
       selectedGame,
       gameModule,
       players
     );
 
+    if(stage){
+      if(!stage.bind(session.id))throw new Error("No se pudo guardar la ronda.");
+      stageSession=session.id;
+    }
     await GameEngine.render(main);
 
   } catch (error) {
@@ -203,6 +217,9 @@ async function closeGame(notify = true) {
       handleGameExit
     );
 
+    window.removeEventListener("game101:result",savedResult);
+    stage=null;
+    stageSession=null;
     selectedGame = null;
     selectedPlayerIds.clear();
 
@@ -236,10 +253,22 @@ function handleClick(event) {
 }
 
 function handleChange(event) {
+  if(stage)return;
+  const picker=main.querySelector("[data-group-picker]");
+  if(picker && event.target===picker){
+    if(!picker.value)return;
+    const ids=picker.value==="all"?Players.getAll().slice(0,selectedGame.players.max).map(p=>p.id):groups()[picker.value].ids;
+    selectedPlayerIds=new Set(ids);
+    main.querySelectorAll("[data-select-player]").forEach(b=>b.checked=selectedPlayerIds.has(b.dataset.selectPlayer));
+    updateSelection();
+    showMessage(ids.length<selectedGame.players.min?"Añade más participantes para este juego.":"Selección actualizada.");
+    return;
+  }
   const checkbox = event.target.closest("[data-select-player]");
 
   if (!checkbox || !main.contains(checkbox)) return;
 
+  if(picker)picker.value="";
   const playerId = checkbox.dataset.selectPlayer;
 
   if (checkbox.checked) {
@@ -282,7 +311,7 @@ document.addEventListener("click", async event => {
 }, true);
 
 export const GameLauncher = {
-  open(game, onExit = null) {
+  open(game, onExit = null, competition = null) {
     if (!game || game.status !== "ready") {
       return;
     }
@@ -291,12 +320,14 @@ export const GameLauncher = {
       return;
     }
 
+    stage=competition;
+    if(stage)window.addEventListener("game101:result",savedResult);
     selectedGame = game;
     onExitCallback = onExit;
 
     const players = Players.getAll();
 
-    selectedPlayerIds = new Set(
+    selectedPlayerIds = new Set(stage?.ids ||
       players
         .slice(0, game.players.max)
         .map(player => player.id)
