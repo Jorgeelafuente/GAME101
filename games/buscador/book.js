@@ -1,130 +1,188 @@
-:host{display:block;color:#f5f7ff;--mint:#68f6dc;--line:#30374f;--sub:#adb9d3;--panel:#151b30;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-#app,#cover{margin:auto;max-width:740px;padding-bottom:24px}
-#cover{display:grid;place-items:center;min-height:55vh}
-button,select,input,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:13px;background:#1a2138;padding:11px 14px;min-height:44px}
-button,summary,a,select{cursor:pointer}
-button{font-size:13px;font-weight:750;transition:background .15s}
-button:hover,button:focus-visible,summary:hover{color:var(--mint);border-color:var(--mint)}
-:focus-visible{outline:2px solid #00d9ff;outline-offset:2px}
-.primary,.primary:hover,.primary:focus-visible{background:var(--mint);color:#082024;border-color:transparent}
-.link,.danger,.warn,.result{background:none;border-color:transparent;color:var(--mint);padding:8px 3px}
-.warn{color:#ffbf76}
-.danger{color:#ff99ab}
-.full{width:100%;margin-top:10px}
-h1,h2,h3,p{margin:0}
-h1{font-size:clamp(28px,6vw,40px);line-height:1.2;letter-spacing:-.05em}
-h2{font-size:22px;letter-spacing:-.04em;margin:4px 0}
-h3{font-size:14px;color:var(--sub);margin-top:22px}
-p{color:var(--sub);font-size:14px;margin:10px 0}
-small{display:block;color:var(--mint);font-size:10px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;margin:4px 0}
-header,.status,.row,.search,.inline,.result{display:flex;align-items:center;gap:10px;justify-content:space-between}
-.status{color:var(--sub);font-size:13px;margin:8px 0}
-nav,.modes,.grid{display:grid;gap:8px}
-nav,.modes{grid-template-columns:repeat(5,1fr);margin:0 0 20px;gap:3px;padding:4px;background:#12182b;border-radius:16px}
-nav button,.modes button{padding:7px 1px;border-color:transparent;background:none;font-size:clamp(10px,2.7vw,14px);color:var(--sub);border-radius:11px}
-.active{color:var(--mint);background:#173439;border-color:#28515c}
-.modes{grid-template-columns:repeat(3,1fr);margin:12px 0}
-#notice{background:#282544;border:1px solid #635188;padding:14px;margin:15px 0;border-radius:13px;scroll-margin:110px;font-size:14px}
-section,article,form{border-radius:21px;padding:clamp(14px,4vw,25px);background:var(--panel);border:1px solid var(--line);margin:13px 0}
-section form{padding:0;background:none;border:none}
-article{padding:13px 17px;background:linear-gradient(128deg,#162039,#16182b)}
-.welcome{text-align:center;background:radial-gradient(ellipse at 50% 12%,#154049,transparent 55%),linear-gradient(135deg,#151b30,#18162e);max-width:510px;margin:26px auto}
-.welcome svg{width:min(50%,190px);margin:14px 0;filter:drop-shadow(0 0 10px #68f6dc50)}
-.welcome p{max-width:340px;margin:10px auto 18px}
-details{margin:14px 0 4px;border-top:1px solid var(--line);padding-top:8px}
-summary{font-size:13px;font-weight:700;color:var(--sub);padding:9px 0}
-label{display:block;color:var(--sub);font-weight:650;font-size:13px;margin:13px 0}
-input,textarea,select{display:block;background:#0d1325;width:100%;font-size:16px;font-weight:450;margin-top:6px;color:white}
-textarea{resize:vertical}
-input[type=file]{font-size:13px}
-input[type=checkbox]{width:20px;min-height:20px;accent-color:var(--mint);margin:0;flex-shrink:0}
-.inline{justify-content:flex-start}
-.search input{margin:0;min-height:54px;border-color:#3a7579}
-.search button{min-height:54px;flex:none;white-space:nowrap}
-.result{width:100%;text-align:left;color:white;justify-content:flex-start;font-size:18px;line-height:1.3}
-.result b{margin-left:auto;color:var(--mint);font-size:24px}
-.result small{color:var(--sub);font-size:11px;letter-spacing:.6px}
-.path{border-radius:11px;background:#102f36;color:#9cf4e8;padding:12px 14px;text-align:left;font-size:15px;margin-bottom:4px}
-.path b{color:#ffd69d}
-.thumb{width:56px;height:56px;object-fit:cover;border-radius:12px;flex-shrink:0}
-.big,.qr{display:block;max-width:100%;max-height:300px;border-radius:14px;margin:14px auto}
-a{color:var(--mint)}
-@media(min-width:570px){.grid{grid-template-columns:1fr 1fr;gap:0 16px}.row button{padding-inline:13px}}
-@media(max-width:370px){nav{gap:0;padding:2px}nav button{font-size:9px}.row{flex-wrap:wrap}}
-@media(prefers-reduced-motion:reduce){button{transition:none}}
+import {ExcelJS} from "./vendor.js";
 
-.qbar,.sample,.preview,.tile,.location summary,.chips{display:flex;align-items:center;gap:12px}
-.qbar{margin:0 0 20px}
-.qbar button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;padding-inline:5px}
-.qbar .primary{flex:1.55;background:#13373c;color:var(--mint);border-color:#286066}
-.starter{text-align:center;border:1px dashed #385b6c;border-radius:20px;padding:36px 20px;margin-top:18px}
-.starter svg{color:var(--mint);width:45px;height:45px}
-.starter p{margin-bottom:20px}
-.preview{margin:15px 0 22px;background:radial-gradient(circle at 90% 10%,#24556d70,transparent 58%),linear-gradient(120deg,#193c46,#192239);border-radius:16px;border:1px solid #2e5966;padding:17px}
-.preview svg{flex:none;color:var(--mint);width:32px;height:32px}
-.preview p{margin:2px 0;color:#a6d9db;font-size:13px}
-.preview strong{font-size:19px}
-.location,.studio{max-width:570px;margin:auto}
-.location label{margin:16px 0 8px}
-.location summary{color:#c6d4ec}
-.location summary svg{color:#ab9fff}
-.location summary:after{content:"＋";margin-left:auto}
-.location details[open] summary:after{content:"−"}
-.chips{flex-wrap:wrap;gap:6px}
-.chips button{border-radius:30px;font-size:12px;min-height:34px;padding:6px 11px;background:#232c46;color:#d0def5}
-.tile{display:flex;width:100%;margin-top:9px;padding:15px;text-align:left;border-radius:17px;background:linear-gradient(110deg,#181f36,#161b30);gap:13px}
-.tile i{display:grid;place-items:center;flex:none;width:45px;height:45px;border-radius:13px;background:color-mix(in srgb,currentColor 10%,transparent)}
-.tile strong,.tile span span{display:block}
-.tile strong{font-size:16px;color:#fff}
-.tile span span{font-size:13px;color:#b1bfda;margin-top:3px;font-weight:450}
-.tile b{font-size:23px;margin-left:auto;color:var(--mint)}
-.tile small{font-size:10px}
-#picked .tile{border-color:#296465;background:#123038}
-#pickPanel{padding:10px;border:1px solid #37405b;border-radius:16px;margin-top:8px;background:#101526}
-#pickPanel #places{max-height:40vh;overflow:auto}
-.picker{padding:7px 0;font-size:13px}
-.studio{border:1px solid #394359;border-radius:24px;width:calc(100% - 24px);max-height:88dvh;background:#131a2d;color:white;padding:19px;overscroll-behavior:contain}
-.studio::backdrop{background:#050817cc;backdrop-filter:blur(8px)}
-.studio header{margin-bottom:14px}
-#dismiss{font-size:22px;line-height:1;padding:8px 14px}
-.lens{position:relative;max-width:370px;margin:auto;aspect-ratio:1;border-radius:18px;background:#080e1a;overflow:hidden}
-.lens video{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
-.lens span{position:absolute;inset:13%;border:2px solid var(--mint);border-radius:15px;box-shadow:0 0 0 100vw #060c1a66}
-.studio form{padding:0;margin:0;border:none}
-.pickfile{color:var(--mint)}
-.sample{border:1px solid var(--line);border-radius:14px;padding:11px}
-.sample img{width:38%;border-radius:8px;image-rendering:pixelated}
-.sample a{font-size:13px}
-#options{max-height:29vh;overflow:auto;border-block:1px solid var(--line)}
-#options label{cursor:pointer}
-#options small{font-size:10px}
-.studio button:disabled{opacity:.5}
+export const states=["Guardado","En uso","Prestado","Pendiente","Perdido"];
+export const empty=()=>({version:1,rev:0,stamp:"",items:[],places:[],cats:["Hogar","Herramientas","Electrónica","Decoración","Navidad","Fiesta","Ropa","Documentos","Otros"].map(name=>({name})),log:[],photos:{}});
+export const norm=v=>String(v??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+export const uid=prefix=>prefix+"-"+Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>n.toString(16).padStart(2,"0")).join("").toUpperCase();
+export const path=p=>[p.home,p.room,p.unit,p.level,p.box,p.color].filter(Boolean).join(" › ");
+export const today=()=>new Date().toISOString().slice(0,10);
+export const maxBytes=20*1024*1024;
+const schema=[
+ ["OBJETOS","items","Una fila por objeto y ubicación. Deja el ID vacío en filas nuevas. Usa el ID de UBICACIONES en la columna D.",
+ "id:ID:19|name:Objeto:28|qty:Cantidad:13|place:Ubicación ID:19|cat:Categoría:20|state:Estado:17|tags:Etiquetas:30|alias:Otros nombres:28|notes:Notas:38|fav:Favorito:12|who:Prestado a:21|since:Desde:16|brand:Referencia:20|created:Alta:16|updated:Modificado:16|checked:Comprobado:16"],
+ ["UBICACIONES","places","Empieza aquí. Asigna un código único como U-001 a cada caja o espacio. No cambies códigos que ya estén en uso.",
+ "id:ID:19|home:Inmueble:23|room:Estancia:22|unit:Mueble:26|level:Nivel:19|box:Contenedor:26|color:Color:17|notes:Notas:36|emoji:Emoji:12|accent:Tono:15"],
+ ["CATEGORIAS","cats","Cada fila define una categoría. Si la escribes directamente en OBJETOS, la aplicación también la incorporará.",
+ "name:Categoría:32"],
+ ["MOVIMIENTOS","log","Registro de cambios realizados desde la web. Las ediciones manuales en Excel no generan entradas automáticas.",
+ "date:Fecha:25|action:Acción:25|id:ID:19|name:Nombre:28|from:Origen:44|to:Destino:44|qty:Cantidad:13"],
+ ["FOTOS","images","Datos de las imágenes comprimidas. No edites estas filas ni insertes fotos manualmente.",
+ "id:ID:19|part:Parte:13|data:Imagen JPEG (datos):55"]
+].map(([name,key,info,columns])=>({name,key,info,cols:columns.split("|").map(c=>c.split(":"))}));
+const text=(cell)=>{
+  const v=cell.value;
+  if(v==null)return "";
+  if(v instanceof Date)return v.toISOString().slice(0,10);
+  if(v.richText)return v.richText.map(t=>t.text).join("").trim();
+  if(typeof v==="object")throw Error("Usa texto o números sin fórmulas en "+cell.worksheet.name+" "+cell.address);
+  return String(v).trim();
+};
+function requireValue(test,msg){if(!test)throw Error(msg);}
+export function validate(db){
+  const ids=new Set(),places=new Set(),categories=new Map();
+  for(const [key,prefix] of [["places","U"],["items","O"]]){
+    db[key].forEach((r,i)=>{
+      const at=(key==="places"?"Ubicación ":"Objeto ")+(r.name||r.id||i+1);
+      if(!r.id){r.id=uid(prefix);db.generated=true;}
+      requireValue(/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(r.id),at+" · ID incorrecto. Usa letras sin acento, números o guiones.");
+      requireValue(!ids.has(r.id.toUpperCase()),"ID duplicado · "+r.id);
+      ids.add(r.id.toUpperCase());
+      if(key==="places"){
+        requireValue(r.home && r.room,at+" · Faltan inmueble o estancia.");
+        requireValue(!r.accent||/^#[0-9a-f]{6}$/i.test(r.accent),at+" · Tono inválido. Usa un código como #46CFE0 o deja la celda vacía.");
+        requireValue(!r.emoji||r.emoji.length<=24,at+" · Usa un emoji corto.");
+        places.add(r.id);
+      }else{
+        requireValue(r.name && places.has(r.place),at+" · Falta el nombre o la ubicación "+r.place+" no existe.");
+        r.qty=Number(r.qty===""?1:r.qty);
+        requireValue(Number.isSafeInteger(r.qty)&&r.qty>0&&r.qty<=999999999,at+" · Cantidad inválida.");
+        r.state=states.find(s=>norm(s)===norm(r.state||"Guardado"));
+        requireValue(r.state,at+" · Estado desconocido.");
+        requireValue(r.state!=="Prestado"||r.who,at+" · Indica a quién se ha prestado.");
+        const f=norm(r.fav);
+        requireValue(["si","1","true","x","no","0","false","","verdadero","falso"].includes(f),at+" · Usa Sí o No en Favorito.");
+        r.fav=["si","1","true","x","verdadero"].includes(f)?"Sí":"No";
+        r.created ||= today();r.updated ||= r.created;
+      }
+    });
+  }
+  for(const c of db.cats){
+    requireValue(norm(c.name)&&!categories.has(norm(c.name)),"Categoría vacía o repetida · "+c.name);
+    categories.set(norm(c.name),c.name);
+  }
+  if(!db.cats.length){db.cats.push({name:"Otros"});categories.set("otros","Otros");}
+  for(const item of db.items){
+    const key=norm(item.cat||"Otros");requireValue(key,"Categoría sin letras ni números.");
+    if(!categories.has(key)){const name=item.cat||"Otros";db.cats.push({name});categories.set(key,name);}
+    item.cat=categories.get(key);
+  }
+  for(const [id,value] of Object.entries(db.photos)){
+    requireValue(ids.has(id.toUpperCase()) && [...db.items,...db.places].some(r=>r.id===id),"Foto sin ficha · "+id);
+    requireValue(value.startsWith("/9j/") && !/[^A-Za-z0-9+/=]/.test(value) && value.length<=1500000,"Foto inválida · "+id);
+  }
+  return db;
+}
 
-.studio header{position:sticky;top:-19px;background:#131a2d;z-index:1;padding:10px 0}
+export async function readBook(bytes){
+  requireValue(bytes.byteLength<=maxBytes,"El archivo supera 20 MB.");
+  const wb=new ExcelJS.Workbook();
+  try{await wb.xlsx.load(bytes);}catch{throw Error("No se pudo leer el Excel. Selecciona la plantilla .xlsx sin contraseña.");}
+  const guide=wb.getWorksheet("GUIA");
+  requireValue(guide && text(guide.getCell("A1"))==="INVENTARIO101" && text(guide.getCell("B3"))==="1","Este archivo no es una plantilla INVENTARIO101 compatible.");
+  requireValue(wb.worksheets.every(w=>w===guide||schema.some(s=>s.name===w.name)),"El libro contiene hojas adicionales. Usa una copia con las hojas originales.");
+  const db=empty();
+  db.rev=Number(text(guide.getCell("B4")));
+  requireValue(Number.isSafeInteger(db.rev)&&db.rev>=0,"Revisión incorrecta.");
+  db.stamp=text(guide.getCell("B5"));
+  for(const {name,key,cols} of schema){
+    const sheet=wb.getWorksheet(name);
+    requireValue(sheet,"Falta la hoja "+name);
+    requireValue(sheet.rowCount<50000 && sheet.columnCount<100,"Demasiadas filas o columnas en "+name);
+    const header=sheet.getRow(4);
+    const fields=cols.filter(([k,label])=>!(k==="emoji"||k==="accent")||header.values.some(v=>norm(v)===norm(label)));
+    const pos=fields.map(([,label])=>header.values.findIndex(v=>typeof v==="string" && norm(v)===norm(label)));
+    requireValue(pos.every(i=>i>0)&&new Set(pos).size===fields.length,"Revisa los encabezados de "+name+" en la fila 4.");
+    const rows=[];
+    sheet.eachRow((row,i)=>{
+      if(i<4)return;
+      row.eachCell((cell,j)=>requireValue(pos.includes(j)||!text(cell),"Columna adicional en "+name+" "+cell.address));
+      if(i===4)return;
+      const r=Object.fromEntries(fields.map(([k],j)=>[k,text(row.getCell(pos[j]))]));
+      if(Object.values(r).some(Boolean))rows.push(r);
+    });
+    db[key]=rows;
+  }
+  db.photos=Object.create(null);
+  for(const {id,part,data} of db.images.sort((a,b)=>a.part-b.part)){
+    requireValue(+part===Math.ceil((db.photos[id]||"").length/24000)+1 && data,"Foto incompleta · "+id);
+    db.photos[id]=(db.photos[id]||"")+data;
+  }
+  delete db.images;
+  return validate(db);
+}
 
-.main-fields{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:12px}
-.main-fields label{margin-bottom:2px}
-.main-fields input[type=number]{padding-inline:9px}
-.tile i.badge,.badge{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:15px;font-style:normal;font-size:24px;color:var(--tone);background:color-mix(in srgb,var(--tone) 17%,#121a2b);border:1px solid color-mix(in srgb,var(--tone) 55%,transparent)}
-.tile:has(.badge){border-left:3px solid var(--stripe,var(--line))}
-.tile .thumb{width:37px;height:37px}
-.preview #symbol{flex:none}
-.quickBtn{min-height:36px;padding:6px 0}
-.picker{padding-bottom:0}
-form[data-type=item] details,form[data-type=batch] details{margin:4px 0;padding-top:1px}
-form[data-type=item] summary,form[data-type=batch] summary{padding:10px 0}
-.appearance summary{color:var(--mint)}
-.palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:5px;margin:9px 0 15px}
-.palette button{padding:0;min-height:38px;display:grid;place-items:center;font-size:21px;border-radius:11px}
-.palette button[data-accent]::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--tone)}
-.palette button[aria-pressed=true]{border-color:white;box-shadow:0 0 0 1px white;background:#35445d}
-.quick #quickError{color:#ffb4c3}
-.quick form{background:transparent}
-.quick form button.primary{position:sticky;bottom:0;box-shadow:0 8px 0 6px #131a2d}
-.quick .preview{margin:0 0 8px}
-.quick .grid{grid-template-columns:1fr 1fr;gap:10px}
-.quick label{margin:9px 0}
-@media(max-width:365px){.main-fields{gap:7px;grid-template-columns:minmax(0,1fr) 76px}.tile{gap:8px;padding:11px}.tile .thumb{display:none}}
-
+function style(cell,bg,fg,size=11,bold=false){
+  cell.font={name:"Calibri",size,bold,color:{argb:"FF"+fg}};
+  cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF"+bg}};
+  cell.alignment={vertical:"middle",indent:1,wrapText:true};
+}
+export async function writeBook(db){
+  const wb=new ExcelJS.Workbook();
+  wb.creator="Inventario 101";
+  const guide=wb.addWorksheet("GUIA",{views:[{showGridLines:false}],properties:{tabColor:{argb:"FF0DA896"}}});
+  guide.columns=[{width:26},{width:28},{width:28},{width:28}];
+  function stripe(n,txt,bg,fg,size=12){
+    guide.mergeCells("A"+n+":D"+n);const cell=guide.getCell("A"+n);cell.value=txt;
+    style(cell,bg,fg,size,true);guide.getRow(n).height=36;
+  }
+  stripe(1,"INVENTARIO101","101C32","72F2D9",21);
+  stripe(2,"01   /   GUÍA DE USO      •      Un libro compartido para todos tus espacios","16465B","FFFFFF");
+  const line=(n,a,b)=>{
+    guide.mergeCells("B"+n+":D"+n);
+    const row=guide.getRow(n);row.height=n>6?43:25;
+    row.getCell(1).value=a;row.getCell(2).value=b;
+    style(row.getCell(1),"DDF6F0","0D5753",11,true);style(row.getCell(2),n%2?"F1F6FA":"FAFCFE","162A45");
+  };
+  line(3,"Formato",1);line(4,"Revisión web",db.rev);line(5,"Exportación UTC",db.stamp||"Plantilla inicial");
+  stripe(6,"02   /   CARGA MANUAL EN EXCEL O DRIVE","101C32","72F2D9");
+  [
+    ["1   Ubicaciones","En UBICACIONES, desde la fila 5, escribe un código único, el inmueble y la estancia. Ejemplo → U-001, Casa, Trastero, Estantería, 2, Caja, Morada."],
+    ["2   Objetos","En OBJETOS rellena desde la fila 5. Ejemplo → deja A vacía, B Alfombra cocina, C 1, D U-001. Repite el nombre en otra fila si está en otra ubicación."],
+    ["3   Búsquedas","Añade etiquetas y otros nombres separados por comas. Usa Sí o No en Favorito. Para préstamos, completa Estado, Prestado a y Desde."],
+    ["4   Códigos","La web completa ID vacíos al exportar. No cambies los identificadores existentes. Cada fila nueva necesita su propio ID o una celda vacía."],
+    ["5   Conservación","Mantén las hojas y la fila 4. Usa solo valores, sin fórmulas. La web vuelve a generar las hojas y el formato. No añadas imágenes ni columnas por tu cuenta."],
+    ["6   Compartir","Usa la última versión de Drive, por turnos. Guarda el archivo en formato Excel y espera a que se sincronice. La revisión web no detecta por sí sola cambios manuales."],
+    ["7   Privacidad","El Excel y las copias descargadas contienen datos sin cifrar. No los publiques en GitHub. Las fotos se consultan desde la aplicación."],
+    ["8   Al terminar","Exporta antes de salir. Comprueba el archivo descargado y conserva la versión anterior hasta confirmar que los datos son correctos."]
+  ].forEach(([a,b],i)=>line(7+i,a,b));
+  const images=[];
+  for(const [id,b64] of Object.entries(db.photos)){
+    for(let i=0;i<b64.length;i+=24000)images.push({id,part:i/24000+1,data:b64.slice(i,i+24000)});
+  }
+  for(const [idx,{name,key,info,cols}] of schema.entries()){
+    const color=["006D72","42459C","954918","365375","325752"][idx];
+    const sheet=wb.addWorksheet(name,{views:[{state:"frozen",ySplit:4,xSplit:0,showGridLines:false}],properties:{tabColor:{argb:"FF"+color}}});
+    const rows=key==="images"?images:db[key];
+    cols.forEach(([k,label,width],j)=>{sheet.getColumn(j+1).width=Number(width);});
+    if(cols.length===1)sheet.getColumn(1).width=90;
+    for(const n of [1,2]){
+      if(cols.length>1)sheet.mergeCells(n,1,n,Math.min(cols.length,6));
+      const cell=sheet.getCell(n,1);
+      cell.value=n===1?"0"+(idx+1)+"    /    "+name:info;
+      style(cell,n===1?"101C32":"E4EEF4",n===1?"FFFFFF":"254159",n===1?17:11,n===1);
+      sheet.getRow(n).height=n===1?34:38;
+    }
+    sheet.getRow(3).height=6;sheet.getRow(4).height=30;
+    cols.forEach(([,title],j)=>{const c=sheet.getCell(4,j+1);c.value=title;style(c,color,"FFFFFF",11,true);});
+    for(let i=0;i<Math.max(rows.length,25);i++){
+      const row=sheet.getRow(i+5);row.height=key==="images"?18:30;
+      cols.forEach(([k],j)=>{
+        const c=row.getCell(j+1),v=rows[i]?.[k];
+        if(v!=null && v!=="")c.value=k==="qty"?Number(v):v;
+        style(c,i%2?"ECF3F8":"F9FBFD",j===0?"10645E":"1B304C",11,k==="name");
+        if(k==="data")c.alignment={wrapText:false};
+        if(["id","place","brand"].includes(k))c.numFmt="@";
+      });
+    }
+    sheet.autoFilter={from:{row:4,column:1},to:{row:Math.max(rows.length+4,1004),column:cols.length}};
+    if(key==="items"){
+      for(const [range,formula] of [["F5:F5000",states.join(",")],["J5:J5000","Sí,No"]])
+        sheet.dataValidations.add(range,{type:"list",allowBlank:true,formulae:['"'+formula+'"'],showErrorMessage:true,error:"Elige un valor de la lista."});
+      sheet.dataValidations.add("C5:C5000",{type:"whole",operator:"greaterThan",formulae:[0],allowBlank:true,showErrorMessage:true,error:"Escribe una cantidad positiva."});
+    }
+    if(key==="images")sheet.state="hidden";
+  }
+  const bytes=await wb.xlsx.writeBuffer();
+  requireValue(bytes.byteLength<=maxBytes,"Más de 20 MB. Reduce las fotos antes de exportar.");
+  return bytes;
+}
