@@ -87,3 +87,59 @@
 .pf .pf-sprites button:first-child::after{content:"Usar mi inicial";font-size:12px}
 .pf .pf-sprites .g101-face{max-width:100%;height:auto;aspect-ratio:1}
 @media(max-width:365px){.pf .pf-sprites{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* CORE 1.8 · Club */
+.g101-face.frame-1{box-shadow:0 0 0 2px #9fffe4}
+.g101-face.frame-2{box-shadow:0 0 0 2px #ff81bd,0 0 12px #ac3dbe88}
+.g101-face.frame-3{box-shadow:0 0 0 2px #cbff58,inset 0 0 8px #cbff5877}
+.g101-face.frame-4{box-shadow:0 0 0 2px #ffcb48,0 0 11px #ffcb4888,inset 0 0 9px #f69327aa}
+.g101-face.frame-5{box-shadow:0 0 0 2px white,0 0 0 4px #a855f7,0 0 17px #00d9ff99}
+.club-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0}
+.club-line .form-input{flex:1;min-width:0;margin:0}
+.club-line b{color:var(--cyan)}
+.club-tools{margin:18px 0 0}
+.club-tools button{flex:1;padding:0 8px;color:#d5c6ff}
+.club-picker{display:grid;gap:5px;font-weight:800;font-size:12px;color:#cfd9ef;margin:18px 0}
+.club-members{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:7px;margin-bottom:12px}
+.club-members label{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:13px;padding:8px;cursor:pointer;background:#101326}
+.club-members label:has(input:checked){border-color:#00d9ff70;background:#00d9ff09}
+.club-members strong{min-width:0;flex:1}
+.club-members input{accent-color:var(--cyan);width:18px;height:18px}
+.club .pf-line strong{min-width:0}
+.club .pf-line>span:first-child{width:24px}
+.club-xp{background:linear-gradient(125deg,#181d35,#221834);padding:10px 16px;margin-top:12px;border:1px solid #8658bf50;border-radius:18px}
+.club-xp progress{width:100%;height:8px;accent-color:var(--cyan);display:block;background:var(--bg);border:0;border-radius:8px;overflow:hidden}
+.club-xp progress::-webkit-progress-bar{background:var(--bg)}
+.club-xp progress::-webkit-progress-value{background:linear-gradient(90deg,#a855f7,#00d9ff)}
+.club-xp summary{color:#ffda8c}
+.club-badge{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--border)}
+.club-badge>b{display:grid;place-items:center;width:40px;height:40px;flex-shrink:0;background:#363d57;color:#c2c8dd;clip-path:polygon(50% 0,95% 22%,95% 78%,50% 100%,5% 78%,5% 22%)}
+.club-badge span:nth-child(2){flex:1}
+.club-badge span:last-child{font-size:12px;color:var(--text-secondary)}
+.club-badge.earned>b{background:linear-gradient(125deg,#fff1ad,#ff992d);color:#4b2517}
+.club-badge.earned span:last-child{color:var(--success);font-size:18px}
+.club-podium{display:flex;gap:6px;align-items:end;justify-content:center;flex-wrap:wrap;padding:16px 8px 0;border-radius:22px;background:radial-gradient(ellipse at 50% 0%,#7138b34f,transparent 70%),#151829}
+.club-place{flex:1 1 72px;max-width:170px;text-align:center;--metal:#c3d6f1}
+.club-place strong{display:block;font-size:12px;margin:9px 0}
+.club-place>b{display:block;background:linear-gradient(#334060,#161a30);color:var(--metal);border-top:3px solid var(--metal);border-radius:10px 10px 0 0;padding:16px 2px;height:80px;font-size:12px}
+.club-place.place-1{--metal:#ffce65;order:2}
+.club-place.place-1>b{height:110px;background:linear-gradient(#694729,#231d29)}
+.club-place.place-2{order:1}
+.club-place.place-3{--metal:#ff9e7a;order:3}
+.club-place.place-3>b{height:60px}
+@media (prefers-reduced-motion:no-preference){
+ .club-animate .club-place{animation:club-rise .6s ease-out both}
+ .club-animate .place-1{animation-delay:.28s}
+ @keyframes club-rise{from{transform:translateY(25px);opacity:0}}
+}
+.finder101{max-width:490px;margin:auto;text-align:center;padding:22px;border-radius:26px;
+ background:radial-gradient(ellipse at 50% 32%,#0a3844aa,transparent 60%),linear-gradient(155deg,#111e31,#0f1023);
+ border:1px solid #6fffe537;box-shadow:0 18px 45px #04071577}
+.finder101 .fd-head{display:flex;justify-content:space-between;color:#91c7d2;letter-spacing:2px;font-weight:800;font-size:10px}
+.finder101 svg{display:block;width:min(100%,32vh,300px);margin:16px auto 22px}
+.finder101 .fd-label{font-size:10px;letter-spacing:3px;font-weight:900;color:#68f6dc}
+.finder101 h1{font-size:clamp(29px,8vw,42px);letter-spacing:-1.6px;margin:7px auto}
+.finder101 p{font-size:14px;color:#a6bdd5;margin:0 0 22px}
+.finder101 button{background:#68f6dc;color:#081825}
+
+.club-place.place-2+.club-place.place-2{order:3}
