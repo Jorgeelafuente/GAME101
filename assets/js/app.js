@@ -2,7 +2,7 @@ import { escapeHTML } from "./avatars.js";
 
 import { GameLauncher } from "./game-launcher.js";
 import { Router } from "./router.js";
-import { GameRegistry } from "./registry.js";
+import { Access, GameRegistry } from "./registry.js";
 import { playersPage, recordsPage } from "./profiles.js";
 import { Settings } from "./settings.js";
 import { Storage } from "./storage.js";
@@ -23,6 +23,18 @@ function toast(message) {
 }
 
 function renderGames() {
+  if(Access.active()){
+    const [game]=GameRegistry.getAll();
+    main.innerHTML='<div class="page" data-preview></div>';
+    const slot=main.firstElementChild;
+    import("./module-loader.js").then(({ModuleLoader})=>ModuleLoader.load(game)).then(mod=>{
+      if(!slot.isConnected || !Access.active())return;
+      mod.start({players:[],config:mod.getConfig()});
+      mod.render(slot);
+    }).catch(()=>{slot.textContent="No se pudo cargar la pantalla. Vuelve a Juegos.";});
+    window.scrollTo({top:0,behavior:"instant"});
+    return;
+  }
   const games = GameRegistry.getAll();
   const featured = GameRegistry.getFeatured();
 
@@ -119,6 +131,7 @@ function renderGames() {
 }
 
 function renderSettings() {
+  Access.settingsVisited();
   const settings = Settings.getAll();
 
   const settingRow = (key, title, description) => `
@@ -169,7 +182,7 @@ function renderSettings() {
             <strong>GAME 101</strong>
             <span>Versión del núcleo</span>
           </div>
-          <span class="eyebrow">CORE 1.5.0</span>
+          <span class="eyebrow">CORE 1.8.0</span>
         </div>
 
         <div class="setting-row">
@@ -203,7 +216,8 @@ function renderSettings() {
       const key = button.dataset.setting;
       const newValue = !Settings.get(key);
 
-      Settings.set(key, newValue);
+      if(!Settings.set(key, newValue)){toast("No se pudo guardar la preferencia.");return;}
+      Access.settingsVisited();
       button.setAttribute("aria-checked", String(newValue));
 
       toast("Preferencia actualizada");
