@@ -1,4 +1,4 @@
-const CACHE_NAME = "game101-core-1.8.0";
+const CACHE_NAME = "game101-core-1.8.1";
 
 const APP_FILES = [
   "./",
@@ -21,6 +21,10 @@ const APP_FILES = [
   "./assets/js/groups.js",
   "./assets/js/championship.js",
   "./games/buscador/index.js",
+  "./games/buscador/book.js",
+  "./games/buscador/tools.js",
+  "./games/buscador/vendor.js",
+  "./games/buscador/inventory.css",
   "./assets/js/app.js",
   "./assets/js/intro.js",
   "./assets/js/router.js",
