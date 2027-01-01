@@ -9,6 +9,7 @@ let armed=false;
 let exclusive=false;
 const combination=()=>Settings.get("sound")===false && Settings.get("vibration")===true && Settings.get("animations")===true;
 export const Access={
+  close(){armed=false;exclusive=false;},
   settingsVisited(){
     armed=combination();
     if(!armed)exclusive=false;
