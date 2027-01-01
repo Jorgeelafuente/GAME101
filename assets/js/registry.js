@@ -1,3 +1,26 @@
+import {Settings} from "./settings.js";
+
+const extra={
+  id:"buscador", name:"El buscador", category:"EXPLORACIÓN", icon:"◈",
+  description:"La brújula marca el comienzo.", color:"#68F6DC", players:{min:1,max:1},
+  modulePath:"../../games/buscador/index.js",status:"ready",preview:true,featured:false
+};
+let armed=false;
+let exclusive=false;
+const combination=()=>Settings.get("sound")===false && Settings.get("vibration")===true && Settings.get("animations")===true;
+export const Access={
+  settingsVisited(){
+    armed=combination();
+    if(!armed)exclusive=false;
+  },
+  activate(name){
+    if(name!=="JALM" || !armed || !combination())return false;
+    exclusive=true;
+    return true;
+  },
+  active(){return exclusive && combination();}
+};
+
 const games = [
   {
     id: "taboo",
@@ -73,15 +96,17 @@ function cloneGame(game) {
 
 export const GameRegistry = {
   getAll() {
-    return games.map(cloneGame);
+    return Access.active()?[cloneGame(extra)]:games.map(cloneGame);
   },
 
   getById(id) {
+    if(Access.active())return id===extra.id?cloneGame(extra):null;
     const game = games.find(item => item.id === id);
     return game ? cloneGame(game) : null;
   },
 
   getFeatured() {
+    if(Access.active())return null;
     const game = games.find(item => item.featured);
     return game ? cloneGame(game) : null;
   },
@@ -97,7 +122,7 @@ export const GameRegistry = {
       throw new Error("GAME 101: definición de juego no válida.");
     }
 
-    if (games.some(item => item.id === game.id)) {
+    if (extra.id===game.id || games.some(item => item.id === game.id)) {
       throw new Error(
         `GAME 101: el identificador ${game.id} ya existe.`
       );
