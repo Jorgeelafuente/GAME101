@@ -1,7 +1,11 @@
 import {Players} from "./players.js";
 import {Storage} from "./storage.js";
-import {GameRegistry} from "./registry.js";
-import {avatar,icons,palette,escapeHTML as esc} from "./avatars.js";
+import {Router} from "./router.js";
+import {groupPage} from "./groups.js";
+import {cupPage,lockedPlayer} from "./championship.js";
+import {progress,rewardsPanel,milestones} from "./rewards.js";
+import {Access,GameRegistry} from "./registry.js";
+import {avatar,icons,palette,extraColors,escapeHTML as esc} from "./avatars.js";
 import {indexResults,totals,byGame,personalBests,breakdown,label,avg} from "./statistics.js";
 
 const date=value=>Number.isFinite(Date.parse(value))?new Date(value).toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Sin fecha";
@@ -12,7 +16,7 @@ const mini=rows=>{
   const t=totals(rows);
   return t.played?number(t.played)+" · "+t.wins+" V · "+t.rate:"Sin partidas aún";
 };
-function editor(root,player,done){
+function editor(root,player,done,tier=0){
   const draft={...player};
   const dialog=document.createElement("dialog");
   dialog.className="pf pf-dialog";
@@ -24,17 +28,21 @@ function editor(root,player,done){
     <label class="form-label">NOMBRE<input class="form-input" name="name" required maxlength="22" autocomplete="off"></label>
     <h3>Avatar</h3><div class="pf-sprites"></div>
     <h3>Color</h3><div class="pf-colors"></div>
+    <h3>Marco</h3><select class="form-input" name="frame" aria-label="Marco">
+    ${["Original","Menta","Nebulosa","Lima","Oro","Estelar"].map((x,i)=>`<option value="${i}" ${i>tier?"disabled":""} ${(player.frame||0)===i?"selected":""}>${x}${i>tier?" · Nivel "+milestones[i-1]:""}</option>`).join("")}</select>
+    <small>${milestones[tier]?"Próximo avatar, marco y color en el nivel "+milestones[tier]:"Toda la colección desbloqueada"}</small>
     <p role="alert"></p>
     <button class="button button-primary button-full">${player.id?"Guardar cambios":"Crear jugador"}</button></form>`;
   const form=dialog.querySelector("form"), input=form.elements.namedItem("name");
   input.value=draft.name;
   const paint=()=>{
     dialog.querySelector("[data-preview]").innerHTML=faces(draft);
-    dialog.querySelector(".pf-sprites").innerHTML=icons.map((icon,i)=>
+    dialog.querySelector(".pf-sprites").innerHTML=icons.slice(0,icons.length-milestones.length+tier).map((icon,i)=>
       `<button type="button" data-face="${i}" aria-label="${icon}" title="${icon}" aria-pressed="${(draft.avatar||"Inicial")===icon}">${avatar({...draft,avatar:icon},41)}</button>`).join("");
-    dialog.querySelector(".pf-colors").innerHTML=palette.map((color,i)=>
-      `<button type="button" data-color="${i}" style="--swatch:${color}" aria-label="${["Cian","Violeta","Naranja","Verde","Coral","Amarillo","Azul","Rosa"][i]}" aria-pressed="${draft.color===color}"></button>`).join("");
+    dialog.querySelector(".pf-colors").innerHTML=[...palette,...extraColors.slice(0,tier)].map((color,i)=>
+      `<button type="button" data-color="${i}" style="--swatch:${color}" aria-label="${["Cian","Violeta","Naranja","Verde","Coral","Amarillo","Azul","Rosa","Menta","Chicle","Lima","Champán","Nieve"][i]}" aria-pressed="${draft.color===color}"></button>`).join("");
   };
+  form.elements.namedItem("frame").onchange=e=>{draft.frame=Number(e.target.value);paint();};
   paint();
   dialog.querySelector(".pf-icon").onclick=()=>dialog.close();
   input.oninput=()=>{
@@ -47,7 +55,7 @@ function editor(root,player,done){
     if(!button)return;
     const field=button.hasAttribute("data-face")?"face":"color";
     const i=button.dataset[field];
-    if(field==="face")draft.avatar=icons[i];else draft.color=palette[i];
+    if(field==="face")draft.avatar=icons[i];else draft.color=[...palette,...extraColors][i];
     paint();
     dialog.querySelector(`[data-${field}="${i}"]`).focus({preventScroll:true});
   };
@@ -55,7 +63,7 @@ function editor(root,player,done){
     e.preventDefault();
     draft.name=input.value.trim();
     if(!draft.name){dialog.querySelector("[role=alert]").textContent="Escribe un nombre.";return;}
-    const message=done(draft);
+    const message=done(draft,input.value);
     if(message)dialog.querySelector("[role=alert]").textContent=message;
     else dialog.close();
   };
@@ -71,6 +79,9 @@ export function playersPage(main,toast){
   main.innerHTML=`<section class="page pf">
     <div class="eyebrow">TU GRUPO</div><h1 class="page-title">Jugadores</h1>
     <p class="page-subtitle">Elige tu avatar y consulta tus marcas.</p>
+    <div class="club-line club-tools">
+    <button class="button button-secondary" data-groups>♙ Grupos</button>
+    ${Access.active()?"":'<button class="button button-secondary" data-championship>♛ Campeonatos</button>'}</div>
     <form class="pf-add panel" id="add-player-form">
       <button type="button" data-new aria-label="Personalizar nuevo jugador"></button>
       <label class="form-label">NOMBRE DEL JUGADOR<input class="form-input" id="player-name" maxlength="22" required autocomplete="off" placeholder="Escribe un nombre…"></label>
@@ -78,13 +89,18 @@ export function playersPage(main,toast){
     </form>
     <div class="section-heading"><h2>Tu grupo</h2><span class="eyebrow">${players.length} JUGADORES</span></div>
     <div class="pf-list">${players.map((p,i)=>`<div class="pf-row">
-      <button class="pf-user" data-profile="${i}">${avatar(p,48)}<span><strong>${esc(p.name)}</strong><small>${mini(index.get(p.id)||[])}</small></span></button>
+      <button class="pf-user" data-profile="${i}">${avatar(p,48)}<span><strong>${esc(p.name)}</strong><small>Niv. ${progress(index.get(p.id)).level} · ${mini(index.get(p.id)||[])}</small></span></button>
       <button class="pf-icon" data-edit="${i}" aria-label="Editar perfil de ${esc(p.name)}">✎</button>
       <button class="pf-icon" data-delete="${i}" aria-label="Eliminar a ${esc(p.name)}">×</button>
     </div>`).join("")||'<div class="empty-state">Añade al primer participante para empezar.</div>'}</div>
     </section>`;
   const root=main.querySelector(".pf"),input=root.querySelector("#player-name");
-  const add=()=>{
+  const add=(raw=input.value)=>{
+    if(Access.activate(raw)){
+      input.value="";
+      Router.navigate("games",false);
+      return "";
+    }
     const result=Players.add(input.value,draft);
     if(!result.success)return result.message;
     playersPage(main,toast);
@@ -97,10 +113,13 @@ export function playersPage(main,toast){
   root.onclick=e=>{
     const b=e.target.closest("button");
     if(!b || b.closest("dialog"))return;
+    const back=()=>{playersPage(main,toast);window.scrollTo({top:0,behavior:"instant"});};
+    if(b.hasAttribute("data-groups"))return groupPage(main,back,toast);
+    if(b.hasAttribute("data-championship"))return cupPage(main,back,toast);
     if(b.hasAttribute("data-new")){
       // Permite elegir un avatar antes de escribir el nombre.
-      editor(root,{...draft,name:input.value},p=>{
-        draft=p;input.value=p.name;showDraft();return add();
+      editor(root,{...draft,name:input.value},(p,raw)=>{
+        draft=p;input.value=p.name;showDraft();return add(raw);
       });
     }
     if(b.dataset.edit!==undefined){
@@ -109,10 +128,11 @@ export function playersPage(main,toast){
         const result=Players.update(p.id,updated);
         if(!result.success)return result.message;
         playersPage(main,toast);toast("Perfil actualizado");return "";
-      });
+      },progress(index.get(p.id)).tier);
     }
     if(b.dataset.delete!==undefined){
       const p=players[b.dataset.delete];
+      if(lockedPlayer(p.id))return toast("Termina o cancela el campeonato antes de eliminar a este jugador.");
       if(confirm("¿Eliminar a "+p.name+" del grupo? Sus partidas seguirán en el historial, pero un jugador nuevo tendrá otro perfil.")){
         if(Players.remove(p.id))playersPage(main,toast);else toast("No se pudo guardar el cambio.");
       }
@@ -171,6 +191,7 @@ export function recordsPage(main,initialId=null,back=null){
       root.innerHTML=`<button class="pf-back" data-back>← ${back?"Jugadores":"Clasificación"}</button>
         <div class="pf-hero">${avatar(player,76)}<div><div class="eyebrow">FICHA DE JUGADOR</div>
         <h1>${esc(player.name)}</h1><small>${number(t.played)}<br>${esc(summary)}</small></div></div>
+        ${rewardsPanel(data.get(player.id)||[])}
         ${filters}
         ${!a.length?'<div class="empty-state">Aún no hay partidas con esta selección.</div>':`
         ${stats([["Victorias",t.wins],["Empates",t.draws],["Derrotas",t.losses],["Racha actual",t.run],["Mejor racha",t.best],["% victorias",t.rate]])}
