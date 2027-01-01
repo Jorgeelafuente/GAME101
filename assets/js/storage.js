@@ -114,8 +114,11 @@ export const Storage = {
       return false;
     }
 
+    const old=state.settings[key];
     state.settings[key] = value;
-    return save();
+    if(save())return true;
+    state.settings[key]=old;
+    return false;
   },
 
   getRecords() {
@@ -128,7 +131,10 @@ export const Storage = {
       createdAt: new Date().toISOString()
     });
 
-    if (save()) return true;
+    if (save()) {
+      window.dispatchEvent(new CustomEvent("game101:result",{detail:record.sessionId}));
+      return true;
+    }
     state.records.pop();
     return false;
   },
@@ -144,8 +150,11 @@ export const Storage = {
       return false;
     }
 
-    state.gameData[gameId] = value;
-    return save();
+    const old=state.gameData;
+    state.gameData={...old,[gameId]:JSON.parse(JSON.stringify(value))};
+    if(save())return true;
+    state.gameData=old;
+    return false;
   },
 
   exportData() {
