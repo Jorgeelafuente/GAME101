@@ -1,11 +1,12 @@
 import { Storage } from "./storage.js";
 
-import {palette, icons} from "./avatars.js";
+import {palette, extraColors, icons} from "./avatars.js";
 
 function profile(input,index) {
   return {
     avatar:icons.includes(input.avatar)?input.avatar:"Inicial",
-    color:palette.includes(input.color)?input.color:palette[index%palette.length]
+    frame:Number.isInteger(input.frame)&&input.frame>=0&&input.frame<=5?input.frame:0,
+    color:[...palette,...extraColors].includes(input.color)?input.color:palette[index%palette.length]
   };
 }
 
