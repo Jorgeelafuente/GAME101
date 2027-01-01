@@ -11,7 +11,7 @@ const schema=[
  ["OBJETOS","items","Una fila por objeto y ubicación. Deja el ID vacío en filas nuevas. Usa el ID de UBICACIONES en la columna D.",
  "id:ID:19|name:Objeto:28|qty:Cantidad:13|place:Ubicación ID:19|cat:Categoría:20|state:Estado:17|tags:Etiquetas:30|alias:Otros nombres:28|notes:Notas:38|fav:Favorito:12|who:Prestado a:21|since:Desde:16|brand:Referencia:20|created:Alta:16|updated:Modificado:16|checked:Comprobado:16"],
  ["UBICACIONES","places","Empieza aquí. Asigna un código único como U-001 a cada caja o espacio. No cambies códigos que ya estén en uso.",
- "id:ID:19|home:Inmueble:23|room:Estancia:22|unit:Mueble:26|level:Nivel:19|box:Contenedor:26|color:Color:17|notes:Notas:36"],
+ "id:ID:19|home:Inmueble:23|room:Estancia:22|unit:Mueble:26|level:Nivel:19|box:Contenedor:26|color:Color:17|notes:Notas:36|emoji:Emoji:12|accent:Tono:15"],
  ["CATEGORIAS","cats","Cada fila define una categoría. Si la escribes directamente en OBJETOS, la aplicación también la incorporará.",
  "name:Categoría:32"],
  ["MOVIMIENTOS","log","Registro de cambios realizados desde la web. Las ediciones manuales en Excel no generan entradas automáticas.",
@@ -39,6 +39,8 @@ export function validate(db){
       ids.add(r.id.toUpperCase());
       if(key==="places"){
         requireValue(r.home && r.room,at+" · Faltan inmueble o estancia.");
+        requireValue(!r.accent||/^#[0-9a-f]{6}$/i.test(r.accent),at+" · Tono inválido. Usa un código como #46CFE0 o deja la celda vacía.");
+        requireValue(!r.emoji||r.emoji.length<=24,at+" · Usa un emoji corto.");
         places.add(r.id);
       }else{
         requireValue(r.name && places.has(r.place),at+" · Falta el nombre o la ubicación "+r.place+" no existe.");
@@ -87,14 +89,15 @@ export async function readBook(bytes){
     requireValue(sheet,"Falta la hoja "+name);
     requireValue(sheet.rowCount<50000 && sheet.columnCount<100,"Demasiadas filas o columnas en "+name);
     const header=sheet.getRow(4);
-    const pos=cols.map(([,label])=>header.values.findIndex(v=>typeof v==="string" && norm(v)===norm(label)));
-    requireValue(pos.every(i=>i>0)&&new Set(pos).size===cols.length,"Revisa los encabezados de "+name+" en la fila 4.");
+    const fields=cols.filter(([k,label])=>!(k==="emoji"||k==="accent")||header.values.some(v=>norm(v)===norm(label)));
+    const pos=fields.map(([,label])=>header.values.findIndex(v=>typeof v==="string" && norm(v)===norm(label)));
+    requireValue(pos.every(i=>i>0)&&new Set(pos).size===fields.length,"Revisa los encabezados de "+name+" en la fila 4.");
     const rows=[];
     sheet.eachRow((row,i)=>{
       if(i<4)return;
       row.eachCell((cell,j)=>requireValue(pos.includes(j)||!text(cell),"Columna adicional en "+name+" "+cell.address));
       if(i===4)return;
-      const r=Object.fromEntries(cols.map(([k],j)=>[k,text(row.getCell(pos[j]))]));
+      const r=Object.fromEntries(fields.map(([k],j)=>[k,text(row.getCell(pos[j]))]));
       if(Object.values(r).some(Boolean))rows.push(r);
     });
     db[key]=rows;
@@ -183,3 +186,7 @@ export async function writeBook(db){
   requireValue(bytes.byteLength<=maxBytes,"Más de 20 MB. Reduce las fotos antes de exportar.");
   return bytes;
 }
+
+
+
+
