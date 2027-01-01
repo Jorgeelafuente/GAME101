@@ -1,0 +1,56 @@
+:host{display:block;color:#f5f7ff;--mint:#68f6dc;--line:#30374f;--sub:#adb9d3;--panel:#151b30;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#app,#cover{margin:auto;max-width:740px;padding-bottom:24px}
+#cover{display:grid;place-items:center;min-height:55vh}
+button,select,input,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:13px;background:#1a2138;padding:11px 14px;min-height:44px}
+button,summary,a,select{cursor:pointer}
+button{font-size:13px;font-weight:750;transition:background .15s}
+button:hover,button:focus-visible,summary:hover{color:var(--mint);border-color:var(--mint)}
+:focus-visible{outline:2px solid #00d9ff;outline-offset:2px}
+.primary,.primary:hover,.primary:focus-visible{background:var(--mint);color:#082024;border-color:transparent}
+.link,.danger,.warn,.result{background:none;border-color:transparent;color:var(--mint);padding:8px 3px}
+.warn{color:#ffbf76}
+.danger{color:#ff99ab}
+.full{width:100%;margin-top:10px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.2;letter-spacing:-.05em}
+h2{font-size:22px;letter-spacing:-.04em;margin:4px 0}
+h3{font-size:14px;color:var(--sub);margin-top:22px}
+p{color:var(--sub);font-size:14px;margin:10px 0}
+small{display:block;color:var(--mint);font-size:10px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;margin:4px 0}
+header,.status,.row,.search,.inline,.result{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.status{color:var(--sub);font-size:13px;margin:8px 0}
+nav,.modes,.grid{display:grid;gap:8px}
+nav,.modes{grid-template-columns:repeat(5,1fr);margin:0 0 20px;gap:3px;padding:4px;background:#12182b;border-radius:16px}
+nav button,.modes button{padding:7px 1px;border-color:transparent;background:none;font-size:clamp(10px,2.7vw,14px);color:var(--sub);border-radius:11px}
+.active{color:var(--mint);background:#173439;border-color:#28515c}
+.modes{grid-template-columns:repeat(3,1fr);margin:12px 0}
+#notice{background:#282544;border:1px solid #635188;padding:14px;margin:15px 0;border-radius:13px;scroll-margin:110px;font-size:14px}
+section,article,form{border-radius:21px;padding:clamp(14px,4vw,25px);background:var(--panel);border:1px solid var(--line);margin:13px 0}
+section form{padding:0;background:none;border:none}
+article{padding:13px 17px;background:linear-gradient(128deg,#162039,#16182b)}
+.welcome{text-align:center;background:radial-gradient(ellipse at 50% 12%,#154049,transparent 55%),linear-gradient(135deg,#151b30,#18162e);max-width:510px;margin:26px auto}
+.welcome svg{width:min(50%,190px);margin:14px 0;filter:drop-shadow(0 0 10px #68f6dc50)}
+.welcome p{max-width:340px;margin:10px auto 18px}
+details{margin:14px 0 4px;border-top:1px solid var(--line);padding-top:8px}
+summary{font-size:13px;font-weight:700;color:var(--sub);padding:9px 0}
+label{display:block;color:var(--sub);font-weight:650;font-size:13px;margin:13px 0}
+input,textarea,select{display:block;background:#0d1325;width:100%;font-size:16px;font-weight:450;margin-top:6px;color:white}
+textarea{resize:vertical}
+input[type=file]{font-size:13px}
+input[type=checkbox]{width:20px;min-height:20px;accent-color:var(--mint);margin:0;flex-shrink:0}
+.inline{justify-content:flex-start}
+.search input{margin:0;min-height:54px;border-color:#3a7579}
+.search button{min-height:54px;flex:none;white-space:nowrap}
+.result{width:100%;text-align:left;color:white;justify-content:flex-start;font-size:18px;line-height:1.3}
+.result b{margin-left:auto;color:var(--mint);font-size:24px}
+.result small{color:var(--sub);font-size:11px;letter-spacing:.6px}
+.path{border-radius:11px;background:#102f36;color:#9cf4e8;padding:12px 14px;text-align:left;font-size:15px;margin-bottom:4px}
+.path b{color:#ffd69d}
+.thumb{width:56px;height:56px;object-fit:cover;border-radius:12px;flex-shrink:0}
+.big,.qr{display:block;max-width:100%;max-height:300px;border-radius:14px;margin:14px auto}
+a{color:var(--mint)}
+@media(min-width:570px){.grid{grid-template-columns:1fr 1fr;gap:0 16px}.row button{padding-inline:13px}}
+@media(max-width:370px){nav{gap:0;padding:2px}nav button{font-size:9px}.row{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
