@@ -1,3 +1,4 @@
+import {explorer} from "./places.js";
 import {actions,studio} from "./qr.js";
 import {empty,readBook,writeBook,validate,states,path,norm,today,uid,maxBytes} from "./book.js";
 import {rank,download,picture,dictate} from "./tools.js";
@@ -46,7 +47,7 @@ function mount(slot){
   function leave(){
     if(closed)return;
     qrUI.close();closed=true;dispose=null;controller.abort();stopMic();
-    db=handle=original=null;root.replaceChildren();Access.close();
+    spaces=db=handle=original=null;root.replaceChildren();Access.close();
   }
   function permit(){
     if(busy){msg("Espera a que termine la operación.");return false;}
@@ -74,7 +75,7 @@ function mount(slot){
     stopMic();section=tab;editing=false;
     box.innerHTML=`<header><div><small>GAME 101 / PRIVADO</small><h1>El buscador</h1></div>
       ${button("exit","Salir ×")}</header>
-      ${db?`<div class="status"><span>${db.items.length} fichas · ${count()} uds.</span>${button("save",dirty?"● Exportar cambios":"Exportar",dirty?"warn":"link")}</div>
+      ${db?`<div class="status"><span>${db.items.length} ${db.items.length===1?"ficha":"fichas"} · ${count()} uds.</span>${button("save",dirty?"● Exportar cambios":"Exportar",dirty?"warn":"link")}</div>
         <nav>${tabs.map(([k,t])=>button(k,t,k===tab?"active":"")).join("")}</nav>`:""}
       <div id="notice" role="status" hidden></div>${body}`;
     window.scrollTo({top:0,behavior:"instant"});
@@ -291,7 +292,8 @@ function mount(slot){
   quick.oncancel=e=>{e.preventDefault();dismiss();};
   function newFromItem(){
     previousEdit=editing;changed=false;
-    const source=place($('[name="place"]').value)||{};
+    const current=spaces.context();
+    const source=!$("#pickPanel").hidden&&current.room?current:place($('[name="place"]').value)||{};
     const p={home:source.home||place(lastPlace)?.home||db.places[0]?.home||"Casa",room:source.room||"",unit:source.unit||"",level:source.level||"",box:""};
     quick.innerHTML=`<header><h2>Nuevo lugar</h2>${button("dismiss","Cerrar")}</header>
       <form class="location" data-type="place" data-id="" autocomplete="off">
@@ -318,45 +320,78 @@ function mount(slot){
       <span><strong>${esc(label)}</strong><span>${esc(caption)}</span>${meta?`<small>${esc(meta)}</small>`:""}</span><b>›</b></button>`;
   }
   function chooser(id){
+    browse("pick");
     const p=place(id);
     return `<div class="picker"><div class="row"><strong>Ubicación</strong>${button("scanplace","Escanear QR","link")}</div>
       <input type="hidden" name="place" value="${p?.id||""}"><div id="picked">${p?tile(p,"pick","Cambiar lugar"):""}</div>${button("quick","＋ Crear lugar aquí","link quickBtn")}
-      <div id="pickPanel" ${p||!db.places.length?"hidden":""}><input type="search" autocomplete="off" id="findPlace" placeholder="Buscar casa, sala o caja…" aria-label="Filtrar lugares"><div id="places">${cards("",true)}</div></div></div>`;
+      <div id="pickPanel" ${p||!db.places.length?"hidden":""}><input type="search" autocomplete="off" id="findPlace" placeholder="Buscar casa, sala o caja…" aria-label="Filtrar lugares"><div id="places">${spaces.html()}</div></div></div>`;
   }
   function choose(id){
     $('[name="place"]').value=id;
     $("#picked").innerHTML=tile(place(id),"pick","Cambiar lugar");
     $("#pickPanel").hidden=true;editing=true;
   }
-  function locations(){
+  let spaces;
+  function browse(mode="",id=""){
+    spaces=explorer({db,button,esc,look,tone,photo});
+    spaces.start(mode,id);
+  }
+  function locations(id=""){
+    browse("",id);
     page("places",`${actions}<div class="row"><h2>Mis lugares</h2>${button("new","＋ Nuevo","primary")}</div>
-    ${db.places.length?'<input id="findPlace" type="search" placeholder="Buscar casa, sala o caja…" aria-label="Filtrar lugares" autocomplete="off">':'<div class="starter">'+glyph("house")+'<h2>¿Dónde guardas tus cosas?</h2><p>Empieza por una habitación. Puedes añadir cajas y estantes cuando quieras.</p>'+button("new","Crear primer lugar","primary")+'</div>'}
-    <div id="places">${cards("")}</div>`);
+    ${db.places.length?'<input id="findPlace" type="search" placeholder="Buscar habitación, mueble o cajón…" aria-label="Buscar lugares" autocomplete="off">':'<div class="starter">'+glyph("house")+'<h2>¿Dónde guardas tus cosas?</h2><p>Empieza por una habitación. Los muebles se agrupan automáticamente.</p>'+button("new","Crear primer lugar","primary")+'</div>'}
+    <div id="places">${db.places.length?spaces.html():""}</div>`);
   }
-  function cards(q,pick=false){
-    const counts=new Map();
-    for(const x of db.items)counts.set(x.place,(counts.get(x.place)||0)+1);
-    const matches=db.places.filter(p=>norm(path(p)+" "+p.id).includes(norm(q))).sort((a,b)=>sort(path(a),path(b)));
-    let last="",html="";
-    for(const p of matches){
-      const group=p.home+" · "+p.room;
-      if(group!==last){html+="<h3>"+esc(group)+"</h3>";last=group;}
-      const n=counts.get(p.id)||0;
-      html+=tile(p,(pick?"choose:":"view:")+p.id,pick?"":n+(n===1?" ficha":" fichas"));
-    }
-    return html||(q?"<p>No hay lugares con ese nombre.</p>":"");
+  function transfer(id){
+    browse("move",id);
+    page("places",`${button("view:"+id,"← Cancelar","link")}<h2>Mover todas las fichas</h2>
+      <p>Origen · ${esc(path(place(id)))}</p><p>Selecciona el destino. Se mantendrán las cantidades y los estados de préstamo.</p>
+      <input id="findPlace" type="search" autocomplete="off" placeholder="Buscar destino…" aria-label="Destino">
+      <div id="places">${spaces.html()}</div>`);
   }
+  function moveItems(id){
+    const from=spaces.source(),items=db.items.filter(x=>x.place===from);
+    if(from===id||!place(id)||!items.length)return;
+    const dest=path(place(id)),origin=path(place(from));
+    if(!confirm("¿Mover "+items.length+" fichas de "+origin+" a "+dest+"? Las fichas con nombres iguales seguirán separadas."))return;
+    for(const x of items){x.place=id;x.updated=today();record("Traslado",x,origin,dest);}
+    view(id);msg("Traslado realizado. Exporta el Excel para conservarlo.");
+  }
+  function series(p){
+    page("places",`<form data-type="series" autocomplete="off">
+      <h2>Crear varios huecos</h2>
+      ${input("home","Inmueble",p.home||"Casa","required")}
+      ${input("room","Habitación",p.room,"required")}
+      ${input("unit","Mueble",p.unit,'required placeholder="Mesilla secundaria"')}
+      ${select("prefix","Tipo",["Cajón","Balda","Estante"],"Cajón")}
+      <div class="grid">${input("start","Primer número",1,'type="number" min="1" max="999" required')}${input("total","Cantidad",3,'type="number" min="1" max="50" required')}</div>
+      <button class="primary full">Revisar y crear</button>${button("places","Cancelar","link")}</form>`);
+  }
+  function saveSeries(d){
+    if(!d.home||!d.room||!d.unit)throw Error("Completa inmueble, habitación y mueble.");
+    const entries=Array.from({length:Number(d.total)},(_,i)=>({id:uid("U"),home:d.home,room:d.room,unit:d.unit,level:d.prefix+" "+(Number(d.start)+i),box:"",color:"",notes:""}));
+    const existing=new Set(db.places.map(p=>norm(path(p))));
+    const duplicate=entries.find(p=>existing.has(norm(path(p))));
+    if(duplicate)throw Error("Ya existe "+duplicate.level+". Cambia el primer número.");
+    if(!confirm("¿Crear "+entries.length+" lugares en "+path(d)+"?\n"+entries.map(p=>p.level).join(", ")))return;
+    for(const p of entries){db.places.push(p);record("Nueva ubicación",p,"",path(p));}
+    locations(entries[0].id);
+  }
+
   function view(id){
     const p=place(id),items=db.items.filter(x=>x.place===id);
-    page("places",`${button("places","← Ubicaciones","link")}<section>
+    page("places",`${button("up:"+id,"← Ubicaciones","link")}<section>
       ${photo(db.photos[id],"big")}<small>${id}</small><h2>${esc(path(p))}</h2><p>${esc(p.notes)}</p>
-      ${button("here:"+id,"Añadir aquí","primary full")}${button("move:"+id,"Editar / mover todo","full")}
+      ${button("here:"+id,"Añadir aquí","primary full")}${button("move:"+id,"Editar esta ubicación","full")}
       ${button("labels:"+id,"Ver e imprimir QR","full")}
-      ${items.length?"":button("drop:"+id,"Eliminar ubicación vacía","danger")}</section>
+      <details><summary>Organizar</summary>
+      ${button("copyplace:"+id,"Duplicar lugar sin objetos","full")}
+      ${button("series:"+id,"Crear cajones o baldas","full")}
+      ${items.length?button("transfer:"+id,"Mover todas las fichas a otro lugar","full"):button("drop:"+id,"Eliminar ubicación vacía","danger")}</details></section>
       <h3>${items.length} fichas vinculadas</h3>${items.map(x=>button("detail:"+x.id,x.name+" × "+x.qty+" · "+x.state,"full")).join("")}`);
   }
-  function locationForm(id=""){
-    const p=place(id)||{},homes=[...new Set(db.places.map(x=>x.home))];
+  function locationForm(id="",seed={}){
+    const p=place(id)||seed,homes=[...new Set(db.places.map(x=>x.home))];
     function shortcuts(key,examples){
       const options=[...new Set([...db.places.map(x=>x[key]).filter(Boolean),...examples])].slice(0,8);
       return `<div class="chips">${options.map(n=>`<button type="button" data-fill="${key}">${esc(n)}</button>`).join("")}</div>`;
@@ -370,6 +405,7 @@ function mount(slot){
       ${shortcuts("room",["Trastero","Cocina","Salón","Baño","Garaje"])}
       ${input("box","Caja o contenedor · opcional",p.box,'placeholder="Ej. Caja morada"')}
       ${appearance(p)}
+      ${!id?button("series","＋ Crear varios cajones o baldas","link"):""}
       <details ${p.unit||p.level||p.color||p.notes||db.photos[id]?"open":""}><summary>${glyph("unit")} Mueble, cajón, balda y foto</summary>
       <div class="grid">${input("unit","Mueble",p.unit,'placeholder="Estantería"')}${input("level","Cajón o balda",p.level,'placeholder="Balda 3"')}</div>
       ${input("color","Color físico del contenedor",p.color)}${input("notes","Notas",p.notes)}${photoField(id)}</details>
@@ -400,7 +436,7 @@ function mount(slot){
     lastPlace=p.id;
     if(quick.contains(form)){
       delete quick.dataset.paused;dismiss(true);
-      $("#findPlace").value="";$("#places").innerHTML=cards("",true);
+      browse("pick",p.id);$("#findPlace").value="";$("#places").innerHTML=spaces.html();
       choose(p.id);return;
     }
     view(p.id);
@@ -427,23 +463,24 @@ function mount(slot){
     }else db.cats.push({name:d.name});
     dirty=true;manage();
   }
+  on(root,"keydown",e=>{if(e.key==="Enter"&&e.target.id==="findPlace")e.preventDefault();});
   on(root,"submit",e=>{
     if(qrUI.dialog.contains(e.target))return;
     e.preventDefault();
     const form=e.target,f=new FormData(form),d=Object.fromEntries([...f].filter(([,v])=>typeof v==="string").map(([k,v])=>[k,v.trim()]));
-    run(()=>form.dataset.type==="place"?savePlace(form,f,d):form.dataset.type==="cat"?category(d):saveItem(form,f,d));
+    run(()=>form.dataset.type==="series"?saveSeries(d):form.dataset.type==="place"?savePlace(form,f,d):form.dataset.type==="cat"?category(d):saveItem(form,f,d));
   });
   on(root,"input",({target:t})=>{
     if(qrUI.dialog.contains(t))return;
-    if(t.form)editing=true;
+    if(t.form&&t.id!=="findPlace")editing=true;
     if(quick.contains(t))changed=true;
     if(t.form?.classList.contains("location"))preview();
     if(t.id==="query"){query=t.value;limit=50;results();}
-    if(t.id==="findPlace")$("#places").innerHTML=cards(t.value,Boolean(t.form));
+    if(t.id==="findPlace")$("#places").innerHTML=spaces.search(t.value);
   });
   on(root,"change",({target:t})=>{
     if(qrUI.dialog.contains(t))return;
-    if(t.form)editing=true;
+    if(t.form&&t.id!=="findPlace")editing=true;
     if(quick.contains(t))changed=true;
     if(t.form?.classList.contains("location"))preview();
     if(t.name==="state")$("#loan").hidden=t.value!=="Prestado";
@@ -484,6 +521,12 @@ function mount(slot){
     const [a,id]=b.dataset.act.split(":");
     if(a==="unlock"){$("#cover").hidden=true;box.hidden=false;if(quick.dataset.paused){delete quick.dataset.paused;quick.showModal();}return;}
     if(busy)return;
+    if($("#places")&&spaces?.handle(a,id,$("#findPlace"),$("#places")))return;
+    if(a==="series"&&!id){
+      const f=Object.fromEntries(new FormData(b.form));
+      if(editing&&!confirm("Se conservarán el inmueble, la habitación y el mueble. ¿Pasar a la creación múltiple?"))return;
+      series(f);return;
+    }
     if(a==="quick"){newFromItem();return;}
     if(a==="dismiss"){dismiss();return;}
     if(a==="pick"){$("#pickPanel").hidden=!$("#pickPanel").hidden;if(!$("#pickPanel").hidden)$("#findPlace").focus();return;}
@@ -524,7 +567,12 @@ function mount(slot){
         case "edit":editItem(id);break;
         case "add":case "batch":editItem("",a==="batch");break;
         case "places":locations();break;
-        case "new":locationForm();break;
+        case "new":locationForm("",spaces.context());break;
+        case "up":locations(id);break;
+        case "transfer":transfer(id);break;
+        case "destination":moveItems(id);break;
+        case "series":series(place(id));break;
+        case "copyplace":locationForm("",{...place(id),notes:""});msg("Cambia el nombre del mueble, cajón o contenedor. Se creará un nuevo QR sin copiar objetos ni fotos.");break;
         case "view":view(id);break;
         case "move":locationForm(id);break;
         case "here":lastPlace=id;editItem();break;
