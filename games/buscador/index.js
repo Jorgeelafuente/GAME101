@@ -1,5 +1,6 @@
+import {actions,studio} from "./qr.js";
 import {empty,readBook,writeBook,validate,states,path,norm,today,uid,maxBytes} from "./book.js";
-import {rank,download,code,picture,decode,dictate} from "./tools.js";
+import {rank,download,picture,dictate} from "./tools.js";
 import {Access} from "../../assets/js/registry.js";
 import {Router} from "../../assets/js/router.js";
 
@@ -34,6 +35,7 @@ function mount(slot){
   const placeOptions=()=>db.places.map(p=>[p.id,path(p)+" · "+p.id]).sort((a,b)=>sort(a[1],b[1]));
   const categories=()=>db.cats.map(c=>c.name).sort(sort);
   const count=()=>db.items.reduce((a,b)=>a+b.qty,0);
+  const qrUI=studio(root,()=>db,(id,isPlace)=>isPlace?view(id):detail(id));
   function msg(text){
     if(closed)return;
     const alert=$("#notice");
@@ -42,7 +44,7 @@ function mount(slot){
   function stopMic(){if(mic){mic.onresult=mic.onerror=mic.onend=null;mic.abort();mic=null;}}
   function leave(){
     if(closed)return;
-    closed=true;dispose=null;controller.abort();stopMic();
+    qrUI.close();closed=true;dispose=null;controller.abort();stopMic();
     db=handle=original=null;root.replaceChildren();Access.close();
   }
   function permit(){
@@ -57,7 +59,7 @@ function mount(slot){
   on(window,"beforeunload",e=>{if(dirty||editing||busy){e.preventDefault();e.returnValue="";}});
   on(window,"pagehide",()=>{leave();Router.navigate("games");});
   on(document,"visibilitychange",()=>{
-    if(document.hidden&&db){stopMic();$("#cover").hidden=false;box.hidden=true;}
+    if(document.hidden&&db){qrUI.close();stopMic();$("#cover").hidden=false;box.hidden=true;}
   });
   async function run(task){
     if(busy||closed)return;
@@ -137,14 +139,14 @@ function mount(slot){
   }
   function list(tab="list",reset=true){
     if(reset){query="";topic=where=filter="";limit=50;}
-    page(tab,`<div class="search"><input type="search" autocomplete="off" placeholder="Busca un objeto o lugar…" id="query" aria-label="Buscar" value="${esc(query)}">
+    page(tab,`${actions}<div class="search"><input type="search" autocomplete="off" placeholder="Busca un objeto o lugar…" id="query" aria-label="Buscar" value="${esc(query)}">
       ${button("voice","Voz")}</div>
       <div class="modes">${[["smart","Inteligente"],["exact","Exacta"],["related","Relacionada"]].map(([k,t])=>button("mode:"+k,t,mode===k?"active":"")).join("")}</div>
-      <details><summary>Filtros y lector QR</summary><div class="grid">
+      <details><summary>Filtros</summary><div class="grid">
       ${select("cat","Categoría",[["","Todas"],...categories()],topic)}
       ${select("loc","Ubicación",[["","Todas"],...placeOptions()],where)}
       ${select("filter","Mostrar",[["","Todo"],"Favoritos",...states],filter)}
-      <label>Leer etiqueta QR<input type="file" id="scan" accept="image/*" capture="environment"></label></div>
+      </div>
       ${button("reset","Quitar filtros","link")}</details>
       <div id="results"></div>`);
     results();
@@ -175,6 +177,7 @@ function mount(slot){
       <p>${esc(join([x.brand,x.alias,x.tags,x.notes]))}</p>
       <p>Alta ${esc(x.created)} · Actualizado ${esc(x.updated)}<br>Última comprobación · ${esc(x.checked||"—")}</p>
       ${button("edit:"+id,"Editar / mover","primary full")}
+      ${button("labels:"+id,"Ver e imprimir QR","full")}
       ${button("verify:"+id,"Comprobado hoy","full")}
       ${button("delete:"+id,"Eliminar ficha","danger")}</section>`);
   }
@@ -192,13 +195,13 @@ function mount(slot){
   function editItem(id="",batch=false){
     if(!db.places.length)return locationForm();
     const x=object(id)||{};
-    const opts=placeOptions();
+
     page("add",`<div class="modes">${id?"":button("add","Individual",!batch?"active":"")+button("batch","Pegar lista",batch?"active":"")}</div>
       <form autocomplete="off" data-type="${batch?"batch":"item"}" data-id="${id}">
         <h2>${id?"Editar objeto":batch?"Añadir varios":"Nuevo objeto"}</h2>
         ${batch?'<label>Una línea por objeto · cantidad opcional tras |<textarea required name="lines" rows="7" placeholder="Globos blancos | 50&#10;Mantel rojo | 2&#10;Alfombra cocina"></textarea></label>':
           input("name","Nombre",x.name,'required')+input("qty","Cantidad",x.qty??1,'type="number" min="1" max="999999999" step="1" required')}
-        ${select("place","Ubicación",opts,x.place||lastPlace,"required")}
+        ${chooser(x.place||lastPlace)}
         ${select("cat","Categoría",categories(),x.cat||"Otros")}
         ${input("tags","Etiquetas separadas por comas",x.tags)}
         ${batch?"":`${input("alias","Otros nombres",x.alias)}
@@ -215,6 +218,7 @@ function mount(slot){
   }
   async function saveItem(form,f,data){
     const id=form.dataset.id,old=object(id),batch=form.dataset.type==="batch";
+    if(!place(data.place)){$("#pickPanel").hidden=false;$("#findPlace").focus();throw Error("Elige una ubicación para continuar.");}
     const lines=batch?data.lines.split(/\r?\n/).filter(t=>t.trim()).map(t=>t.split("|").map(v=>v.trim())):[[data.name,data.qty]];
     if(!lines.length||lines.length>500)throw Error("Pega entre 1 y 500 líneas.");
     const seen=new Set(db.items.filter(x=>x.id!==id&&x.place===data.place).map(x=>norm(x.name)));
@@ -245,39 +249,81 @@ function mount(slot){
     lastPlace=data.place;list();msg("Guardado en memoria. Exporta para conservarlo.");
   }
 
-  function locations(){
-    page("places",`<div class="row"><h2>Ubicaciones</h2>${button("new","＋ Crear","primary")}</div>
-    ${db.places.length?'<input id="findPlace" type="search" placeholder="Filtrar por casa, estancia o caja…" aria-label="Filtrar lugares" autocomplete="off">':'<p>Crea primero el lugar donde guardas tus objetos.</p>'}
-    <div id="places"></div>`);
-    showPlaces("");
+  const colors=["#69ead1","#8acbff","#b8a5ff","#ffc686","#ffa1ba"];
+  const glyph=(type="box")=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true"><path d="${type==="house"?"M3 11L12 3L21 11V21H15V14H9V21H3Z":type==="unit"?"M4 3H20V21H4ZM4 9H20M4 15H20M11 6H13M11 12H13M11 18H13":"M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22M8 5L17 10"}"/></svg>`;
+  function tile(p,action,meta=""){
+    if(!p)return button("pick","＋ Elegir lugar","full");
+    const color=colors[Array.from(p.home+p.room).reduce((a,c)=>a+c.charCodeAt(0),0)%colors.length];
+    const label=p.box||p.unit||p.room;
+    const caption=[p.home,(p.unit||p.box)?p.room:"",p.box?p.unit:"",p.level,p.color].filter(Boolean).join(" › ");
+    return `<button type="button" class="tile" data-act="${action}">
+      ${photo(db.photos[p.id])||`<i style="color:${color}">${glyph(p.box?"box":p.unit?"unit":"house")}</i>`}
+      <span><strong>${esc(label)}</strong><span>${esc(caption)}</span>${meta?`<small>${esc(meta)}</small>`:""}</span><b>›</b></button>`;
   }
-  function showPlaces(q){
+  function chooser(id){
+    const p=place(id);
+    return `<div class="picker"><div class="row"><strong>Ubicación</strong>${button("scanplace","Escanear QR","link")}</div>
+      <input type="hidden" name="place" value="${p?.id||""}"><div id="picked">${tile(p,"pick","Cambiar lugar")}</div>
+      <div id="pickPanel" ${p?"hidden":""}><input type="search" autocomplete="off" id="findPlace" placeholder="Buscar casa, sala o caja…" aria-label="Filtrar lugares"><div id="places">${cards("",true)}</div></div></div>`;
+  }
+  function choose(id){
+    $('[name="place"]').value=id;
+    $("#picked").innerHTML=tile(place(id),"pick","Cambiar lugar");
+    $("#pickPanel").hidden=true;editing=true;
+  }
+  function locations(){
+    page("places",`${actions}<div class="row"><h2>Mis lugares</h2>${button("new","＋ Nuevo","primary")}</div>
+    ${db.places.length?'<input id="findPlace" type="search" placeholder="Buscar casa, sala o caja…" aria-label="Filtrar lugares" autocomplete="off">':'<div class="starter">'+glyph("house")+'<h2>¿Dónde guardas tus cosas?</h2><p>Empieza por una habitación. Puedes añadir cajas y estantes cuando quieras.</p>'+button("new","Crear primer lugar","primary")+'</div>'}
+    <div id="places">${cards("")}</div>`);
+  }
+  function cards(q,pick=false){
     const counts=new Map();
     for(const x of db.items)counts.set(x.place,(counts.get(x.place)||0)+1);
-    $("#places").innerHTML=placeOptions().filter(([,n])=>norm(n).includes(norm(q))).map(([id,n])=>
-      `<article><button class="result" data-act="view:${id}">${photo(db.photos[id])}<span>${esc(n)}<small>${counts.get(id)||0} fichas</small></span><b>›</b></button></article>`).join("");
+    const matches=db.places.filter(p=>norm(path(p)+" "+p.id).includes(norm(q))).sort((a,b)=>sort(path(a),path(b)));
+    let last="",html="";
+    for(const p of matches){
+      const group=p.home+" · "+p.room;
+      if(group!==last){html+="<h3>"+esc(group)+"</h3>";last=group;}
+      const n=counts.get(p.id)||0;
+      html+=tile(p,(pick?"choose:":"view:")+p.id,pick?"":n+(n===1?" ficha":" fichas"));
+    }
+    return html||(q?"<p>No hay lugares con ese nombre.</p>":"");
   }
   function view(id){
     const p=place(id),items=db.items.filter(x=>x.place===id);
     page("places",`${button("places","← Ubicaciones","link")}<section>
       ${photo(db.photos[id],"big")}<small>${id}</small><h2>${esc(path(p))}</h2><p>${esc(p.notes)}</p>
       ${button("here:"+id,"Añadir aquí","primary full")}${button("move:"+id,"Editar / mover todo","full")}
-      <details><summary>Etiqueta QR</summary><p>Exporta antes de imprimir. La etiqueta contiene solo el código de ubicación.</p>
-      <a href="${code(id)}" download="${id}.gif"><img class="qr" src="${code(id)}" alt="Descargar etiqueta">Descargar QR · ${id}</a></details>
+      ${button("labels:"+id,"Ver e imprimir QR","full")}
       ${items.length?"":button("drop:"+id,"Eliminar ubicación vacía","danger")}</section>
       <h3>${items.length} fichas vinculadas</h3>${items.map(x=>button("detail:"+x.id,x.name+" × "+x.qty+" · "+x.state,"full")).join("")}`);
   }
   function locationForm(id=""){
-    const p=place(id)||{};
-    page("places",`<form autocomplete="off" data-type="place" data-id="${id}"><h2>${id?"Editar ubicación":"Nueva ubicación"}</h2>
-      <div class="grid">${input("home","Inmueble",p.home,'required placeholder="Casa" list="homes"')}
-      ${input("room","Estancia",p.room,'required placeholder="Trastero" list="rooms"')}
-      ${input("unit","Mueble",p.unit,'placeholder="Estantería"')}${input("level","Nivel",p.level,'placeholder="Balda 3"')}
-      ${input("box","Contenedor",p.box,'placeholder="Caja 1"')}${input("color","Color",p.color,'placeholder="Morado"')}</div>
-      ${["home","room"].map(k=>`<datalist id="${k}s">${[...new Set(db.places.map(x=>x[k]))].map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>`).join("")}
-      ${input("notes","Notas",p.notes)}${photoField(id)}
-      <button class="primary full">Guardar ubicación</button>${button("places","Cancelar","link")}</form>`);
+    const p=place(id)||{},homes=[...new Set(db.places.map(x=>x.home))];
+    function shortcuts(key,examples){
+      const options=[...new Set([...db.places.map(x=>x[key]).filter(Boolean),...examples])].slice(0,8);
+      return `<div class="chips">${options.map(n=>`<button type="button" data-fill="${key}">${esc(n)}</button>`).join("")}</div>`;
+    }
+    page("places",`<form autocomplete="off" data-type="place" data-id="${id}" class="location">
+      <small>${id?"Editar lugar":"Nuevo lugar"}</small>
+      <div class="preview">${glyph("house")}<div><strong id="headline"></strong><p id="route"></p></div></div>
+      ${input("home","Casa o inmueble",p.home||place(lastPlace)?.home||homes[0]||"Casa",'required placeholder="Mi casa"')}
+      ${homes.length>1?shortcuts("home",[]):""}
+      ${input("room","Habitación o zona",p.room,'required placeholder="Ej. Trastero"')}
+      ${shortcuts("room",["Trastero","Cocina","Salón","Garaje"])}
+      ${input("box","Caja o contenedor · opcional",p.box,'placeholder="Ej. Caja morada"')}
+      <details ${p.unit||p.level||p.color||p.notes||db.photos[id]?"open":""}><summary>${glyph("unit")} Mueble, nivel, color y foto</summary>
+      <div class="grid">${input("unit","Mueble",p.unit,'placeholder="Estantería"')}${input("level","Nivel",p.level,'placeholder="Balda 3"')}</div>
+      ${input("color","Color",p.color)}${input("notes","Notas",p.notes)}${photoField(id)}</details>
+      <button class="primary full">${id?"Guardar cambios":"Crear lugar"}</button>${button("places","Cancelar","link")}</form>`);
+    preview();
   }
+  function preview(){
+    const d=Object.fromEntries(new FormData($(".location")));
+    $("#headline").textContent=d.box||d.unit||d.room||"Tu nuevo lugar";
+    $("#route").textContent=path(d)||"Elige una zona";
+  }
+
   async function savePlace(form,f,data){
     const old=place(form.dataset.id),p={...data,id:old?.id||uid("U")};
     delete p.remove;
@@ -314,17 +360,22 @@ function mount(slot){
     dirty=true;manage();
   }
   on(root,"submit",e=>{
+    if(qrUI.dialog.contains(e.target))return;
     e.preventDefault();
     const form=e.target,f=new FormData(form),d=Object.fromEntries([...f].filter(([,v])=>typeof v==="string").map(([k,v])=>[k,v.trim()]));
     run(()=>form.dataset.type==="place"?savePlace(form,f,d):form.dataset.type==="cat"?category(d):saveItem(form,f,d));
   });
   on(root,"input",({target:t})=>{
+    if(qrUI.dialog.contains(t))return;
     if(t.form)editing=true;
+    if(t.form?.classList.contains("location"))preview();
     if(t.id==="query"){query=t.value;limit=50;results();}
-    if(t.id==="findPlace")showPlaces(t.value);
+    if(t.id==="findPlace")$("#places").innerHTML=cards(t.value,Boolean(t.form));
   });
   on(root,"change",({target:t})=>{
+    if(qrUI.dialog.contains(t))return;
     if(t.form)editing=true;
+    if(t.form?.classList.contains("location"))preview();
     if(t.name==="state")$("#loan").hidden=t.value!=="Prestado";
     if(!t.form&&t.tagName==="SELECT"){
       topic=$("[name=cat]").value;where=$("[name=loc]").value;filter=$("[name=filter]").value;limit=50;results();
@@ -342,17 +393,23 @@ function mount(slot){
         const out=await writeBook(validate(data));await readBook(out);
         if(!closed)download(out,base,mime);return;
       }
-      const id=await decode(file);
-      if(closed)return;
-      if(!id||!place(id))throw Error("Etiqueta no reconocida en este inventario.");
-      view(id);
     });
   });
   on(root,"click",e=>{
+    if(qrUI.dialog.contains(e.target))return;
+    if(e.target.dataset.fill){
+      e.target.form.elements[e.target.dataset.fill].value=e.target.textContent;
+      editing=true;preview();return;
+    }
     const b=e.target.closest("[data-act]");if(!b)return;
     const [a,id]=b.dataset.act.split(":");
     if(a==="unlock"){$("#cover").hidden=true;box.hidden=false;return;}
     if(busy)return;
+    if(a==="pick"){$("#pickPanel").hidden=!$("#pickPanel").hidden;if(!$("#pickPanel").hidden)$("#findPlace").focus();return;}
+    if(a==="choose"){choose(id);return;}
+    if(a==="scanplace"){qrUI.camera(choose,true);return;}
+    if(a==="camera"){stopMic();qrUI.camera();return;}
+    if(a==="labels"){stopMic();qrUI.labels(id);return;}
     if(a==="open"){$("#file").click();return;}
     if(a==="exit"){if(permit()){leave();Router.navigate("games");}return;}
     if(editing&&!["save","direct","copy","json"].includes(a)&&!confirm("¿Descartar el formulario sin guardar?"))return;
