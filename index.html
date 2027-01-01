@@ -20,6 +20,12 @@
   <link rel="stylesheet" href="./assets/css/responsive.css">
   <link rel="stylesheet" href="./assets/css/profiles.css">
   <link rel="stylesheet" href="./assets/css/intro.css">
+  <style>
+    #screen-toggle[aria-pressed="true"] {color:var(--cyan);border-color:var(--cyan)}
+    @media(max-width:440px){.topbar-right{gap:8px}}
+    @media(max-width:359px){.topbar-right:has(#screen-toggle:not([hidden])) .online-indicator{display:none}}
+    html:fullscreen .topbar{padding-top:env(safe-area-inset-top);height:calc(var(--header-height) + env(safe-area-inset-top))}
+  </style>
 </head>
 
 <body>
@@ -115,6 +121,9 @@
           <span class="online-dot"></span>
           PARTY MODE
         </span>
+        <button id="screen-toggle" class="icon-button" type="button" aria-label="Pantalla completa" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg>
+        </button>
         <button class="icon-button" type="button" data-page="settings" aria-label="Ajustes">
           <span class="icon">⚙</span>
         </button>
@@ -156,6 +165,7 @@
 
   <script type="module" src="./assets/js/intro.js"></script>
   <script type="module" src="./assets/js/app.js"></script>
+  <script type="module" src="./assets/js/fullscreen.js"></script>
 
 </body>
 </html>
