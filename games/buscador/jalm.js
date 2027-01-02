@@ -1,5 +1,5 @@
 import {orders} from "./orders.js";
-import {path} from "./book.js";
+import {path,norm} from "./book.js";
 
 export function assistant(root,getDB,record,finish){
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -20,7 +20,7 @@ export function assistant(root,getDB,record,finish){
     }
   }
   function stop(){
-    ++turn;clearTimeout(watchdog);releaseProbe();running=false;clearTimeout(timer);clearTimeout(speechTimer);
+    resetCall();++turn;clearTimeout(watchdog);releaseProbe();running=false;clearTimeout(timer);clearTimeout(speechTimer);
     if(rec){rec.onresult=rec.onend=rec.onerror=rec.onstart=rec.onnomatch=null;try{rec.abort();}catch{}rec=null;}
     if(utterance){utterance.onend=utterance.onerror=null;synth?.cancel();utterance=null;}
     if(dialog.open)state("idle","Toca para hablar");
@@ -94,8 +94,10 @@ export function assistant(root,getDB,record,finish){
     if(["deja de escuchar","silencio","parar","para de escuchar","detener"].includes(q)){set("#response","Micrófono detenido.");return;}
     let answer;
     try{answer=engine.send(raw,mode);}catch{answer="Revisa la orden y los campos de tu inventario.";}
+    if(mode==="loop"&&engine.pending)answer+=" Di «JALM, confirma» o «JALM, cancela».";
     history.unshift("Tú · "+raw+"\nJALM · "+answer);history=history.slice(0,20);
     set("#response",answer);$("#response").scrollTop=0;refresh();running=loop;
+    if(mode==="loop"&&engine.options.length)answer+=" Para elegir, di JALM y el número de la opción.";
     speak(answer);
   }
   let networkVoice=false,rate=.97,pitch=1,watchdog,probe=null,probeToken=0,probeTimer,probeFrame,probeAudio,checking=0;
@@ -145,6 +147,43 @@ export function assistant(root,getDB,record,finish){
       releaseProbe();trouble(e.name==="NotAllowedError"?"Permiso denegado. En Android revisa el permiso de micrófono del navegador y después el del sitio.":"No puedo usar el micrófono. Cierra otras aplicaciones que lo estén usando y vuelve a probar.");
     }
   }
+  let onlineLoop=false,readyUntil=0,expiry,restarts=0;
+  function resetCall(){clearTimeout(expiry);readyUntil=0;}
+  function standby(){
+    resetCall();
+    state("standby","Di «JALM» para empezar");
+    set("#tip",(online?"Dictado online":"Dictado local")+" · Micrófono activo. Toca la esfera para parar.");
+  }
+  function listenAfterName(){
+    resetCall();readyUntil=Date.now()+10000;
+    state("listen","Te escucho · 10 s");
+    set("#tip",engine.pending?"Para guardar di «JALM, confirma».":"Haz una pregunta o da una orden.");
+    expiry=setTimeout(()=>{if(running&&mode==="loop"&&rec)standby();},10000);
+  }
+  function handleVoice(text){
+    if(mode!=="loop"){process(text,true);return;}
+    const clean=text.trim().replace(/^[¿¡\s.,!?]+|[¿¡\s.,!?]+$/gu,"");
+    if(/^(?:deja de escuchar|detén el micrófono|apaga el micrófono)$/iu.test(clean)){
+      stop();set("#tip","Micrófono detenido.");return;
+    }
+    const match=clean.match(/^(?:(?:oye|hola)[\s,.:;]+)?(?:jalm|j[\s.]+a[\s.]+l[\s.]+m|jota\s+a\s+ele\s+eme)(?=$|[\s.,:;¿¡?!])/iu);
+    if(!match&&Date.now()>=readyUntil)return;
+    const command=match?clean.slice(match[0].length).replace(/^[\s.,:;¿¡?!]+/u,""):clean;
+    if(!command){if(match)listenAfterName();return;}
+    if(engine.pending&&!match){set("#tip","Para aceptar, di «JALM, confirma» en una sola frase.");return;}
+    resetCall();process(command,true);
+  }
+  function retryLoop(epoch,r){
+    if(epoch!==turn)return;
+    const deadline=readyUntil;
+    stop();
+    if(++restarts>4){trouble("Tu navegador interrumpe la escucha. Toca la esfera para retomarla.");return;}
+    running=true;readyUntil=deadline;
+    state("wait","Retomando la escucha");
+    set("#tip","Espera a que se reactive el micrófono.");
+    timer=setTimeout(listen,650);
+  }
+
   function startTalking(){
     if(running||utterance){stop();set("#tip","Toca la esfera cuando quieras continuar.");return;}
     stop();
@@ -153,11 +192,16 @@ export function assistant(root,getDB,record,finish){
         "No he detectado dictado local en español. Puedes usar el teclado o autorizar la transcripción del navegador.");
       return;
     }
-    $("#help").hidden=true;running=true;stay();listen();
+    if(mode==="loop"&&online&&!onlineLoop){
+      if(!confirm("Mientras esperas a decir JALM, el navegador también puede enviar las demás conversaciones a su proveedor de dictado. ¿Iniciar la espera online?"))return;
+      onlineLoop=true;
+    }
+    $("#manualJ").open=false;restarts=0;$("#help").hidden=true;running=true;stay();listen();
   }
   function allowOnline(){
     stop();
-    if(!R||!confirm("El navegador puede enviar tu audio, con nombres y lugares, a su proveedor. ¿Permitirlo mientras JALM esté abierto y empezar a escuchar?"))return;
+    if(!R||!confirm("El navegador puede enviar el audio a su proveedor."+(mode==="loop"?" Esto incluye conversaciones mientras espera que digas JALM.":"")+" ¿Permitirlo en esta sesión de JALM y empezar a escuchar?"))return;
+    onlineLoop=mode==="loop";
     online=true;local=false;$("#net").checked=true;
     $("#installJ").hidden=true;
     startTalking();
@@ -167,20 +211,40 @@ export function assistant(root,getDB,record,finish){
     const epoch=++turn;
     const fail=reason=>{if(epoch!==turn)return;stop();trouble(reason);};
     try{
-      const r=rec=new R();r.lang="es-ES";r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+      const r=rec=new R();r.lang="es-ES";r.interimResults=mode!=="loop";r.continuous=mode==="loop";r.maxAlternatives=1;
       if(local){r.processLocally=true;if(r.processLocally!==true)throw Error();}
       else if(!online)throw Error();
       const arm=(ms,msg)=>{clearTimeout(watchdog);watchdog=setTimeout(()=>fail(msg),ms);};
+      let began=0;
+      const resume=()=>{
+        if(epoch!==turn)return;
+        if(began&&Date.now()-began>5000)restarts=0;
+        retryLoop(epoch,r);
+      };
       r.onstart=()=>{
         if(epoch!==turn)return;
+        if(mode==="loop"){
+          began=Date.now();clearTimeout(watchdog);
+          if(Date.now()<readyUntil){
+            state("listen","Te escucho");set("#tip","Haz una pregunta o da una orden.");
+            expiry=setTimeout(standby,readyUntil-Date.now());
+          }else standby();
+          return;
+        }
         state("listen","Te escucho");set("#tip",online?"Reconocimiento del navegador · online":"Reconocimiento local · español");
         arm(28000,"No recibí una frase completa. Prueba con una orden más corta.");
       };
-      r.onerror=e=>fail(({"not-allowed":"El acceso está bloqueado. Comprueba el permiso de micrófono en Android y en la configuración del sitio.","service-not-allowed":"El servicio de dictado está bloqueado. Revisa los permisos o usa el teclado.","language-not-supported":"Este motor no reconoce español. Prueba otro navegador o el dictado del teclado.","no-speech":"No te he oído. Prueba el micrófono o toca la esfera para repetir.","network":"No se pudo conectar al servicio de voz. Comprueba la conexión o usa el teclado.","audio-capture":"El micrófono está ocupado o no disponible.","aborted":"Escucha interrumpida. Toca la esfera para reintentar."})[e.error]||"No se pudo reconocer la voz. Puedes probar el micrófono aquí.");
-      r.onend=()=>fail("El navegador ha cerrado la escucha sin enviar una frase. Toca la esfera para reintentar.");
-      r.onnomatch=()=>fail("No entendí la frase. ¿Puedes repetirla?");
+      r.onerror=e=>mode==="loop"&&e.error==="no-speech"?resume():fail(({"not-allowed":"El acceso está bloqueado. Comprueba el permiso de micrófono en Android y en la configuración del sitio.","service-not-allowed":"El servicio de dictado está bloqueado. Revisa los permisos o usa el teclado.","language-not-supported":"Este motor no reconoce español. Prueba otro navegador o el dictado del teclado.","no-speech":"No te he oído. Prueba el micrófono o toca la esfera para repetir.","network":"No se pudo conectar al servicio de voz. Comprueba la conexión o usa el teclado.","audio-capture":"El micrófono está ocupado o no disponible.","aborted":"Escucha interrumpida. Toca la esfera para reintentar."})[e.error]||"No se pudo reconocer la voz. Puedes probar el micrófono aquí.");
+      r.onend=()=>mode==="loop"?resume():fail("El navegador ha cerrado la escucha sin enviar una frase. Toca la esfera para reintentar.");
+      r.onnomatch=()=>mode==="loop"?resume():fail("No entendí la frase. ¿Puedes repetirla?");
       r.onresult=e=>{
         if(epoch!==turn)return;
+        if(mode==="loop"){
+          for(let i=e.resultIndex||0;i<e.results.length&&epoch===turn;i++){
+            const item=e.results[i];if(item.isFinal&&item[0]?.transcript?.trim()){restarts=0;handleVoice(item[0].transcript);}
+          }
+          return;
+        }
         const result=e.results[e.resultIndex||0];
         const transcript=result?.[0]?.transcript?.trim();
         if(!transcript)return;
@@ -217,7 +281,7 @@ export function assistant(root,getDB,record,finish){
     stop();sleep();engine.reset();mode=m;
     if(p)engine.start(p);
     for(const b of dialog.querySelectorAll("[data-mode]"))b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
-    set("#heard","");set("#response",m==="batch"?(p?"Dicta objetos y di «he terminado» para revisar.":"Di «Organiza el segundo cajón» o elige una ubicación."):m==="single"?"¿Qué quieres encontrar?":"Toca la esfera y cuéntame qué buscas. Para parar, di «deja de escuchar».");
+    set("#heard","");set("#response",m==="batch"?(p?"Dicta objetos y di «he terminado» para revisar.":"Di «Organiza el segundo cajón» o elige una ubicación."):m==="single"?"¿Qué quieres encontrar?":"Toca la esfera y di «JALM, ¿dónde están mis llaves?». Para parar, di «deja de escuchar».");
     $("#destJ").value="";$("#cmd").value="";refresh();stay();
   }
   function close(force=false,save=false){
@@ -231,7 +295,7 @@ export function assistant(root,getDB,record,finish){
     if(!dialog.open)return;
     ++checking;stop();sleep();dialog.dataset.paused="yes";dialog.close();
     if(networkVoice){networkVoice=false;$("#cloudVoice").checked=false;updateVoices();}
-    if(online){online=false;$("#net").checked=false;}
+    if(online){online=false;onlineLoop=false;$("#net").checked=false;}
     state("idle","Toca para hablar");
   }
   function resume(){
@@ -239,7 +303,7 @@ export function assistant(root,getDB,record,finish){
   }
   function open(id){
     ++session;const db=getDB();engine=orders(db,record,memory);mode=null;
-    dialog.innerHTML=`<header><div><small>INVENTARIO · VOZ</small><h2>JALM</h2></div><button id="leaveJ">Cerrar ×</button></header>
+    dialog.innerHTML=`<header><div><small>INVENTARIO · VOZ</small><h2>JALM</h2></div><div class="headJ"><button id="guideJ">Guía</button><button id="leaveJ">Cerrar ×</button></div></header>
       <div class="jmodes"><button data-mode="single">Una orden</button><button data-mode="loop">Conversación</button><button data-mode="batch">Inventario</button></div>
       <div class="stage"><button type="button" class="orb" id="talk" aria-label="Hablar"><svg viewBox="0 0 32 32" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M7 14a9 9 0 0 0 18 0M16 23v6m-5 0h10"/></svg><span aria-hidden="true">${Array.from({length:13},(_,i)=>`<i style="--d:-${i*117}ms"></i>`).join("")}</span></button>
       <strong id="phase" role="status"></strong><small id="awake"></small></div>
@@ -269,12 +333,53 @@ export function assistant(root,getDB,record,finish){
       <button id="diagnose">Comprobar el micrófono</button>
       <div id="networkJ" hidden><label class="inline"><input id="net" type="checkbox">Permitir reconocimiento online durante esta sesión de JALM</label>
       <p>El navegador puede enviar el audio, incluidos nombres y ubicaciones, a su proveedor. JALM no envía el archivo Excel.</p></div></details>
-      <details><summary>Ejemplos de órdenes</summary><p>Busca el taladro · Muévelo al garaje · Cuántas pilas tengo · Qué hay en el trastero · Guarda una linterna en la cocina · Crea el baúl en el trastero · He prestado el taladro a Carlos.</p><p>En Inventario, elige el lugar y dicta «un reloj», «dos cargadores» o «una linterna y cuatro pilas». Di «deshacer» o «he terminado».</p></details>
+      <details id="manualJ">
+        <summary>Guía de JALM · Qué puedo decir</summary>
+        <p>En Conversación, toca la esfera y empieza cada petición con «JALM». También puedes decir «JALM», esperar a ver «Te escucho» y hacer una pregunta en diez segundos. Para guardar, di «JALM, confirma» de una vez o pulsa Confirmar.</p>
+        <p>En Una orden, Inventario y por escrito puedes omitir el nombre. Si Chrome no entiende JALM, prueba «jota a ele eme».</p>
+        <p>El dictado online puede enviar audio a su proveedor incluso antes de la activación. Para detenerlo, toca la esfera o di «deja de escuchar».</p>
+        <label>Buscar en la guía<input id="filterJ" type="search" autocomplete="off" placeholder="Ej. préstamo, mover, caja"></label>
+        <p>Toca un ejemplo para editarlo. Solo se ejecuta al pulsar Enviar. Usa los nombres de tu inventario.</p>
+        <div id="examplesJ"></div>
+        <p>Para conservar los cambios, exporta el Excel. JALM no borra objetos por voz ni contesta preguntas generales de internet.</p>
+      </details>
+
       <details><summary>Conversación temporal</summary><p id="logJ"></p></details>
       <button class="full" id="exportJ">Cerrar y exportar Excel</button>
       <p>Al confirmar, los cambios quedan en memoria hasta que exportes.</p>`;
     for(const type of ["submit","click","change","input","keydown"])dialog["on"+type]=e=>e.stopPropagation();
     dialog.oncancel=e=>{e.preventDefault();close();};
+    const topics=[
+      ["Buscar objetos",["¿Dónde dejé el cargador?","Localiza la alfombra","¿Me ayudas a encontrar las llaves?","¿Dónde guardé el mando a distancia?"]],
+      ["Cantidades y contenido",["¿Cuántas pilas me quedan?","¿Qué tengo en el trastero?","¿Qué hay en el segundo cajón?","¿Cuántos objetos tengo en total?"]],
+      ["Guardar y mover",["Añade dos pilas en la caja azul","Mueve el reloj al baño","Cambia de sitio el cargador al salón","Muévelo al trastero"]],
+      ["Préstamos",["He prestado el taladro a Carlos","¿Qué tengo prestado?","¿A quién le presté el taladro?"]],
+      ["Crear lugares",["Crea el baúl en el trastero","Crea tres cajones en la mesilla principal"]],
+      ["Inventario por lotes",["Organiza el primer cajón","Una linterna y cuatro pilas","Resumen","Deshacer","He terminado"]],
+      ["Elegir y confirmar",["La segunda","Confirmar","Cancelar","Deja de escuchar"]]
+    ];
+    const drawGuide=()=>{
+      const q=norm($("#filterJ").value);
+      const host=$("#examplesJ");host.replaceChildren();
+      for(const [name,examples] of topics){
+        const group=examples.filter(t=>norm(name+" "+t).includes(q));
+        if(!group.length)continue;
+        const h=document.createElement("h3");h.textContent=name;host.append(h);
+        for(const t of group){
+          const b=document.createElement("button");b.type="button";b.textContent=t;
+          b.onclick=()=>{
+            stop();$("#manualJ").open=false;$("#cmd").value=t;$("#cmd").focus();
+            $("#cmd").scrollIntoView({block:"center"});
+          };
+          host.append(b);
+        }
+      }
+      if(!host.children.length)host.textContent="Prueba con otra palabra.";
+    };
+    $("#manualJ").ontoggle=()=>{if($("#manualJ")?.open){stop();set("#tip","Micrófono detenido mientras consultas la guía.");}};
+    $("#filterJ").oninput=drawGuide;drawGuide();
+    $("#guideJ").onclick=()=>{stop();$("#manualJ").open=true;$("#manualJ").scrollIntoView({block:"start"});};
+
     $("#leaveJ").onclick=()=>close();$("#exportJ").onclick=()=>close(false,true);
     $("#destJ").add(new Option("Elegir ubicación…",""));
     for(const p of db.places)$("#destJ").add(new Option(path(p),p.id));
@@ -313,7 +418,7 @@ export function assistant(root,getDB,record,finish){
     };
     $("#net").onchange=e=>{
       if(e.target.checked){e.target.checked=false;allowOnline();}
-      else{stop();online=false;check();}
+      else{stop();online=false;onlineLoop=false;check();}
     };
     $("#cmd").onfocus=()=>{if(running||utterance||probe)stop();};
     $("#talk").onclick=startTalking;
