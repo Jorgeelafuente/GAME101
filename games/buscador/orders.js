@@ -20,6 +20,39 @@ function parseLine(text){
 }
 const describe=x=>x.name+" × "+x.qty;
 const fresh=(x,p,cat)=>({...x,place:p.id,cat,id:uid("O"),state:"Guardado",fav:"No",tags:"",alias:"",brand:"",notes:"",who:"",since:"",created:today(),updated:today(),checked:""});
+function noun(raw){
+  const name=String(raw||"").trim();
+  if(!name)return "";
+  const lower=name[0].toLocaleLowerCase("es")+name.slice(1);
+  if(/^(el|la|las|los|mi|tu) /i.test(lower))return lower;
+  const first=norm(lower).split(" ")[0];
+  const plural=first.endsWith("s")&&!["paraguas","alicates","sacacorchos","quitagrapas","tijeras"].includes(first)||/^(alicates|tijeras)$/.test(first);
+  const female=/^(habitacion|television|sal|luz|tablet|pared|flor|llave|habitaciones|luces|llaves|bicis?|mano|manos|neveras?|balda|pilas?)$/.test(first)||(/as?$/.test(first)&&! /^(sofas?|mapas?|problemas?|sistemas?|dias?)$/.test(first));
+  return (plural?(female?"las ":"los "):(female?"la ":"el "))+lower;
+}
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const sayName=x=>x.name.replace(/^(alfombra|toalla|manta|mesa|llave) (cocina|baño|salón|dormitorio|trastero)$/i,"$1 de $2").replace(/ de cocina$/i," de la cocina").replace(/ de (salón|trastero|dormitorio|baño)$/i," del $1");
+const label=x=>x.qty===1?noun(sayName(x)):x.qty+" "+sayName(x).replace(/^(las?|el|los) /i,"").toLowerCase();
+function where(p,db){
+  const base=noun(p.room.replace(/^habitación (?!de |principal|grande|pequeña)([A-ZÁÉÍÓÚÑ].*)$/i,(s,n)=>/^[A-ZÁÉÍÓÚÑ]/.test(n)?"Habitación de "+n:s));
+  const parts=[base];
+  if(p.unit)parts.push(noun(p.unit));
+  if(p.level){
+    const level=p.level.replace(/^(cajón|balda|estante) ([1-5])$/i,(_,type,n)=>{
+      const adj=(type.toLowerCase()==="balda"?["primera","segunda","tercera","cuarta","quinta"]:["primer","segundo","tercer","cuarto","quinto"])[Number(n)-1];
+      return adj+" "+type.toLowerCase();
+    });
+    parts.push(noun(level));
+  }
+  if(p.box)parts.push(noun([p.box,p.color].filter(Boolean).join(" ")));
+  else if(p.color)parts.push("zona de color "+p.color);
+  const home=db.places.some(other=>other.home!==p.home)||norm(p.home)!=="casa"?" ("+p.home+")":"";
+  const unit=parts.slice(1).reverse().join(" de ").replace(/ de el /g," del ");
+  return ("en "+base+home+(unit?", "+(p.box?"dentro de ":"en ")+unit:"")).replace(/ de el /g," del ");
+}
+function enumerate(rows){return new Intl.ListFormat("es",{type:"conjunction"}).format(rows);}
+
+
 export function orders(db,record,memory){
   let pending=null,choices=[],target=null,batch=[],choose=null,review="";
   const place=id=>db.places.find(p=>p.id===id);
@@ -28,7 +61,14 @@ export function orders(db,record,memory){
   function resolve(options,fn){
     if(options.length===1)return fn(options[0].value);
     choices=options;choose=fn;
-    return "¿Cuál eliges? "+choices.slice(0,4).map((x,i)=>(i+1)+". "+x.label).join(". ")+(choices.length>4?". Hay más opciones en pantalla.":"");
+    const names=options.map(o=>o.value?.name);
+    if(names.every(Boolean)&&new Set(names).size===options.length&&options.length<=3){
+      const labels=options.map(o=>noun(sayName(o.value)));
+      const head=labels[0].split(" ").slice(0,2).join(" ");
+      if(labels.length===2&&labels.every(t=>t.startsWith(head+" de")))return "¿Te refieres a "+labels[0]+" o a "+head.split(" ")[0]+labels[1].slice(head.length)+"?";
+      return "¿Te refieres a "+new Intl.ListFormat("es",{type:"disjunction"}).format(labels)+"?";
+    }
+    return "He encontrado "+options.length+" opciones. "+options.slice(0,3).map((o,i)=>(i+1)+". "+o.label).join(". ")+". ¿Cuál eliges?";
   }
   function lookup(q){
     const exact=db.items.filter(x=>key(x.name)===key(q)||x.alias?.split(",").some(a=>key(a)===key(q)));
@@ -60,7 +100,7 @@ export function orders(db,record,memory){
       if(parts.length)p[/cajon|balda|estante/.test(norm(parts[0]))?"level":/armario|mesilla|estanteria/.test(norm(parts[0]))?"unit":"box"]=parts[0];
       const old=db.places.find(x=>norm(path(x))===norm(path(p)));
       if(old)return fn?fn(old):"Ese lugar ya existe.";
-      return ask("Crear el lugar "+path(p)+".",()=>{
+      return ask("No tenía ese lugar registrado. Voy a crear "+path(p)+".",()=>{
         db.places.push(p);record("Nueva ubicación",p,"",path(p));
         return fn?"Lugar creado. "+fn(p):"Lugar creado. Exporta el Excel al terminar.";
       });
@@ -71,32 +111,43 @@ export function orders(db,record,memory){
     const names=new Set(db.items.filter(x=>x.place===p.id).map(x=>key(x.name)));
     const dup=rows.some(x=>{const k=key(x.name);if(names.has(k))return true;names.add(k);return false;});
     const amount=rows.reduce((s,x)=>s+x.qty,0);
-    return ask("Añadir "+rows.length+(rows.length===1?" ficha, ":" fichas, ")+amount+(amount===1?" unidad en ":" unidades en ")+path(p)+". "+rows.slice(0,6).map(describe).join(", ")+(rows.length>6?"…":".")+(dup?" Hay nombres repetidos. Se crearán fichas separadas.":""),()=>{
+    const proposal="Voy a guardar "+enumerate(rows.slice(0,6).map(label))+(rows.length>6?" y otros "+(rows.length-6)+" registros":"")+" "+where(p,db)+"."+(rows.length>1?" Son "+amount+" unidades en total.":"");
+    return ask(proposal+(dup?" Hay nombres repetidos. Los guardaré por separado.":""),()=>{
       for(const row of rows){
         const x=fresh(row,p,db.cats.find(c=>c.name==="Otros")?.name||db.cats[0]?.name||"Otros");
         db.items.push(x);record("Alta",x,"",path(p));memory.id=x.id;
       }
-      after?.();return "Guardado en la sesión. Exporta el Excel al terminar.";
+      after?.();return "Ya lo he apuntado. Acuérdate de exportar el Excel cuando acabes.";
     });
   }
   function move(x,q){
     return destination(q,p=>{
-      if(x.place===p.id)return "Ya figura en ese lugar.";
+      if(x.place===p.id)return "Ya lo tenías apuntado ahí, "+where(p,db)+".";
       const prev=path(place(x.place));
-      return ask("Mover la ficha completa de "+describe(x)+" desde "+prev+" hasta "+path(p)+". Estado actual, "+x.state+".",()=>{
-        x.place=p.id;x.updated=today();record("Traslado",x,prev,path(p));return "Ubicación actualizada.";
+      return ask("Voy a dejar "+label(x)+" "+where(p,db)+"."+(x.state==="Guardado"?"":" Mantendré el estado «"+x.state+"»."),()=>{
+        x.place=p.id;x.updated=today();record("Traslado",x,prev,path(p));return "Listo, ya he actualizado el sitio.";
       });
     },true);
   }
+  let rotation=0;
   function locate(x){
-    return describe(x)+". "+(x.state==="Guardado"?"Está en ":x.state+(x.who?" a "+x.who:"")+". Ubicación habitual, ")+path(place(x.place))+".";
+    const p=place(x.place),loc=where(p,db);
+    const plural=x.qty>1||/^(las|los) /.test(label(x));
+    if(x.state==="Prestado")return "Según lo que apuntaste, "+x.who+" tiene "+label(x)+". Su sitio habitual está "+loc+".";
+    if(x.state==="Perdido")return "Marcaste "+label(x)+" como perdido. El último lugar que tengo anotado es "+path(p)+".";
+    if(x.state!=="Guardado")return cap(label(x))+" aparece como «"+x.state+"». Normalmente se guarda "+loc+".";
+    if(x.qty>1)return "Tienes "+label(x)+" "+loc+".";
+    const subject=cap(label(x)),verb=plural?" están ":" está ";
+    if(norm(subject).endsWith(" "+norm(p.room))&&norm(subject)!==norm(p.room))return (plural?"Están ":"Está ")+loc+".";
+    const options=[subject+verb+loc+".","Tienes "+label(x)+" "+loc+".","Según lo que apuntaste, "+label(x)+verb+loc+"."];
+    return options[rotation++%options.length];
   }
   function send(text,mode){
-    const raw=text.trim().replace(/^[¿¡]+|[.?!,]+$/g,"").replace(/^jalm[ ,]+/i,"").trim(),q=norm(raw);
+    const raw=text.trim().replace(/^[¿¡]+|[.?!,]+$/g,"").replace(/^(?:hola[ ,]+|oye[ ,]+)?jalm[ ,]+/i,"").replace(/^(?:oye|por favor)[ ,]+/i,"").replace(/^[¿¡]+/,"").replace(/[, ]+por favor$/i,"").trim(),q=norm(raw);
     if(!q)return "No he entendido la orden.";
     if(raw.length>500)return "Prueba con una frase más corta.";
     if(/^(cancelar|cancela|no|no confirmar)$/.test(q)){
-      choices=[];pending=choose=null;return "Operación cancelada. No he cambiado el inventario.";
+      choices=[];pending=choose=null;return "De acuerdo, lo dejamos como estaba.";
     }
     if(pending){
       if(!/^(si|confirmar|confirmo|si confirmo|aceptar)$/.test(q))return review+" Di confirmar o cancelar.";
@@ -111,6 +162,9 @@ export function orders(db,record,memory){
     }
     if(/^(si|confirmar|confirmo|aceptar)$/.test(q))return "No hay operaciones pendientes.";
     if(/^(borra|elimina|quita|suprime|borrar|eliminar)\b/.test(q))return "La eliminación por voz está desactivada.";
+    if(/^(hola|buenos dias|buenas tardes|buenas noches|hola jalm)$/.test(q))return "¡Hola! ¿Qué quieres localizar?";
+    if(/^(gracias|muchas gracias|perfecto gracias)$/.test(q))return "¡De nada!";
+    if(/^(donde esta|donde estaban|donde lo tengo|donde la tengo|repitelo|otra vez)$/.test(q))return item("",locate);
     if(mode==="batch"&&target){
       if(/^(he terminado|terminar|terminado|finalizar|guardar lista|fin)$/.test(q))return batch.length?save(batch,target,()=>{batch=[];}):"La lista está vacía.";
       if(/^(deshacer|deshaz|deshacer ultimo)$/.test(q))return batch.length?"Retirado de la lista, "+describe(batch.pop()):"Lista vacía.";
@@ -118,9 +172,9 @@ export function orders(db,record,memory){
       if(/^(donde|busca|mueve|cuantos|cuantas|crea|organiza|que tengo|he prestado)\b/.test(q))return "Estás dictando una lista. Di «he terminado» para revisarla o cambia de modo.";
       const rows=raw.replace(/^(anota|añade|agrega|guarda) /i,"").split(/\s*,\s*|\s+y\s+(?=(?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s)/i).map(parseLine);
       if(batch.length+rows.length>500||rows.some(r=>!r))return "Revisa las cantidades y nombres. Máximo 500 fichas por lote.";
-      batch.push(...rows);return "En la lista, "+rows.map(describe).join(", ")+".";
+      batch.push(...rows);return "He añadido "+enumerate(rows.map(label))+" a la lista.";
     }
-    if(mode==="batch")return destination(raw.replace(/^(voy a organizar|organizar|organiza|inventariar|ubicaci[oó]n) /i,""),p=>{target=p;return "Lugar elegido, "+path(p)+". Dicta los objetos y di «he terminado» para revisar.";},true);
+    if(mode==="batch")return destination(raw.replace(/^(voy a organizar|organizar|organiza|inventariar|ubicaci[oó]n) /i,""),p=>{target=p;return "Vamos a guardar las cosas "+where(p,db)+". Cuando acabes, di «he terminado».";},true);
     let m;
     if((m=raw.match(/^crea(?:r)? (?:un lugar llamado |(?:la )?ubicaci[oó]n )?(.+)$/i))){
       const series=m[1].match(/^(\S+) (cajones|baldas|estantes) (?:en|del?) (.+)$/i);
@@ -142,15 +196,17 @@ export function orders(db,record,memory){
     }
     if((m=raw.match(/^(?:qu[eé] (?:hay|tengo|guardo)|contenido) (?:en|del?|dentro de) (.+)$/i))){
       const rows=db.items.filter(x=>matches(path(place(x.place)),m[1]));
-      return rows.length?rows.length+" fichas vinculadas. "+rows.slice(0,15).map(x=>describe(x)+(x.state==="Guardado"?"":" ("+x.state+")")).join(", ")+(rows.length>15?" y más.":""):"No encuentro fichas en ese lugar.";
+      return rows.length?"Ahí tienes "+enumerate(rows.slice(0,12).map(x=>label(x)+(x.state==="Guardado"?"":" ("+x.state+")")))+(rows.length>12?" y "+(rows.length-12)+" registros más.":"."):"No veo nada guardado ahí. ¿Puede tener otro nombre?";
     }
     if((m=raw.match(/^cu[aá]nt[ao]s? (.+?)(?: tengo| hay)?$/i))){
       const rows=lookup(strip(m[1]));
-      return rows.length?rows.reduce((s,x)=>s+x.qty,0)+" unidades. "+rows.slice(0,6).map(locate).join(" "):"No hay coincidencias.";
+      if(!rows.length)return "No veo ese objeto en tu inventario. ¿Con qué otro nombre lo guardaste?";
+      if(rows.length===1){memory.id=rows[0].id;return rows[0].qty===1?"Solo hay una unidad. "+locate(rows[0]):locate(rows[0]);}
+      return "En total tienes "+rows.reduce((s,x)=>s+x.qty,0)+" unidades. "+rows.slice(0,6).map(locate).join(" ");
     }
     if((m=raw.match(/^(?:le he prestado|he prestado|presta) (.+) a (.+)$/i)))return item(m[1],x=>{
       if(x.state==="Prestado"||m[2].length>250)return "Revisa el préstamo en la ficha.";
-      return ask("Prestar "+describe(x)+" a "+m[2]+".",()=>{x.state="Prestado";x.who=m[2];x.updated=x.since=today();record("Préstamo",x,path(place(x.place)),x.who);return "Préstamo registrado.";});
+      return ask("Voy a anotar que le has prestado "+label(x)+" a "+m[2]+".",()=>{x.state="Prestado";x.who=m[2];x.updated=x.since=today();record("Préstamo",x,path(place(x.place)),x.who);return "Ya he apuntado el préstamo a "+x.who+".";});
     });
     if((m=raw.match(/^he cambiado (.+?) (?:del|desde) (.+?) (?:al|a) (.+)$/i)))return item(m[1],x=>matches(path(place(x.place)),m[2])?move(x,m[3]):"La ubicación de origen no coincide. "+locate(x));
     if((m=raw.match(/^(?:mu[eé]velo|mu[eé]vela|trasl[aá]dalo|trasl[aá]dala|ponlo|ponla) (?:a|al|en) (.+)$/i)))return item("",x=>move(x,m[1]));
@@ -162,7 +218,7 @@ export function orders(db,record,memory){
       return row?destination(m[3],p=>save([row],p),true):"Revisa el nombre y la cantidad.";
     }
     if(/^(mueve|guarda|anade|presta|traslada|pon|mete|muevelo|muevela)\b/.test(q))return "Indica el objeto y el destino. Por ejemplo, guarda una linterna en el trastero.";
-    const name=raw.replace(/^(?:(?:dime |sabes )?d[oó]nde (?:est[aá]n?|tengo|guard[eé])|busca|encuentra|necesito encontrar) /i,"");
+    const name=raw.replace(/^(?:me puedes decir |puedes decirme |me dices |podr[ií]as decirme |te acuerdas de |recuerdas |me podr[ií]as decir )/i,"").replace(/^(?:(?:dime |sabes )?d[oó]nde (?:est[aá]n?|tengo|dej[eé]|he dejado|he guardado|guard[eé])|busca|encuentra|necesito encontrar) /i,"");
     return item(name,locate);
   }
   return {send,get pending(){return !!pending;},get options(){return choices.map(c=>c.label);},get batch(){return batch;},get target(){return target;},
