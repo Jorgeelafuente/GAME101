@@ -1,7 +1,8 @@
+import {assistant} from "./jalm.js";
 import {explorer} from "./places.js";
 import {actions,studio} from "./qr.js";
 import {empty,readBook,writeBook,validate,states,path,norm,today,uid,maxBytes} from "./book.js";
-import {rank,download,picture,dictate} from "./tools.js";
+import {rank,download,picture} from "./tools.js";
 import {Access} from "../../assets/js/registry.js";
 import {Router} from "../../assets/js/router.js";
 
@@ -30,7 +31,7 @@ function mount(slot){
   const controller=new AbortController();
   const on=(t,k,f,opts={})=>t.addEventListener(k,f,{...opts,signal:controller.signal});
   let db=null,handle=null,original=null,dirty=false,editing=false,closed=false,busy=false;
-  let section="",query="",mode="smart",topic="",where="",filter="",limit=50,lastPlace="",mic=null;
+  let section="",query="",mode="smart",topic="",where="",filter="",limit=50,lastPlace="";
   const place=id=>db.places.find(p=>p.id===id);
   const object=id=>db.items.find(p=>p.id===id);
   const placeOptions=()=>db.places.map(p=>[p.id,path(p)+" · "+p.id]).sort((a,b)=>sort(a[1],b[1]));
@@ -43,10 +44,14 @@ function mount(slot){
     const alert=$("#notice");
     if(alert){alert.textContent=text;alert.hidden=!text;if(text)alert.scrollIntoView({block:"nearest"});}
   }
-  function stopMic(){if(mic){mic.onresult=mic.onerror=mic.onend=null;mic.abort();mic=null;}}
+  const jalm=assistant(root,()=>db,record,exportNow=>{
+    if(db.places.length)list("search");else locations();
+    if(exportNow)run(()=>save("save"));
+    else if(dirty)msg("Cambios pendientes. Exporta el Excel antes de salir.");
+  });
   function leave(){
     if(closed)return;
-    qrUI.close();closed=true;dispose=null;controller.abort();stopMic();
+    qrUI.close();closed=true;dispose=null;controller.abort();jalm.destroy();
     spaces=db=handle=original=null;root.replaceChildren();Access.close();
   }
   function permit(){
@@ -58,10 +63,10 @@ function mount(slot){
     if(!permit()){e.preventDefault();e.stopImmediatePropagation();return;}
     leave();
   },{capture:true});
-  on(window,"beforeunload",e=>{if(dirty||editing||busy){e.preventDefault();e.returnValue="";}});
+  on(window,"beforeunload",e=>{if(dirty||editing||busy||jalm.pending()){e.preventDefault();e.returnValue="";}});
   on(window,"pagehide",()=>{leave();Router.navigate("games");});
   on(document,"visibilitychange",()=>{
-    if(document.hidden&&db){if(quick.open){quick.close();quick.dataset.paused="yes";}qrUI.close();stopMic();$("#cover").hidden=false;box.hidden=true;}
+    if(document.hidden&&db){if(quick.open){quick.close();quick.dataset.paused="yes";}qrUI.close();jalm.hide();$("#cover").hidden=false;box.hidden=true;}
   });
   async function run(task){
     if(busy||closed)return;
@@ -72,7 +77,7 @@ function mount(slot){
   }
   function page(tab,body){
     if(closed)return;
-    stopMic();section=tab;editing=false;
+    section=tab;editing=false;
     box.innerHTML=`<header><div><small>GAME 101 / PRIVADO</small><h1>El buscador</h1></div>
       ${button("exit","Salir ×")}</header>
       ${db?`<div class="status"><span>${db.items.length} ${db.items.length===1?"ficha":"fichas"} · ${count()} uds.</span>${button("save",dirty?"● Exportar cambios":"Exportar",dirty?"warn":"link")}</div>
@@ -142,7 +147,7 @@ function mount(slot){
   function list(tab="list",reset=true){
     if(reset){query="";topic=where=filter="";limit=50;}
     page(tab,`${actions}<div class="search"><input type="search" autocomplete="off" placeholder="Busca un objeto o lugar…" id="query" aria-label="Buscar" value="${esc(query)}">
-      ${button("voice","Voz")}</div>
+      ${button("voice","🎙 JALM")}</div>
       <div class="modes">${[["smart","Inteligente"],["exact","Exacta"],["related","Relacionada"]].map(([k,t])=>button("mode:"+k,t,mode===k?"active":"")).join("")}</div>
       <details><summary>Filtros</summary><div class="grid">
       ${select("cat","Categoría",[["","Todas"],...categories()],topic)}
@@ -338,7 +343,7 @@ function mount(slot){
   }
   function locations(id=""){
     browse("",id);
-    page("places",`${actions}<div class="row"><h2>Mis lugares</h2>${button("new","＋ Nuevo","primary")}</div>
+    page("places",`${actions}${button("voice","🎙 JALM · Asistente de voz","full")}<div class="row"><h2>Mis lugares</h2>${button("new","＋ Nuevo","primary")}</div>
     ${db.places.length?'<input id="findPlace" type="search" placeholder="Buscar habitación, mueble o cajón…" aria-label="Buscar lugares" autocomplete="off">':'<div class="starter">'+glyph("house")+'<h2>¿Dónde guardas tus cosas?</h2><p>Empieza por una habitación. Los muebles se agrupan automáticamente.</p>'+button("new","Crear primer lugar","primary")+'</div>'}
     <div id="places">${db.places.length?spaces.html():""}</div>`);
   }
@@ -382,7 +387,7 @@ function mount(slot){
     const p=place(id),items=db.items.filter(x=>x.place===id);
     page("places",`${button("up:"+id,"← Ubicaciones","link")}<section>
       ${photo(db.photos[id],"big")}<small>${id}</small><h2>${esc(path(p))}</h2><p>${esc(p.notes)}</p>
-      ${button("here:"+id,"Añadir aquí","primary full")}${button("move:"+id,"Editar esta ubicación","full")}
+      ${button("voice:"+id,"🎙 Inventariar con JALM","full")}${button("here:"+id,"Añadir aquí","primary full")}${button("move:"+id,"Editar esta ubicación","full")}
       ${button("labels:"+id,"Ver e imprimir QR","full")}
       <details><summary>Organizar</summary>
       ${button("copyplace:"+id,"Duplicar lugar sin objetos","full")}
@@ -519,7 +524,7 @@ function mount(slot){
     }
     const b=e.target.closest("[data-act]");if(!b)return;
     const [a,id]=b.dataset.act.split(":");
-    if(a==="unlock"){$("#cover").hidden=true;box.hidden=false;if(quick.dataset.paused){delete quick.dataset.paused;quick.showModal();}return;}
+    if(a==="unlock"){$("#cover").hidden=true;box.hidden=false;jalm.resume();if(quick.dataset.paused){delete quick.dataset.paused;quick.showModal();}return;}
     if(busy)return;
     if($("#places")&&spaces?.handle(a,id,$("#findPlace"),$("#places")))return;
     if(a==="series"&&!id){
@@ -527,13 +532,14 @@ function mount(slot){
       if(editing&&!confirm("Se conservarán el inmueble, la habitación y el mueble. ¿Pasar a la creación múltiple?"))return;
       series(f);return;
     }
+    if(a==="voice"){jalm.open(id);return;}
     if(a==="quick"){newFromItem();return;}
     if(a==="dismiss"){dismiss();return;}
     if(a==="pick"){$("#pickPanel").hidden=!$("#pickPanel").hidden;if(!$("#pickPanel").hidden)$("#findPlace").focus();return;}
     if(a==="choose"){choose(id);return;}
     if(a==="scanplace"){qrUI.camera(choose,true);return;}
-    if(a==="camera"){stopMic();qrUI.camera();return;}
-    if(a==="labels"){stopMic();qrUI.labels(id);return;}
+    if(a==="camera"){qrUI.camera();return;}
+    if(a==="labels"){qrUI.labels(id);return;}
     if(a==="open"){$("#file").click();return;}
     if(a==="exit"){if(permit()){leave();Router.navigate("games");}return;}
     if(editing&&!["save","direct","copy","json"].includes(a)&&!confirm("¿Descartar el formulario sin guardar?"))return;
@@ -551,12 +557,6 @@ function mount(slot){
         case "more":limit+=50;results();break;
         case "mode":mode=id;list(section,false);break;
         case "back":list("search",false);break;
-        case "voice":
-          stopMic();
-          mic=await dictate(v=>{if($("#query")){$("#query").value=query=v;results();msg("");}},msg);
-          if(closed||document.hidden){stopMic();return;}
-          mic.onend=()=>{if($("#notice")?.textContent==="Escuchando…")msg("");};
-          mic.start();msg("Escuchando…");break;
         case "fav":{const x=object(id);x.fav=x.fav==="Sí"?"No":"Sí";dirty=true;results();break;}
         case "detail":detail(id);break;
         case "verify":object(id).checked=today();dirty=true;detail(id);break;
