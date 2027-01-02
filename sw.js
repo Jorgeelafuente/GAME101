@@ -1,4 +1,4 @@
-const CACHE_NAME = "game101-core-1.8.6";
+const CACHE_NAME = "game101-core-1.8.8";
 
 const APP_FILES = [
   "./",
