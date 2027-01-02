@@ -7,7 +7,8 @@ export function assistant(root,getDB,record,finish){
   const dialog=document.createElement("dialog");
   dialog.className="jalm";dialog.setAttribute("aria-label","Asistente JALM");root.append(dialog);
   const $=s=>dialog.querySelector(s);
-  const memory={id:""};
+  const memory={id:"",until:0};
+  let follow=false,afterReply=false;
   let engine,rec,voiceURI="",sound=true,voices=[],mode,local=false,online=false;
   let wake=null,turn=0,running=false,session=0,timer,speechTimer,utterance,requested=false,history=[];
   const keep=()=>running&&mode!=="single";
@@ -53,7 +54,7 @@ export function assistant(root,getDB,record,finish){
     const v=voices.find(v=>v.voiceURI===voiceURI),epoch=turn;
     const next=()=>{
       if(epoch!==turn||!dialog.open)return;
-      if(keep()){state("wait","Preparando escucha");timer=setTimeout(listen,480);}
+      if(keep()){afterReply=mode==="loop"&&$("#followJ").checked&&engine.contextual;state("wait","Preparando escucha");timer=setTimeout(listen,480);}
       else{running=false;state("idle",engine.pending?"Esperando confirmación":"Toca para hablar");}
     };
     if(!v||(!sound&&!demo)){next();return;}
@@ -148,7 +149,7 @@ export function assistant(root,getDB,record,finish){
     }
   }
   let onlineLoop=false,readyUntil=0,expiry,restarts=0;
-  function resetCall(){clearTimeout(expiry);readyUntil=0;}
+  function resetCall(){follow=afterReply=false;clearTimeout(expiry);readyUntil=0;}
   function standby(){
     resetCall();
     state("standby","Di «JALM» para empezar");
@@ -167,7 +168,7 @@ export function assistant(root,getDB,record,finish){
       stop();set("#tip","Micrófono detenido.");return;
     }
     const match=clean.match(/^(?:(?:oye|hola)[\s,.:;]+)?(?:jalm|j[\s.]+a[\s.]+l[\s.]+m|jota\s+a\s+ele\s+eme)(?=$|[\s.,:;¿¡?!])/iu);
-    if(!match&&Date.now()>=readyUntil)return;
+    if(!match&&(Date.now()>=readyUntil||(follow&&!engine.followUp(clean))))return;
     const command=match?clean.slice(match[0].length).replace(/^[\s.,:;¿¡?!]+/u,""):clean;
     if(!command){if(match)listenAfterName();return;}
     if(engine.pending&&!match){set("#tip","Para aceptar, di «JALM, confirma» en una sola frase.");return;}
@@ -175,10 +176,10 @@ export function assistant(root,getDB,record,finish){
   }
   function retryLoop(epoch,r){
     if(epoch!==turn)return;
-    const deadline=readyUntil;
+    const deadline=readyUntil,limited=follow,next=afterReply;
     stop();
     if(++restarts>4){trouble("Tu navegador interrumpe la escucha. Toca la esfera para retomarla.");return;}
-    running=true;readyUntil=deadline;
+    running=true;readyUntil=deadline;follow=limited;afterReply=next;
     state("wait","Retomando la escucha");
     set("#tip","Espera a que se reactive el micrófono.");
     timer=setTimeout(listen,650);
@@ -225,8 +226,12 @@ export function assistant(root,getDB,record,finish){
         if(epoch!==turn)return;
         if(mode==="loop"){
           began=Date.now();clearTimeout(watchdog);
+          if(afterReply){
+            afterReply=false;follow=true;readyUntil=Date.now()+8000;
+          }
           if(Date.now()<readyUntil){
-            state("listen","Te escucho");set("#tip","Haz una pregunta o da una orden.");
+            state("listen",follow?"Seguimiento · hasta 8 s":"Te escucho");
+            set("#tip",follow?"Puedes decir «¿Cuántas quedan?». Para otras órdenes, empieza con JALM.":"Haz una pregunta o da una orden.");
             expiry=setTimeout(standby,readyUntil-Date.now());
           }else standby();
           return;
@@ -278,7 +283,7 @@ export function assistant(root,getDB,record,finish){
   }
   function change(m,p=null){
     if(mode&&!discard())return;
-    stop();sleep();engine.reset();mode=m;
+    stop();sleep();engine.reset();memory.id="";mode=m;$("#followRow").hidden=m!=="loop";$("#followJ").checked=false;
     if(p)engine.start(p);
     for(const b of dialog.querySelectorAll("[data-mode]"))b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
     set("#heard","");set("#response",m==="batch"?(p?"Dicta objetos y di «he terminado» para revisar.":"Di «Organiza el segundo cajón» o elige una ubicación."):m==="single"?"¿Qué quieres encontrar?":"Toca la esfera y di «JALM, ¿dónde están mis llaves?». Para parar, di «deja de escuchar».");
@@ -288,12 +293,12 @@ export function assistant(root,getDB,record,finish){
     if(!dialog.open&&!dialog.dataset.paused)return;
     if(!force&&!discard())return;
     ++session;++checking;stop();sleep();networkVoice=online=local=false;synth?.removeEventListener("voiceschanged",updateVoices);
-    engine.reset();engine=null;history=[];delete dialog.dataset.paused;dialog.close();dialog.replaceChildren();
+    engine.reset();memory.id="";memory.until=0;engine=null;history=[];delete dialog.dataset.paused;dialog.close();dialog.replaceChildren();
     if(!force)finish(save);
   }
   function hide(){
     if(!dialog.open)return;
-    ++checking;stop();sleep();dialog.dataset.paused="yes";dialog.close();
+    ++checking;stop();memory.id="";$("#followJ").checked=false;sleep();dialog.dataset.paused="yes";dialog.close();
     if(networkVoice){networkVoice=false;$("#cloudVoice").checked=false;updateVoices();}
     if(online){online=false;onlineLoop=false;$("#net").checked=false;}
     state("idle","Toca para hablar");
@@ -322,7 +327,10 @@ export function assistant(root,getDB,record,finish){
       <div class="jcontrols">
       <form class="jrow" autocomplete="off"><input id="cmd" type="text" maxlength="500" spellcheck="false" placeholder="Escribe una orden…" aria-label="Orden" required><button>Enviar</button></form></div>
 
+      <div id="followRow" hidden><label class="inline"><input id="followJ" type="checkbox">Preguntas seguidas · 8 s</label>
+      <p>Durante esos segundos, otra persona también podría obtener una respuesta sobre el objeto.</p></div>
       <details><summary>Voz y micrófono</summary>
+      <label>Respuestas de ubicación<select id="styleJ"><option value="warm">Cercanas</option><option value="brief">Breves</option><option value="formal">Profesionales</option></select></label>
       <label class="inline"><input id="sound" type="checkbox">Responder en voz alta</label>
       <label>Voces en español<select id="speaker"></select></label>
       <div class="jrow"><button id="demo">Probar voz</button><button id="nextVoice">Probar siguiente</button></div>
@@ -336,6 +344,7 @@ export function assistant(root,getDB,record,finish){
       <details id="manualJ">
         <summary>Guía de JALM · Qué puedo decir</summary>
         <p>En Conversación, toca la esfera y empieza cada petición con «JALM». También puedes decir «JALM», esperar a ver «Te escucho» y hacer una pregunta en diez segundos. Para guardar, di «JALM, confirma» de una vez o pulsa Confirmar.</p>
+        <p>Recuerdo la última ficha durante un minuto de inactividad. Si activas Preguntas seguidas, tras la respuesta tienes 8 segundos para consultas breves sobre esa ficha sin decir JALM. Cada respuesta contextual abre otro turno. Los cambios requieren llamar a JALM. Deshacer revierte solo la última operación confirmada en este asistente abierto. En Inventario, «deshacer» quita el último elemento de la lista en preparación.</p>
         <p>En Una orden, Inventario y por escrito puedes omitir el nombre. Si Chrome no entiende JALM, prueba «jota a ele eme».</p>
         <p>El dictado online puede enviar audio a su proveedor incluso antes de la activación. Para detenerlo, toca la esfera o di «deja de escuchar».</p>
         <label>Buscar en la guía<input id="filterJ" type="search" autocomplete="off" placeholder="Ej. préstamo, mover, caja"></label>
@@ -350,6 +359,9 @@ export function assistant(root,getDB,record,finish){
     for(const type of ["submit","click","change","input","keydown"])dialog["on"+type]=e=>e.stopPropagation();
     dialog.oncancel=e=>{e.preventDefault();close();};
     const topics=[
+      ["Preguntas seguidas",["¿Cuántas me quedan?","¿Y dónde están?","¿Qué más hay ahí?","Repítelo"]],
+      ["Cambios con confirmación",["He gastado dos","He comprado cinco más","Deshaz lo último"]],
+      ["Más opciones",["¿Qué le he prestado a Jorge?","Olvida el objeto","¿Qué tal estás?"]],
       ["Buscar objetos",["¿Dónde dejé el cargador?","Localiza la alfombra","¿Me ayudas a encontrar las llaves?","¿Dónde guardé el mando a distancia?"]],
       ["Cantidades y contenido",["¿Cuántas pilas me quedan?","¿Qué tengo en el trastero?","¿Qué hay en el segundo cajón?","¿Cuántos objetos tengo en total?"]],
       ["Guardar y mover",["Añade dos pilas en la caja azul","Mueve el reloj al baño","Cambia de sitio el cargador al salón","Muévelo al trastero"]],
@@ -410,6 +422,9 @@ export function assistant(root,getDB,record,finish){
     $("#testMic").onclick=probeMic;
     $("#writeJ").onclick=()=>{stop();$("#help").hidden=true;$("#cmd").focus();};
     $("#allow").onclick=allowOnline;
+    memory.style="warm";
+    $("#styleJ").onchange=e=>{memory.style=e.target.value;};
+    $("#followJ").onchange=()=>{stop();set("#tip","Toca la esfera para iniciar la escucha con este ajuste.");};
     $("#sound").onchange=e=>{stop();sound=e.target.checked;};
     $("#installJ").onclick=async()=>{
       stop();const token=session;$("#installJ").disabled=true;set("#tip","Descargando idioma…");
@@ -427,4 +442,3 @@ export function assistant(root,getDB,record,finish){
   }
   return {open,hide,resume,destroy(){close(true);memory.id="";dialog.remove();},pending:()=>!!engine&&(engine.pending||engine.batch.length>0)};
 }
-
