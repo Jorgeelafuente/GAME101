@@ -1,334 +1,445 @@
-import {norm,uid,path,today} from "./book.js";
-const num={un:1,una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,veinte:20};
-const strip=s=>s.trim().replace(/^(?:el|las?|los|al|del|de|en)\s+/i,"").replace(/^(?:el|las?|los)\s+/i,"");
-function key(s){
-  const words=norm(s).replace(/\b(?:mesita de noche|mesa de noche|mesita)\b/g,"mesilla").replace(/\b(?:mando a distancia|control remoto)\b/g,"mando").replace(/\b(?:refrigerador|nevera)\b/g,"frigorifico").replace(/\b(?:estantes?|repisas?)\b/g,"balda").replace(/\b(?:telefono movil|telefono|celular)\b/g,"movil").replace(/\b(?:ordenador portatil|laptop)\b/g,"portatil").replace(/\b(?:cuarto de bano|aseo)\b/g,"bano").replace(/\bsala de estar\b/g,"salon").replace(/\bmesita de noche\b/g,"mesilla").replace(/\baseo\b/g,"bano").replace(/\bcuarto de\b/g,"habitacion").replace(/\bnevera\b/g,"frigorifico").split(" ");
-  const ord={primer:1,primero:1,primera:1,segundo:2,segunda:2,tercer:3,tercero:3,tercera:3,cuarto:4,cuarta:4,quinto:5,quinta:5};
-  return words.filter(w=>w&&!/^(de|del|en|al|el|la|las|los|un|una|para)$/.test(w)).map(w=>Object.hasOwn(ord,w)?String(ord[w]):Object.hasOwn(num,w)?String(num[w]):w.length>4?w.replace(/(on|or|al)es$/,"$1").replace(/s$/,""):w).sort().join(" ");
-}
-function matches(text,q){
-  const list=key(text).split(" ");
-  return key(q)&&key(q).split(" ").every(w=>list.includes(w));
-}
-function parseLine(text){
-  const s=strip(text).replace(/^una docena de /i,"12 ").replace(/^un par de /i,"2 ");
-  const [first,...rest]=s.split(/\s+/);
-  const a=norm(first),n=Object.hasOwn(num,a)?num[a]:/^\d+$/.test(first)?Number(first):null;
-  const name=n===null?s:rest.join(" ");
-  if(!name||name.length>250||!key(name)||n!==null&&(n<1||n>999999999)||/^[+-]?\d+[.,]\d+/.test(s)||/^-\d/.test(s))return null;
-  return {name,qty:n??1};
-}
-const describe=x=>x.name+" × "+x.qty;
-const fresh=(x,p,cat)=>({...x,place:p.id,cat,id:uid("O"),state:"Guardado",fav:"No",tags:"",alias:"",brand:"",notes:"",who:"",since:"",created:today(),updated:today(),checked:""});
-function noun(raw){
-  const name=String(raw||"").trim();
-  if(!name)return "";
-  const lower=name[0].toLocaleLowerCase("es")+name.slice(1);
-  if(/^(el|la|las|los|mi|tu) /i.test(lower))return lower;
-  const first=norm(lower).split(" ")[0];
-  const plural=first.endsWith("s")&&!["paraguas","alicates","sacacorchos","quitagrapas","tijeras"].includes(first)||/^(alicates|tijeras)$/.test(first);
-  const female=/^(habitacion|television|sal|luz|tablet|pared|flor|llave|habitaciones|luces|llaves|bicis?|mano|manos|neveras?|balda|pilas?)$/.test(first)||(/as?$/.test(first)&&! /^(sofas?|mapas?|problemas?|sistemas?|dias?)$/.test(first));
-  return (plural?(female?"las ":"los "):(female?"la ":"el "))+lower;
-}
-const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-const sayName=x=>x.name.replace(/^(alfombra|toalla|manta|mesa|llave) (cocina|baño|salón|dormitorio|trastero)$/i,"$1 de $2").replace(/ de cocina$/i," de la cocina").replace(/ de (salón|trastero|dormitorio|baño)$/i," del $1");
-const label=x=>x.qty===1?noun(sayName(x)):x.qty+" "+sayName(x).replace(/^(las?|el|los) /i,"").toLowerCase();
-function where(p,db){
-  const base=noun(p.room.replace(/^habitación (?!de |principal|grande|pequeña)([A-ZÁÉÍÓÚÑ].*)$/i,(s,n)=>/^[A-ZÁÉÍÓÚÑ]/.test(n)?"Habitación de "+n:s));
-  const parts=[base];
-  if(p.unit)parts.push(noun(p.unit));
-  if(p.level){
-    const level=p.level.replace(/^(cajón|balda|estante) ([1-5])$/i,(_,type,n)=>{
-      const adj=(type.toLowerCase()==="balda"?["primera","segunda","tercera","cuarta","quinta"]:["primer","segundo","tercer","cuarto","quinto"])[Number(n)-1];
-      return adj+" "+type.toLowerCase();
-    });
-    parts.push(noun(level));
-  }
-  if(p.box)parts.push(noun([p.box,p.color].filter(Boolean).join(" ")));
-  else if(p.color)parts.push("zona de color "+p.color);
-  const home=db.places.some(other=>other.home!==p.home)||norm(p.home)!=="casa"?" ("+p.home+")":"";
-  const unit=parts.slice(1).reverse().join(" de ").replace(/ de el /g," del ");
-  return ("en "+base+home+(unit?", "+(p.box?"dentro de ":"en ")+unit:"")).replace(/ de el /g," del ");
-}
-function enumerate(rows){return new Intl.ListFormat("es",{type:"conjunction"}).format(rows);}
+import {orders} from "./orders.js";
+import {path,norm} from "./book.js";
 
-
-export function orders(db,record,memory){
-  let pending=null,choices=[],target=null,batch=[],choose=null,review="";
-  const place=id=>db.places.find(p=>p.id===id);
-  const summary=()=>batch.map(describe).join(", ");
-  function ask(message,fn){pending=fn;review=message;return message+" ¿Confirmas?";}
-  function resolve(options,fn){
-    if(options.length===1)return fn(options[0].value);
-    choices=options;choose=fn;
-    const names=options.map(o=>o.value?.name);
-    if(names.every(Boolean)&&new Set(names).size===options.length&&options.length<=3){
-      const labels=options.map(o=>noun(sayName(o.value)));
-      const head=labels[0].split(" ").slice(0,2).join(" ");
-      if(labels.length===2&&labels.every(t=>t.startsWith(head+" de")))return "¿Te refieres a "+labels[0]+" o a "+head.split(" ")[0]+labels[1].slice(head.length)+"?";
-      return "¿Te refieres a "+new Intl.ListFormat("es",{type:"disjunction"}).format(labels)+"?";
+export function assistant(root,getDB,record,finish){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const synth=window.speechSynthesis;
+  const dialog=document.createElement("dialog");
+  dialog.className="jalm";dialog.setAttribute("aria-label","Asistente JALM");root.append(dialog);
+  const $=s=>dialog.querySelector(s);
+  const memory={id:"",until:0};
+  let follow=false,afterReply=false;
+  let engine,rec,voiceURI="",sound=true,voices=[],mode,local=false,online=false;
+  let wake=null,turn=0,running=false,session=0,timer,speechTimer,utterance,requested=false,history=[];
+  const keep=()=>running&&mode!=="single";
+  const set=(s,v)=>{if($(s))$(s).textContent=v;};
+  function state(k,t){
+    dialog.dataset.state=k;set("#phase",t);
+    if($("#talk")){
+      $("#talk").setAttribute("aria-label",running?"Detener micrófono":k==="speak"?"Interrumpir":"Hablar");
+      $("#talk").setAttribute("aria-pressed",String(running));
     }
-    return "He encontrado "+options.length+" opciones. "+options.slice(0,3).map((o,i)=>(i+1)+". "+o.label).join(". ")+". ¿Cuál eliges?";
   }
-  function lookup(q){
-    const literal=db.items.filter(x=>norm(x.name)===norm(q));
-    if(literal.length)return literal;
-    const exact=db.items.filter(x=>key(x.name)===key(q)||x.alias?.split(",").some(a=>key(a)===key(q)));
-    return exact.length?exact:db.items.filter(x=>matches([x.name,x.alias,x.tags].join(" "),q));
+  function stop(){
+    resetCall();++turn;clearTimeout(watchdog);releaseProbe();running=false;clearTimeout(timer);clearTimeout(speechTimer);
+    if(rec){rec.onresult=rec.onend=rec.onerror=rec.onstart=rec.onnomatch=null;try{rec.abort();}catch{}rec=null;}
+    if(utterance){utterance.onend=utterance.onerror=null;synth?.cancel();utterance=null;}
+    if(dialog.open)state("idle","Toca para hablar");
   }
-  function item(q,fn){
-    const rows=q?lookup(strip(q)):db.items.filter(x=>x.id===memory.id);
-    if(q)memory.id="";
-    if(!rows.length)return q?"No encuentro ese objeto. Prueba otro nombre.":"Primero pregúntame por un objeto.";
-    return resolve(rows.map(x=>({value:x,label:describe(x)+" · "+path(place(x.place))})),x=>{memory.id=x.id;return fn(x);});
+  function sleep(){wake?.release().catch(()=>{});wake=null;set("#awake","");}
+  async function stay(){
+    if(!dialog.open||document.hidden||wake||requested||mode==="single")return;
+    if(!navigator.wakeLock){set("#awake","");return;}
+    requested=true;
+    try{
+      const lock=await navigator.wakeLock.request("screen");
+      if(!dialog.open||document.hidden||mode==="single"){await lock.release();return;}
+      wake=lock;set("#awake","Pantalla activa");
+      lock.addEventListener("release",()=>{if(wake===lock){wake=null;set("#awake","");}});
+    }catch{set("#awake","");}finally{requested=false;}
   }
-  function destination(q,fn,create=false){
-    q=strip(q);
-    if(!key(q))return "Indica el lugar completo.";
-    const rows=db.places.filter(p=>matches(path(p),q));
-    const exact=rows.filter(p=>key(path(p))===key(q)||key([p.room,p.unit,p.level,p.box,p.color].join(" "))===key(q));
-    if(rows.length)return resolve((exact.length?exact:rows).map(p=>({value:p,label:path(p)})),fn);
-    if(!create)return "No encuentro ese lugar. Prueba con la habitación y el mueble.";
-    return newPlace(q,fn);
+  function updateVoices(){
+    if(!$("#speaker"))return;
+    voices=(synth?.getVoices()||[]).filter(v=>(v.localService||networkVoice)&&/^es[-_]|^es$/i.test(v.lang));
+    voices.sort((a,b)=>Number(b.lang==="es-ES")-Number(a.lang==="es-ES"));
+    const chosen=voices.find(v=>v.voiceURI===voiceURI)||voices.find(v=>/masculin|\bmale\b|jorge|pablo|diego|carlos|miguel/i.test(v.name))||voices[0];
+    $("#speaker").replaceChildren(...voices.map((v,i)=>new Option(v.name+" · "+v.lang+(v.localService?" · local":" · online"),String(i))));
+    if(chosen){$("#speaker").value=String(voices.indexOf(chosen));voiceURI=chosen.voiceURI;}
+    else $("#speaker").add(new Option("Sin voz local en español",""));
+    $("#nextVoice").disabled=voices.length<2;
+    set("#voiceInfo",voices.length?voices.length+" voces disponibles. Escucha el mismo ejemplo para comparar.":"No hay voces en español disponibles. Revisa la salida de texto a voz en Android.");
+    $("#demo").disabled=!chosen;$("#speaker").disabled=!chosen;$("#sound").disabled=!chosen;$("#sound").checked=!!chosen&&sound;
   }
-  function newPlace(q,fn){
-    const value=strip(q);
-    const parts=(/\s+en\s+/i.test(value)?value.split(/\s+en\s+/i):/^(ba[uú]l|armario|caja|caj[oó]n|balda|mesilla|estanter[ií]a|cesta)\b/i.test(value)?value.split(/\s+(?:de|del)\s+/i):[value]).map(strip);
-    if(!parts[0]||parts.length>3||parts.some(t=>!t||t.length>250))return "Prueba con «Crea el baúl en el trastero».";
-    const room=parts.pop();
-    const homes=[...new Set(db.places.map(p=>p.home))];
-    function build(home){
-      const p={id:uid("U"),home,room,unit:"",level:"",box:"",color:"",notes:""};
-      if(parts.length===2)p.unit=parts.pop();
-      if(parts.length)p[/cajon|balda|estante/.test(norm(parts[0]))?"level":/armario|mesilla|estanteria/.test(norm(parts[0]))?"unit":"box"]=parts[0];
-      const old=db.places.find(x=>norm(path(x))===norm(path(p)));
-      if(old)return fn?fn(old):"Ese lugar ya existe.";
-      return ask("No tenía ese lugar registrado. Voy a crear "+path(p)+".",()=>{
-        db.places.push(p);record("Nueva ubicación",p,"",path(p));
-        return fn?"Lugar creado. "+fn(p):"Lugar creado. Exporta el Excel al terminar.";
-      });
-    }
-    return homes.length>1?resolve(homes.map(h=>({label:h,value:h})),build):build(homes[0]||"Casa");
+  function speak(text,demo=false){
+    const v=voices.find(v=>v.voiceURI===voiceURI),epoch=turn;
+    const next=()=>{
+      if(epoch!==turn||!dialog.open)return;
+      if(keep()){afterReply=mode==="loop"&&$("#followJ").checked&&engine.contextual;state("wait","Preparando escucha");timer=setTimeout(listen,480);}
+      else{running=false;state("idle",engine.pending?"Esperando confirmación":"Toca para hablar");}
+    };
+    if(!v||(!sound&&!demo)){next();return;}
+    const u=new SpeechSynthesisUtterance(text.replace(/\s*›\s*/g,", ").replace(/ × (\d+)/g,(_,n)=>n==="1"?"":", "+n+" unidades"));
+    utterance=u;u.voice=v;u.lang=v.lang;u.rate=rate;u.pitch=pitch;
+    state("speak","Hablando");
+    u.onend=()=>{if(utterance!==u)return;clearTimeout(speechTimer);utterance=null;next();};
+    u.onerror=()=>{if(utterance===u){stop();set("#tip","No se pudo reproducir la voz. Puedes leer la respuesta.");}};
+    speechTimer=setTimeout(()=>{if(utterance===u)stop();},45000);
+    try{synth.speak(u);}catch{stop();}
   }
-  function save(rows,p,after){
-    const names=new Set(db.items.filter(x=>x.place===p.id).map(x=>key(x.name)));
-    const dup=rows.some(x=>{const k=key(x.name);if(names.has(k))return true;names.add(k);return false;});
-    const amount=rows.reduce((s,x)=>s+x.qty,0);
-    const proposal="Voy a guardar "+enumerate(rows.slice(0,6).map(label))+(rows.length>6?" y otros "+(rows.length-6)+" registros":"")+" "+where(p,db)+"."+(rows.length>1?" Son "+amount+" unidades en total.":"");
-    return ask(proposal+(dup?" Hay nombres repetidos. Los guardaré por separado.":""),()=>{
-      for(const row of rows){
-        const x=fresh(row,p,db.cats.find(c=>c.name==="Otros")?.name||db.cats[0]?.name||"Otros");
-        db.items.push(x);record("Alta",x,"",path(p));memory.id=x.id;
-      }
-      after?.();return "Ya lo he apuntado. Acuérdate de exportar el Excel cuando acabes.";
+  function refresh(){
+    $("#yesno").hidden=!engine.pending;
+    $("#optionsJ").replaceChildren();
+    engine.options.forEach((v,i)=>{
+      const b=document.createElement("button");b.type="button";b.textContent=(i+1)+". "+v;b.onclick=()=>process(String(i+1));
+      $("#optionsJ").append(b);
     });
+    if(engine.options.length){
+      const b=document.createElement("button");b.textContent="Cancelar";b.onclick=()=>process("cancelar");$("#optionsJ").append(b);
+    }
+    const p=engine.target;
+    $("#tray").hidden=mode!=="batch";
+    set("#whereJ",p?path(p):"Indica la ubicación o elígela abajo");
+    $("#destJ").hidden=!!p||engine.pending;
+    set("#sumJ",engine.batch.length+" fichas · "+engine.batch.reduce((n,x)=>n+x.qty,0)+" unidades");
+    set("#linesJ",engine.batch.map(x=>x.qty+" × "+x.name).join(" · "));
+    $("#undoJ").disabled=$("#endJ").disabled=!engine.batch.length||engine.pending;
+    $("#changeJ").hidden=!p;
+    $("#exportJ").disabled=!!engine.batch.length||engine.pending||!!engine.options.length;
+    set("#logJ",history.join("\n\n")||"Todavía no hay consultas.");
   }
-  function move(x,q){
-    return destination(q,p=>{
-      if(x.place===p.id)return "Ya lo tenías apuntado ahí, "+where(p,db)+".";
-      const prev=path(place(x.place));
-      return ask("Voy a dejar "+label(x)+" "+where(p,db)+"."+(x.state==="Guardado"?"":" Mantendré el estado «"+x.state+"»."),()=>{
-        x.place=p.id;x.updated=today();record("Traslado",x,prev,path(p));return vary("moved","Listo, ya he actualizado el sitio.","Hecho. Ya tienes el cambio anotado.","De acuerdo. Lo encontrarás "+where(p,db)+".");
-      });
-    },true);
+  function process(raw,spoken=false){
+    if(!raw?.trim()||!dialog.open)return;
+    const loop=spoken&&keep();
+    stop();set("#heard",raw);$("#cmd").value="";
+    const q=raw.toLowerCase().replace(/[.¡!?¿,]/g,"").trim();
+    if(["deja de escuchar","silencio","parar","para de escuchar","detener"].includes(q)){set("#response","Micrófono detenido.");return;}
+    let answer;
+    try{answer=engine.send(raw,mode);}catch{answer="Revisa la orden y los campos de tu inventario.";}
+    if(mode==="loop"&&engine.pending)answer+=" Di «JALM, confirma» o «JALM, cancela».";
+    history.unshift("Tú · "+raw+"\nJALM · "+answer);history=history.slice(0,20);
+    set("#response",answer);$("#response").scrollTop=0;refresh();running=loop;
+    if(mode==="loop"&&engine.options.length)answer+=" Para elegir, di JALM y el número de la opción.";
+    speak(answer);
   }
-  const counters=new Map();
-  function vary(tag,...texts){
-    const i=counters.get(tag)||0;counters.set(tag,i+1);return texts[i%texts.length];
+  let networkVoice=false,rate=.97,pitch=1,watchdog,probe=null,probeToken=0,probeTimer,probeFrame,probeAudio,checking=0;
+  function releaseProbe(){
+    ++probeToken;clearTimeout(probeTimer);cancelAnimationFrame(probeFrame);
+    probe?.getTracks().forEach(t=>t.stop());probe=null;
+    probeAudio?.close().catch(()=>{});probeAudio=null;
+    if($("#meter"))$("#meter").hidden=true;
+    set("#testMic","Probar micrófono · 4 s");
   }
-  let rotation=0;
-  function locate(x){
-    const p=place(x.place),loc=where(p,db);
-    const plural=x.qty>1||/^(las|los) /.test(label(x));
-    if(x.state==="Prestado")return "Según lo que apuntaste, "+x.who+" tiene "+label(x)+". Su sitio habitual está "+loc+".";
-    if(x.state==="Perdido")return "Marcaste "+label(x)+" como perdido. El último lugar que tengo anotado es "+path(p)+".";
-    if(x.state!=="Guardado")return cap(label(x))+" aparece como «"+x.state+"». Normalmente se guarda "+loc+".";
-    if(memory.style==="brief")return cap(loc)+".";
-    if(memory.style==="formal")return "Ubicación registrada para «"+x.name+"» — "+path(p)+". Cantidad registrada, "+x.qty+".";
-    if(x.qty>1)return vary("multi","Tienes "+label(x)+" "+loc+".","He encontrado "+label(x)+" "+loc+".","Según el inventario, tienes "+label(x)+" "+loc+".");
-    const subject=cap(label(x)),verb=plural?" están ":" está ";
-    if(norm(subject).endsWith(" "+norm(p.room))&&norm(subject)!==norm(p.room))return (plural?"Están ":"Está ")+loc+".";
-    const options=[subject+verb+loc+".","Tienes "+label(x)+" "+loc+".","Según lo que apuntaste, "+label(x)+verb+loc+"."];
-    return options[rotation++%options.length];
+  function trouble(text){
+    state("error","Revisa el micrófono");set("#tip",text);
+    $("#help").hidden=false;
+    $("#allow").hidden=!R||online;
+    $("#talk").scrollIntoView({block:"center",behavior:"instant"});
+  }
+  async function probeMic(){
+    if(probe||probeTimer&&$("#testMic").textContent.startsWith("Detener")){releaseProbe();set("#tip","Prueba detenida.");return;}
+    stop();
+    if(!navigator.mediaDevices?.getUserMedia){trouble("Tu navegador no ofrece acceso al micrófono. Abre la página con HTTPS en Chrome.");return;}
+    const token=probeToken;
+    set("#testMic","Detener prueba");set("#tip","Acepta el permiso de micrófono si te lo pide el móvil.");
+    probeTimer=setTimeout(()=>{releaseProbe();trouble("El permiso no ha llegado. Revisa el micrófono en los ajustes de Android y del sitio.");},16000);
+    try{
+      const ctx=new AudioContext();probeAudio=ctx;ctx.resume().catch(()=>{});
+      const feed=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(token!==probeToken||document.hidden){feed.getTracks().forEach(t=>t.stop());return;}
+      probe=feed;clearTimeout(probeTimer);
+      const analyzer=ctx.createAnalyser();analyzer.fftSize=1024;
+      ctx.createMediaStreamSource(feed).connect(analyzer);
+      const data=new Uint8Array(analyzer.fftSize);
+      const meter=$("#meter");meter.hidden=false;
+      let peak=0;set("#tip","Habla ahora. Esta prueba solo mide el volumen en tu dispositivo.");
+      function tick(){
+        if(token!==probeToken)return;
+        analyzer.getByteTimeDomainData(data);
+        const rms=Math.sqrt(data.reduce((s,n)=>s+(n-128)**2,0)/data.length);
+        peak=Math.max(peak,rms);meter.value=Math.min(1,rms/12);
+        probeFrame=requestAnimationFrame(tick);
+      }
+      tick();probeTimer=setTimeout(()=>{
+        releaseProbe();
+        set("#tip",peak>1?"El micrófono recibe sonido. La transcripción depende del navegador.":"No llega suficiente sonido. Comprueba el acceso al micrófono de Android y vuelve a probar.");
+      },4000);
+    }catch(e){
+      if(token!==probeToken)return;
+      releaseProbe();trouble(e.name==="NotAllowedError"?"Permiso denegado. En Android revisa el permiso de micrófono del navegador y después el del sitio.":"No puedo usar el micrófono. Cierra otras aplicaciones que lo estén usando y vuelve a probar.");
+    }
+  }
+  let onlineLoop=false,readyUntil=0,expiry,restarts=0;
+  function resetCall(){follow=afterReply=false;clearTimeout(expiry);readyUntil=0;}
+  function standby(){
+    resetCall();
+    state("standby","Di «JALM» para empezar");
+    set("#tip",(online?"Dictado online":"Dictado local")+" · Micrófono activo. Toca la esfera para parar.");
+  }
+  function listenAfterName(){
+    resetCall();readyUntil=Date.now()+10000;
+    state("listen","Te escucho · 10 s");
+    set("#tip",engine.pending?"Para guardar di «JALM, confirma».":"Haz una pregunta o da una orden.");
+    expiry=setTimeout(()=>{if(running&&mode==="loop"&&rec)standby();},10000);
+  }
+  function handleVoice(text){
+    if(mode!=="loop"){process(text,true);return;}
+    const clean=text.trim().replace(/^[¿¡\s.,!?]+|[¿¡\s.,!?]+$/gu,"");
+    if(/^(?:deja de escuchar|detén el micrófono|apaga el micrófono)$/iu.test(clean)){
+      stop();set("#tip","Micrófono detenido.");return;
+    }
+    const match=clean.match(/^(?:(?:oye|hola)[\s,.:;]+)?(?:jalm|j[\s.]+a[\s.]+l[\s.]+m|jota\s+a\s+ele\s+eme)(?=$|[\s.,:;¿¡?!])/iu);
+    if(!match&&(Date.now()>=readyUntil||(follow&&!engine.followUp(clean))))return;
+    const command=match?clean.slice(match[0].length).replace(/^[\s.,:;¿¡?!]+/u,""):clean;
+    if(!command){if(match)listenAfterName();return;}
+    if(engine.pending&&!match){set("#tip","Para aceptar, di «JALM, confirma» en una sola frase.");return;}
+    resetCall();process(command,true);
+  }
+  function retryLoop(epoch,r){
+    if(epoch!==turn)return;
+    const deadline=readyUntil,limited=follow,next=afterReply;
+    stop();
+    if(++restarts>4){trouble("Tu navegador interrumpe la escucha. Toca la esfera para retomarla.");return;}
+    running=true;readyUntil=deadline;follow=limited;afterReply=next;
+    state("wait","Retomando la escucha");
+    set("#tip","Espera a que se reactive el micrófono.");
+    timer=setTimeout(listen,650);
   }
 
-  // Solo se conserva el último cambio confirmado en el asistente abierto.
-  let undo=null;
-  function commit(fn){
-    if(fn===restore)return restore();
-    const before=db.items.map(x=>({...x})),places=db.places.length,log=db.log.length;
-    const message=review,result=fn();
-    if(log!==db.log.length){
-      const changed=before.filter((x,i)=>Object.keys(db.items[i]).some(k=>db.items[i][k]!==x[k]));
-      undo={changed,count:before.length,places,message,log:db.log.length};
+  function startTalking(){
+    if(running||utterance){stop();set("#tip","Toca la esfera cuando quieras continuar.");return;}
+    stop();
+    if(!local&&!online){
+      trouble(!R?"Este navegador no ofrece reconocimiento de voz. Usa el micrófono de tu teclado y pulsa Enviar, o prueba Chrome.":
+        "No he detectado dictado local en español. Puedes usar el teclado o autorizar la transcripción del navegador.");
+      return;
     }
-    return result;
+    if(mode==="loop"&&online&&!onlineLoop){
+      if(!confirm("Mientras esperas a decir JALM, el navegador también puede enviar las demás conversaciones a su proveedor de dictado. ¿Iniciar la espera online?"))return;
+      onlineLoop=true;
+    }
+    $("#manualJ").open=false;restarts=0;$("#help").hidden=true;running=true;stay();listen();
   }
-  function restore(){
-    if(!undo||db.log.length!==undo.log)return "El inventario ha cambiado. Revisa la ficha.";
-    const prev=undo;undo=null;
-    for(const row of prev.changed){
-      const i=db.items.findIndex(x=>x.id===row.id);
-      db.items[i]=row; record("Deshacer",row,"",path(place(row.place)));
-    }
-    for(const x of db.items.splice(prev.count))record("Deshacer alta",x,path(place(x.place)),"");
-    for(const p of db.places.splice(prev.places))record("Deshacer lugar",p,path(p),"");
-    memory.id=prev.changed[0]?.id||"";
-    return "He deshecho el último cambio. Exporta el Excel cuando acabes.";
+  function allowOnline(){
+    stop();
+    if(!R||!confirm("El navegador puede enviar el audio a su proveedor."+(mode==="loop"?" Esto incluye conversaciones mientras espera que digas JALM.":"")+" ¿Permitirlo en esta sesión de JALM y empezar a escuchar?"))return;
+    onlineLoop=mode==="loop";
+    online=true;local=false;$("#net").checked=true;
+    $("#installJ").hidden=true;
+    startTalking();
   }
-  function suggest(q){
-    const a=norm(strip(q));
-    if(a.length<4||a.length>80)return "";
-    function near(b){
-      if(Math.abs(b.length-a.length)>1)return false;
-      let i=0;while(i<a.length&&a[i]===b[i])i++;
-      if(a.length!==b.length)return a.length>b.length?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1);
-      return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
-    }
-    const names=[...new Set(db.items.filter(x=>near(norm(x.name))).map(x=>x.name))].slice(0,3);
-    return names.length?"¿Buscabas "+new Intl.ListFormat("es",{type:"disjunction"}).format(names)+"? Dime el nombre completo.":"";
+  function listen(){
+    if(!dialog.open||!running||document.hidden||(!local&&!online)){stop();return;}
+    const epoch=++turn;
+    const fail=reason=>{if(epoch!==turn)return;stop();trouble(reason);};
+    try{
+      const r=rec=new R();r.lang="es-ES";r.interimResults=mode!=="loop";r.continuous=mode==="loop";r.maxAlternatives=1;
+      if(local){r.processLocally=true;if(r.processLocally!==true)throw Error();}
+      else if(!online)throw Error();
+      const arm=(ms,msg)=>{clearTimeout(watchdog);watchdog=setTimeout(()=>fail(msg),ms);};
+      let began=0;
+      const resume=()=>{
+        if(epoch!==turn)return;
+        if(began&&Date.now()-began>5000)restarts=0;
+        retryLoop(epoch,r);
+      };
+      r.onstart=()=>{
+        if(epoch!==turn)return;
+        if(mode==="loop"){
+          began=Date.now();clearTimeout(watchdog);
+          if(afterReply){
+            afterReply=false;follow=true;readyUntil=Date.now()+8000;
+          }
+          if(Date.now()<readyUntil){
+            state("listen",follow?"Seguimiento · hasta 8 s":"Te escucho");
+            set("#tip",follow?"Puedes decir «¿Cuántas quedan?». Para otras órdenes, empieza con JALM.":"Haz una pregunta o da una orden.");
+            expiry=setTimeout(standby,readyUntil-Date.now());
+          }else standby();
+          return;
+        }
+        state("listen","Te escucho");set("#tip",online?"Reconocimiento del navegador · online":"Reconocimiento local · español");
+        arm(28000,"No recibí una frase completa. Prueba con una orden más corta.");
+      };
+      r.onerror=e=>mode==="loop"&&e.error==="no-speech"?resume():fail(({"not-allowed":"El acceso está bloqueado. Comprueba el permiso de micrófono en Android y en la configuración del sitio.","service-not-allowed":"El servicio de dictado está bloqueado. Revisa los permisos o usa el teclado.","language-not-supported":"Este motor no reconoce español. Prueba otro navegador o el dictado del teclado.","no-speech":"No te he oído. Prueba el micrófono o toca la esfera para repetir.","network":"No se pudo conectar al servicio de voz. Comprueba la conexión o usa el teclado.","audio-capture":"El micrófono está ocupado o no disponible.","aborted":"Escucha interrumpida. Toca la esfera para reintentar."})[e.error]||"No se pudo reconocer la voz. Puedes probar el micrófono aquí.");
+      r.onend=()=>mode==="loop"?resume():fail("El navegador ha cerrado la escucha sin enviar una frase. Toca la esfera para reintentar.");
+      r.onnomatch=()=>mode==="loop"?resume():fail("No entendí la frase. ¿Puedes repetirla?");
+      r.onresult=e=>{
+        if(epoch!==turn)return;
+        if(mode==="loop"){
+          for(let i=e.resultIndex||0;i<e.results.length&&epoch===turn;i++){
+            const item=e.results[i];if(item.isFinal&&item[0]?.transcript?.trim()){restarts=0;handleVoice(item[0].transcript);}
+          }
+          return;
+        }
+        const result=e.results[e.resultIndex||0];
+        const transcript=result?.[0]?.transcript?.trim();
+        if(!transcript)return;
+        set("#heard",transcript);
+        if(result.isFinal)process(transcript,true);
+      };
+      state("wait","Abriendo micrófono…");set("#tip","Si aparece el permiso del navegador, pulsa Permitir.");
+      arm(15000,"El navegador no ha iniciado la escucha. Prueba el micrófono y revisa sus permisos.");r.start();
+    }catch{fail("No se pudo iniciar el reconocimiento. Prueba el micrófono o utiliza el teclado.");}
   }
-  function count(x){
-    const amount=x.qty+(x.qty===1?" unidad":" unidades");
-    return vary("count","Tienes "+amount+" en la ficha de «"+x.name+"».","En «"+x.name+"» "+(x.qty===1?"figura ":"figuran ")+amount+".","Según la ficha de «"+x.name+"», "+(x.qty===1?"queda ":"quedan ")+amount+".");
+  async function check(){
+    const token=++checking;
+    let status="unavailable";
+    if(R&&"processLocally" in R.prototype&&R.available){
+      try{status=await Promise.race([R.available({langs:["es-ES"],processLocally:true}),new Promise(resolve=>setTimeout(()=>resolve("unavailable"),3500))]);}catch{}
+    }
+    if(token!==checking||!dialog.open||online)return;
+    local=status==="available";
+    $("#installJ").hidden=!(R?.install&&status==="downloadable");
+    $("#networkJ").hidden=!R;
+    $("#allow").hidden=!R;
+    if(!running&&!utterance&&!probe&&dialog.dataset.state!=="error"){
+      set("#tip",local?"Dictado local en español":!R?"Sin dictado web. Puedes usar el micrófono del teclado.":"Toca la esfera para configurar la escucha.");
+      state("idle","Toca para hablar");
+      if(local)$("#help").hidden=true;
+    }
   }
-  function send(text,mode){
-    if(!pending&&!choices.length&&mode!=="batch"&&Date.now()>memory.until)memory.id="";
-    const reply=interpret(text,mode);
-    if(memory.id)memory.until=Date.now()+60000;
-    return reply;
+
+  function discard(){
+    return !(engine.pending||engine.batch.length||engine.options.length)||confirm("¿Descartar la operación o lista pendiente? Los cambios confirmados se conservan en la sesión.");
   }
-  function interpret(text,mode){
-    let raw=text.trim().replace(/^[¿¡]+|[.?!,]+$/g,"").replace(/^(?:hola[ ,]+|oye[ ,]+)?jalm[ ,]+/i,"").replace(/^(?:oye|por favor)[ ,]+/i,"").replace(/^[¿¡]+/,"").replace(/[, ]+por favor$/i,"").trim(),q=norm(raw);
-    if(!q)return "No he entendido la orden.";
-    if(mode!=="batch"&&!pending&&!choices.length){
-      raw=raw.replace(/^(?:puedes |podrías |podrias |me puedes |me podrías )?(?:ayudarme a |me ayudas a )?(?:encontrar|buscar|localizar) /i,"busca ").replace(/^(?:cambia de sitio|cambia de lugar|lleva|coloca|reubica) /i,"mueve ").replace(/^(?:apunta|incorpora|agrega|anota) /i,"añade ").replace(/^(?:dime |sabes )?cu([áa])nt([ao]s?) (.+) (?:me quedan?|nos quedan?|tenemos)$/i,"cu$1nt$2 $3 tengo");
-      q=norm(raw);
-    }
-    if(raw.length>500)return "Prueba con una frase más corta.";
-    if(/^(cancelar|cancela|no|no confirmar)$/.test(q)){
-      choices=[];pending=choose=null;return vary("cancel","De acuerdo, lo dejamos como estaba.","Entendido, he cancelado el cambio.","Vale, no voy a cambiar nada.");
-    }
-    if(pending){
-      if(!/^(si|confirma|confirmar|confirmo|si confirmo|aceptar|adelante|hazlo)$/.test(q))return review+" Di confirmar o cancelar.";
-      const fn=pending;pending=null;return commit(fn);
-    }
-    if(choices.length){
-      const n=q.replace(/^(la |el )?(opcion |numero )?/,"");
-      const i=Number(n)||({primera:1,segunda:2,tercera:3,primero:1,segundo:2,tercero:3}[n])||num[n];
-      const found=i&&choices[i-1]?[choices[i-1]]:choices.filter(x=>matches(x.label,n));
-      if(found.length!==1)return "Elige un número de la lista o di cancelar.";
-      const fn=choose;choices=[];choose=null;return fn(found[0].value);
-    }
-    if(/^(si|confirmar|confirmo|aceptar)$/.test(q))return "No hay operaciones pendientes.";
-    if(/^(borra|elimina|quita|suprime|borrar|eliminar)\b/.test(q))return "La eliminación por voz está desactivada.";
-    if(mode!=="batch"){
-      if(/^(deshacer|deshaz lo ultimo|deshacer ultimo cambio|deshaz el ultimo cambio|me he equivocado deshaz lo ultimo)$/.test(q))
-        return undo?ask("Voy a deshacer el último cambio. Esta fue la propuesta original. "+undo.message,restore):"No hay cambios de esta sesión que pueda deshacer.";
-      if(/^(que tal|como estas|que tal estas)$/.test(q))return vary("social","Todo en orden. ¿Qué necesitas?","Aquí estoy. ¿Qué buscamos hoy?");
-      if(/^(quien eres|como te llamas)$/.test(q))return "Soy JALM. Te ayudo a encontrar y organizar tus cosas.";
-      if(/^(hasta luego|adios)$/.test(q))return "¡Hasta luego! Si has hecho cambios, acuérdate de exportar el Excel.";
-      if(q==="no encuentro nada")return "Vamos por partes. ¿Qué estás buscando?";
-      if(q==="olvida el objeto"){memory.id="";return "De acuerdo. ¿Qué buscamos ahora?";}
-      const follow=q.replace(/^y /,"");
-      if(/^(cuantos|cuantas)( tengo| me quedan| quedan| hay| son)?$/.test(follow))return item("",count);
-      if(/^(donde estan?|donde l[oa]s? tengo|donde estaban?|repitelo|otra vez)$/.test(follow))return item("",locate);
-      if(/^(que mas hay (ahi|alli)|que mas tengo (ahi|alli))$/.test(follow))return item("",x=>{
-        const all=db.items.filter(v=>v.place===x.place&&v.id!==x.id);
-        return all.length?"En ese lugar también figuran "+enumerate(all.slice(0,8).map(describe))+(all.length>8?" y más fichas.":"."):"No hay más fichas en esa ubicación.";
-      });
-      const amount=follow.match(/^he (gastado|usado|utilizado|consumido|comprado|anadido) (\d+|[a-z]+)(?: mas)?$/);
-      if(amount)return item("",x=>{
-        const n=Number(amount[2])||num[amount[2]];
-        if(!Number.isSafeInteger(n)||n<1)return "Dime la cantidad en cifras.";
-        const next=x.qty+(/comprado|anadido/.test(amount[1])?n:-n);
-        if(next<1||next>999999999||x.state!=="Guardado")return "No he cambiado nada. La ficha debe estar en estado Guardado y conservar al menos una unidad. Revísala manualmente.";
-        return ask("En «"+x.name+"» ("+path(place(x.place))+") pasarías de "+x.qty+" a "+next+".",()=>{
-          const old=x.qty;x.qty=next;x.updated=today();record("Cantidad",x,String(old),String(next));
-          return "Listo. "+count(x);
-        });
-      });
-      const who=q.match(/^que (?:le )?he (?:dejado|prestado) a (.+)$/);
-      if(who){
-        memory.id="";
-        const rows=db.items.filter(x=>x.state==="Prestado"&&norm(x.who)===who[1]);
-        return rows.length?"Le has prestado "+enumerate(rows.slice(0,10).map(describe))+(rows.length>10?" y más objetos.":"."):"No veo préstamos pendientes a ese nombre.";
+  function change(m,p=null){
+    if(mode&&!discard())return;
+    stop();sleep();engine.reset();memory.id="";mode=m;$("#followRow").hidden=m!=="loop";$("#followJ").checked=false;
+    if(p)engine.start(p);
+    for(const b of dialog.querySelectorAll("[data-mode]"))b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
+    set("#heard","");set("#response",m==="batch"?(p?"Dicta objetos y di «he terminado» para revisar.":"Di «Organiza el segundo cajón» o elige una ubicación."):m==="single"?"¿Qué quieres encontrar?":"Toca la esfera y di «JALM, ¿dónde están mis llaves?». Para parar, di «deja de escuchar».");
+    $("#destJ").value="";$("#cmd").value="";refresh();stay();
+  }
+  function close(force=false,save=false){
+    if(!dialog.open&&!dialog.dataset.paused)return;
+    if(!force&&!discard())return;
+    ++session;++checking;stop();sleep();networkVoice=online=local=false;synth?.removeEventListener("voiceschanged",updateVoices);
+    engine.reset();memory.id="";memory.until=0;engine=null;history=[];delete dialog.dataset.paused;dialog.close();dialog.replaceChildren();
+    if(!force)finish(save);
+  }
+  function hide(){
+    if(!dialog.open)return;
+    ++checking;stop();memory.id="";$("#followJ").checked=false;sleep();dialog.dataset.paused="yes";dialog.close();
+    if(networkVoice){networkVoice=false;$("#cloudVoice").checked=false;updateVoices();}
+    if(online){online=false;onlineLoop=false;$("#net").checked=false;}
+    state("idle","Toca para hablar");
+  }
+  function resume(){
+    if(dialog.dataset.paused){delete dialog.dataset.paused;dialog.showModal();stay();check();}
+  }
+  function open(id){
+    ++session;const db=getDB();engine=orders(db,record,memory);mode=null;
+    dialog.innerHTML=`<header><div><small>INVENTARIO · VOZ</small><h2>JALM</h2></div><div class="headJ"><button id="guideJ">Guía</button><button id="leaveJ">Cerrar ×</button></div></header>
+      <div class="jmodes"><button data-mode="single">Una orden</button><button data-mode="loop">Conversación</button><button data-mode="batch">Inventario</button></div>
+      <div class="stage"><button type="button" class="orb" id="talk" aria-label="Hablar"><svg viewBox="0 0 32 32" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M7 14a9 9 0 0 0 18 0M16 23v6m-5 0h10"/></svg><span aria-hidden="true">${Array.from({length:13},(_,i)=>`<i style="--d:-${i*117}ms"></i>`).join("")}</span></button>
+      <strong id="phase" role="status"></strong><small id="awake"></small></div>
+      <p id="tip" role="status">Comprobando voz local…</p>
+      <div id="help" hidden>
+      <button id="installJ" hidden>Instalar español local</button>
+      <button id="allow" hidden>Permitir dictado online y escuchar</button>
+      <button id="testMic">Probar micrófono · 4 s</button>
+      <progress hidden max="1" value="0" id="meter" aria-label="Volumen de entrada"></progress>
+      <button id="writeJ">Usar teclado</button>
+      </div>
+      <div id="heard"></div><div id="response" aria-live="polite"></div><div id="optionsJ"></div>
+      <div id="tray"><strong id="whereJ"></strong><select id="destJ" aria-label="Lugar para inventariar"></select>
+      <small id="sumJ"></small><div id="linesJ"></div><div class="jrow"><button id="changeJ">Cambiar</button><button id="undoJ">Deshacer</button><button id="endJ">Revisar</button></div></div>
+      <div id="yesno" class="jrow"><button id="noJ">Cancelar</button><button id="yesJ" class="primary">Confirmar</button></div>
+      <div class="jcontrols">
+      <form class="jrow" autocomplete="off"><input id="cmd" type="text" maxlength="500" spellcheck="false" placeholder="Escribe una orden…" aria-label="Orden" required><button>Enviar</button></form></div>
+
+      <div id="followRow" hidden><label class="inline"><input id="followJ" type="checkbox">Preguntas seguidas · 8 s</label>
+      <p>Durante esos segundos, otra persona también podría obtener una respuesta sobre el objeto.</p></div>
+      <details><summary>Voz y micrófono</summary>
+      <label>Respuestas de ubicación<select id="styleJ"><option value="warm">Cercanas</option><option value="brief">Breves</option><option value="formal">Profesionales</option></select></label>
+      <label class="inline"><input id="sound" type="checkbox">Responder en voz alta</label>
+      <label>Voces en español<select id="speaker"></select></label>
+      <div class="jrow"><button id="demo">Probar voz</button><button id="nextVoice">Probar siguiente</button></div>
+      <label>Ritmo <output id="rateVal"></output><input id="rateJ" type="range" min="0.75" max="1.2" step="0.01"></label>
+      <label>Tono <output id="pitchVal"></output><input id="pitchJ" type="range" min="0.8" max="1.2" step="0.01"></label>
+      <label class="inline"><input type="checkbox" id="cloudVoice">Mostrar también voces online del navegador</label>
+      <p id="voiceInfo"></p>
+      <button id="diagnose">Comprobar el micrófono</button>
+      <div id="networkJ" hidden><label class="inline"><input id="net" type="checkbox">Permitir reconocimiento online durante esta sesión de JALM</label>
+      <p>El navegador puede enviar el audio, incluidos nombres y ubicaciones, a su proveedor. JALM no envía el archivo Excel.</p></div></details>
+      <details id="manualJ">
+        <summary>Guía de JALM · Qué puedo decir</summary>
+        <p>En Conversación, toca la esfera y empieza cada petición con «JALM». También puedes decir «JALM», esperar a ver «Te escucho» y hacer una pregunta en diez segundos. Para guardar, di «JALM, confirma» de una vez o pulsa Confirmar.</p>
+        <p>Recuerdo la última ficha durante un minuto de inactividad. Si activas Preguntas seguidas, tras la respuesta tienes 8 segundos para consultas breves sobre esa ficha sin decir JALM. Cada respuesta contextual abre otro turno. Los cambios requieren llamar a JALM. Deshacer revierte solo la última operación confirmada en este asistente abierto. En Inventario, «deshacer» quita el último elemento de la lista en preparación.</p>
+        <p>En Una orden, Inventario y por escrito puedes omitir el nombre. Si Chrome no entiende JALM, prueba «jota a ele eme».</p>
+        <p>El dictado online puede enviar audio a su proveedor incluso antes de la activación. Para detenerlo, toca la esfera o di «deja de escuchar».</p>
+        <label>Buscar en la guía<input id="filterJ" type="search" autocomplete="off" placeholder="Ej. préstamo, mover, caja"></label>
+        <p>Toca un ejemplo para editarlo. Solo se ejecuta al pulsar Enviar. Usa los nombres de tu inventario.</p>
+        <div id="examplesJ"></div>
+        <p>Para conservar los cambios, exporta el Excel. JALM no borra objetos por voz ni contesta preguntas generales de internet.</p>
+      </details>
+
+      <details><summary>Conversación temporal</summary><p id="logJ"></p></details>
+      <button class="full" id="exportJ">Cerrar y exportar Excel</button>
+      <p>Al confirmar, los cambios quedan en memoria hasta que exportes.</p>`;
+    for(const type of ["submit","click","change","input","keydown"])dialog["on"+type]=e=>e.stopPropagation();
+    dialog.oncancel=e=>{e.preventDefault();close();};
+    const topics=[
+      ["Preguntas seguidas",["¿Cuántas me quedan?","¿Y dónde están?","¿Qué más hay ahí?","Repítelo"]],
+      ["Cambios con confirmación",["He gastado dos","He comprado cinco más","Deshaz lo último"]],
+      ["Más opciones",["¿Qué le he prestado a Jorge?","Olvida el objeto","¿Qué tal estás?"]],
+      ["Buscar objetos",["¿Dónde dejé el cargador?","Localiza la alfombra","¿Me ayudas a encontrar las llaves?","¿Dónde guardé el mando a distancia?"]],
+      ["Cantidades y contenido",["¿Cuántas pilas me quedan?","¿Qué tengo en el trastero?","¿Qué hay en el segundo cajón?","¿Cuántos objetos tengo en total?"]],
+      ["Guardar y mover",["Añade dos pilas en la caja azul","Mueve el reloj al baño","Cambia de sitio el cargador al salón","Muévelo al trastero"]],
+      ["Préstamos",["He prestado el taladro a Carlos","¿Qué tengo prestado?","¿A quién le presté el taladro?"]],
+      ["Crear lugares",["Crea el baúl en el trastero","Crea tres cajones en la mesilla principal"]],
+      ["Inventario por lotes",["Organiza el primer cajón","Una linterna y cuatro pilas","Resumen","Deshacer","He terminado"]],
+      ["Elegir y confirmar",["La segunda","Confirmar","Cancelar","Deja de escuchar"]]
+    ];
+    const drawGuide=()=>{
+      const q=norm($("#filterJ").value);
+      const host=$("#examplesJ");host.replaceChildren();
+      for(const [name,examples] of topics){
+        const group=examples.filter(t=>norm(name+" "+t).includes(q));
+        if(!group.length)continue;
+        const h=document.createElement("h3");h.textContent=name;host.append(h);
+        for(const t of group){
+          const b=document.createElement("button");b.type="button";b.textContent=t;
+          b.onclick=()=>{
+            stop();$("#manualJ").open=false;$("#cmd").value=t;$("#cmd").focus();
+            $("#cmd").scrollIntoView({block:"center"});
+          };
+          host.append(b);
+        }
       }
+      if(!host.children.length)host.textContent="Prueba con otra palabra.";
+    };
+    $("#manualJ").ontoggle=()=>{if($("#manualJ")?.open){stop();set("#tip","Micrófono detenido mientras consultas la guía.");}};
+    $("#filterJ").oninput=drawGuide;drawGuide();
+    $("#guideJ").onclick=()=>{stop();$("#manualJ").open=true;$("#manualJ").scrollIntoView({block:"start"});};
+
+    $("#leaveJ").onclick=()=>close();$("#exportJ").onclick=()=>close(false,true);
+    $("#destJ").add(new Option("Elegir ubicación…",""));
+    for(const p of db.places)$("#destJ").add(new Option(path(p),p.id));
+    $("#destJ").onchange=e=>{const p=db.places.find(p=>p.id===e.target.value);if(p)change("batch",p);};
+    for(const b of dialog.querySelectorAll("[data-mode]"))b.onclick=()=>{if(b.dataset.mode!==mode)change(b.dataset.mode);};
+    $("#changeJ").onclick=()=>change("batch");
+    $("#yesJ").onclick=()=>process("confirmar");$("#noJ").onclick=()=>process("cancelar");
+    $("#endJ").onclick=()=>process("he terminado");$("#undoJ").onclick=()=>process("deshacer");
+    $("form").onsubmit=e=>{e.preventDefault();e.stopPropagation();process($("#cmd").value);};
+    $("#speaker").onchange=e=>{stop();voiceURI=voices[Number(e.target.value)]?.voiceURI||"";};
+    const sample=()=>{stop();speak("La alfombra está en el trastero, dentro del baúl. ¿Quieres que busque algo más?",true);};
+    $("#demo").onclick=sample;
+    $("#nextVoice").onclick=()=>{
+      const sel=$("#speaker");sel.selectedIndex=(sel.selectedIndex+1)%voices.length;
+      voiceURI=voices[sel.selectedIndex].voiceURI;sample();
+    };
+    for(const [key,value] of [["rate",rate],["pitch",pitch]]){
+      const el=$("#"+key+"J");el.value=value;
+      set("#"+key+"Val",value.toFixed(2));
+      el.oninput=()=>{stop();if(key==="rate")rate=+el.value;else pitch=+el.value;set("#"+key+"Val",Number(el.value).toFixed(2));};
     }
-    if(/^(hola|buenos dias|buenas tardes|buenas noches|hola jalm)$/.test(q))return vary("hi","¡Hola! ¿Qué quieres localizar?","¡Hola! ¿Buscamos algo o vamos a organizar la casa?","Aquí estoy. ¿Qué necesitas?");
-    if(/^(gracias|muchas gracias|perfecto gracias)$/.test(q))return vary("thanks","¡De nada!","Un placer.","¡A ti!");
-    if(/^(donde esta|donde estaban|donde lo tengo|donde la tengo|repitelo|otra vez)$/.test(q))return item("",locate);
-    if(mode!=="batch"){
-      if(/^(ayuda|que puedes hacer|como funcionas|que te puedo preguntar)$/.test(q))return "Puedo encontrar objetos, contar unidades y registrar lugares, movimientos y préstamos. Pulsa Guía para ver ejemplos.";
-      if(/^(cuantos objetos tengo( en total)?|resumen del inventario|cuantas cosas tengo)$/.test(q))return "Tienes "+db.items.reduce((a,x)=>a+x.qty,0)+" unidades repartidas en "+db.items.length+" fichas. Has registrado "+db.places.length+" ubicaciones.";
-      if(/^(que tengo prestado|que he prestado|prestamos pendientes|que cosas he prestado)$/.test(q)){
-        const loans=db.items.filter(x=>x.state==="Prestado");
-        return loans.length?"Tienes estos préstamos pendientes. "+loans.slice(0,8).map(x=>x.who+" tiene "+label(x)).join(". ")+(loans.length>8?". Hay más en el filtro Prestado.":"."):"No tienes préstamos pendientes.";
-      }
-      const loan=raw.match(/^a qui[eé]n (?:le )?(?:prest[eé]|he prestado) (.+)$/i);
-      if(loan)return item(loan[1],x=>x.state==="Prestado"?"Se lo prestaste a "+x.who+".":"No lo tienes registrado como prestado.");
-    }
-    if(mode==="batch"&&target){
-      if(/^(he terminado|terminar|terminado|finalizar|guardar lista|fin)$/.test(q))return batch.length?save(batch,target,()=>{batch=[];}):"La lista está vacía.";
-      if(/^(deshacer|deshaz|deshacer ultimo)$/.test(q))return batch.length?"Retirado de la lista, "+describe(batch.pop()):"Lista vacía.";
-      if(q==="resumen")return summary()||"Lista vacía.";
-      if(/^(donde|busca|mueve|cuantos|cuantas|crea|organiza|que tengo|he prestado)\b/.test(q))return "Estás dictando una lista. Di «he terminado» para revisarla o cambia de modo.";
-      const rows=raw.replace(/^(anota|añade|agrega|guarda) /i,"").split(/\s*,\s*|\s+y\s+(?=(?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s)/i).map(parseLine);
-      if(batch.length+rows.length>500||rows.some(r=>!r))return "Revisa las cantidades y nombres. Máximo 500 fichas por lote.";
-      batch.push(...rows);return vary("batch","He añadido "+enumerate(rows.map(label))+" a la lista.","Apunto "+enumerate(rows.map(label))+".","Y también "+enumerate(rows.map(label))+".");
-    }
-    if(mode==="batch")return destination(raw.replace(/^(voy a organizar|organizar|organiza|inventariar|ubicaci[oó]n) /i,""),p=>{target=p;return "Vamos a guardar las cosas "+where(p,db)+". Cuando acabes, di «he terminado».";},true);
-    let m;
-    if((m=raw.match(/^crea(?:r)? (?:un lugar llamado |(?:la )?ubicaci[oó]n )?(.+)$/i))){
-      const series=m[1].match(/^(\S+) (cajones|baldas|estantes) (?:en|del?) (.+)$/i);
-      if(!series)return newPlace(m[1]);
-      const n=Number(series[1])||num[norm(series[1])];
-      if(!Number.isInteger(n)||n<1||n>50)return "Indica entre uno y cincuenta huecos.";
-      const field=({cajones:"Cajón",baldas:"Balda",estantes:"Estante"})[norm(series[2])];
-      const bases=new Map();
-      for(const p of db.places)if(matches([p.home,p.room,p.unit].join(" "),series[3])){
-        const base={home:p.home,room:p.room,unit:p.unit||""};
-        bases.set(path(base),base);
-      }
-      if(!bases.size)return "Crea primero el mueble o la habitación.";
-      return resolve([...bases].map(([label,value])=>({label,value})),base=>{
-        const places=Array.from({length:n},(_,i)=>({...base,level:field+" "+(i+1),id:uid("U"),box:"",color:"",notes:""}));
-        if(places.some(p=>db.places.some(r=>key(path(r))===key(path(p)))))return "Ya existe alguno de esos huecos. No he creado ninguno.";
-        return ask("Crear "+n+" "+series[2]+" en "+path(base)+".",()=>{for(const p of places){db.places.push(p);record("Nueva ubicación",p,"",path(p));}return "Lugares creados.";});
-      });
-    }
-    if((m=raw.match(/^(?:qu[eé] (?:hay|tengo|guardo)|contenido) (?:en|del?|dentro de) (.+)$/i))){
-      memory.id="";const rows=db.items.filter(x=>matches(path(place(x.place)),m[1]));
-      return rows.length?"Ahí tienes "+enumerate(rows.slice(0,12).map(x=>label(x)+(x.state==="Guardado"?"":" ("+x.state+")")))+(rows.length>12?" y "+(rows.length-12)+" registros más.":"."):"No veo nada guardado ahí. ¿Puede tener otro nombre?";
-    }
-    if((m=raw.match(/^cu[aá]nt[ao]s? (.+?)(?: tengo| hay)?$/i))){
-      memory.id="";const rows=lookup(strip(m[1]));
-      if(!rows.length)return "No veo ese objeto en tu inventario. ¿Con qué otro nombre lo guardaste?";
-      if(rows.length===1){memory.id=rows[0].id;return rows[0].qty===1?"Solo hay una unidad. "+locate(rows[0]):locate(rows[0]);}
-      return "En total tienes "+rows.reduce((s,x)=>s+x.qty,0)+" unidades. "+rows.slice(0,6).map(locate).join(" ");
-    }
-    if((m=raw.match(/^(?:le he prestado|he prestado|presta) (.+) a (.+)$/i)))return item(m[1],x=>{
-      if(x.state==="Prestado"||m[2].length>250)return "Revisa el préstamo en la ficha.";
-      return ask("Voy a anotar que le has prestado "+label(x)+" a "+m[2]+".",()=>{x.state="Prestado";x.who=m[2];x.updated=x.since=today();record("Préstamo",x,path(place(x.place)),x.who);return "Ya he apuntado el préstamo a "+x.who+".";});
-    });
-    if((m=raw.match(/^he cambiado (.+?) (?:del|desde) (.+?) (?:al|a) (.+)$/i)))return item(m[1],x=>matches(path(place(x.place)),m[2])?move(x,m[3]):"La ubicación de origen no coincide. "+locate(x));
-    if((m=raw.match(/^(?:mu[eé]velo|mu[eé]vela|trasl[aá]dalo|trasl[aá]dala|ponlo|ponla) (?:a|al|en) (.+)$/i)))return item("",x=>move(x,m[1]));
-    if((m=raw.match(/^(mueve|traslada|guarda|a[nñ]ade|agrega|registra|pon|mete|he dejado) (.+?) (?:en|al|a) (.+)$/i))){
-      const name=strip(m[2]);
-      if(/^(mueve|traslada)$/i.test(m[1])||(/^(guarda|pon|mete|he dejado)$/i.test(m[1])&&lookup(name).length))return item(name,x=>move(x,m[3]));
-      if(!db.cats.length)return "Crea antes una categoría desde Gestión.";
-      const row=parseLine(name);
-      return row?destination(m[3],p=>save([row],p),true):"Revisa el nombre y la cantidad.";
-    }
-    if(/^(mueve|guarda|anade|presta|traslada|pon|mete|muevelo|muevela)\b/.test(q))return "Indica el objeto y el destino. Por ejemplo, guarda una linterna en el trastero.";
-    const name=raw.replace(/^(?:me puedes decir |puedes decirme |sabrías decirme |me dices |podr[ií]as decirme |te acuerdas de |recuerdas |me podr[ií]as decir )/i,"").replace(/^(?:(?:dime |sabes )?d[oó]nde (?:est[aá]n?|tengo|dej[eé]|he dejado|he guardado|guard[eé])|busca|localiza|buscame|búscame|encuentra|necesito encontrar|necesito|no encuentro|estoy buscando) /i,"").replace(/^(?:mi|mis|nuestro|nuestra|nuestros|nuestras) /i,"");
-    if(name&&!lookup(strip(name)).length){memory.id="";return suggest(name)||"No lo encuentro. ¿Con qué otro nombre lo guardaste?";}
-    return item(name,locate);
+    $("#cloudVoice").onchange=e=>{
+      stop();networkVoice=e.target.checked&&confirm("Al usar una voz online, el proveedor puede recibir el texto de cada respuesta, incluidos tus objetos y lugares. ¿Mostrar estas voces hasta que cierres JALM?");
+      e.target.checked=networkVoice;updateVoices();
+      if(networkVoice&&!voices.some(v=>!v.localService))set("#voiceInfo","Tu navegador no ofrece más voces online en español.");
+    };
+    $("#diagnose").onclick=()=>{stop();$("#help").hidden=false;$("#allow").hidden=online||!R;$("#talk").scrollIntoView({block:"start"});probeMic();};
+    $("#testMic").onclick=probeMic;
+    $("#writeJ").onclick=()=>{stop();$("#help").hidden=true;$("#cmd").focus();};
+    $("#allow").onclick=allowOnline;
+    memory.style="warm";
+    $("#styleJ").onchange=e=>{memory.style=e.target.value;};
+    $("#followJ").onchange=()=>{stop();set("#tip","Toca la esfera para iniciar la escucha con este ajuste.");};
+    $("#sound").onchange=e=>{stop();sound=e.target.checked;};
+    $("#installJ").onclick=async()=>{
+      stop();const token=session;$("#installJ").disabled=true;set("#tip","Descargando idioma…");
+      try{await R.install({langs:["es-ES"],processLocally:true});}catch{}
+      if(token===session&&dialog.open){$("#installJ").disabled=false;check();}
+    };
+    $("#net").onchange=e=>{
+      if(e.target.checked){e.target.checked=false;allowOnline();}
+      else{stop();online=false;onlineLoop=false;check();}
+    };
+    $("#cmd").onfocus=()=>{if(running||utterance||probe)stop();};
+    $("#talk").onclick=startTalking;
+    dialog.showModal();dialog.scrollTop=0;updateVoices();synth?.addEventListener("voiceschanged",updateVoices);
+    change(id?"batch":"single",db.places.find(p=>p.id===id));check();
   }
-  function followUp(text){
-    return !!memory.id&&Date.now()<memory.until&&!pending&&!choices.length&&
-      /^(?:y )?(?:cuant[ao]s(?: tengo| me quedan| quedan| hay| son)?|donde estan?|donde l[oa]s? tengo|repitelo|que mas (?:hay|tengo) (?:ahi|alli))$/.test(norm(text));
-  }
-  return {send,followUp,get contextual(){return followUp("cuantas tengo");},get pending(){return !!pending;},get options(){return choices.map(c=>c.label);},get batch(){return batch;},get target(){return target;},
-    start(p){target=p;},reset(){choices=[];choose=pending=target=null;batch=[];}};
+  return {open,hide,resume,destroy(){close(true);memory.id="";dialog.remove();},pending:()=>!!engine&&(engine.pending||engine.batch.length>0)};
 }
+
