@@ -158,3 +158,47 @@ form[data-type=item] summary,form[data-type=batch] summary{padding:10px 0}
 
 .crumbs .own{width:100%}
 .crumbs .own button:last-child{font-size:12px;color:var(--mint);padding:4px 8px;background:#123038}
+.jalm{--light:#63f9de;box-sizing:border-box;width:min(100%,560px);max-width:100%;height:100dvh;max-height:100dvh;margin:auto;border:1px solid #303c5b;color:white;background:radial-gradient(ellipse at 50% 20%,#172945 0,#0e1326 39%,#0b1020 70%);padding:max(15px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));overscroll-behavior:contain}
+.jalm::backdrop{background:#030613e8}
+.jalm header{position:sticky;top:-16px;z-index:3;background:#10172a;padding:9px 0}
+.jalm h2{margin:0;letter-spacing:4px;line-height:1.2}
+.jalm .jmodes,.jalm .jrow{display:flex;gap:6px;align-items:center;margin-top:12px}
+.jalm .jmodes button,.jalm .jrow button{flex:1;padding:8px 3px;white-space:nowrap;font-size:clamp(11px,3vw,13px)}
+.jalm [aria-pressed=true]{color:var(--mint);background:#173737;border-color:#33736d}
+.jalm .stage{display:grid;justify-items:center;gap:8px;padding:24px 0 8px;color:var(--light)}
+.jalm .orb{width:clamp(92px,17dvh,152px);aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;background:radial-gradient(circle at 34% 18%,#ffffff66,transparent 28%),radial-gradient(circle at 50% 54%,#14213e 28%,#252852 53%,var(--light) 83%);box-shadow:inset 0 0 18px var(--light),0 0 34px color-mix(in srgb,var(--light) 25%,transparent)}
+.jalm .orb:before,.jalm .orb:after{content:"";position:absolute;inset:-6px;border-radius:47% 54% 46% 52%;border:1px solid var(--light);opacity:.42}
+.jalm .orb:after{transform:rotate(70deg);inset:-11px;opacity:.18}
+.jalm .orb div{width:65%;height:50%;display:flex;align-items:center;justify-content:center;gap:3px}
+.jalm .orb i{display:block;width:4%;height:9%;background:var(--light);border-radius:8px}
+.jalm #phase{margin-top:10px;font-size:14px}
+.jalm #awake{font-size:9px;color:var(--sub);margin:0}
+.jalm [id=heard]{text-align:right;color:#9eb4d7;font-size:14px}
+.jalm #response,.jalm #tray{margin:10px 0;background:#19223b;border:1px solid #334463;border-radius:18px;padding:14px;font-size:15px;line-height:1.55}
+.jalm #response{max-height:26dvh;overflow:auto}
+.jalm #optionsJ,.jalm #linesJ{display:grid;gap:6px;max-height:22dvh;overflow:auto}
+.jalm #linesJ{font-size:14px;color:#c1cde4}
+.jalm #optionsJ button{text-align:left}
+.jalm .jcontrols{position:sticky;bottom:-1px;background:#0e1426;z-index:1;padding-bottom:7px}
+.jalm form.jrow{padding:0;border:none;background:none;margin:8px 0}
+.jalm .jrow input{margin:0;flex:3}
+.jalm form.jrow button{padding-inline:10px}
+.jalm #logJ{white-space:pre-wrap}
+.jalm #tip{font-size:12px;text-align:center;color:#b1ccdf}
+.jalm[data-state=listen]{--light:#00d9ff}
+.jalm[data-state=speak]{--light:#c59bff}
+.jalm[data-state=wait]{--light:#ffb369}
+.jalm[data-state=error]{--light:#ff8297}
+@media(prefers-reduced-motion:no-preference){
+ .jalm:is([data-state=listen],[data-state=speak]) .orb i{animation:jbar .54s ease-in-out var(--d) infinite alternate}
+ .jalm:is([data-state=listen],[data-state=speak],[data-state=wait]) .orb:before{animation:jspin 3s linear infinite}
+ .jalm[data-state=speak] .orb i{animation-duration:.34s}
+}
+@keyframes jbar{from{height:11%}to{height:82%}}
+@keyframes jspin{to{transform:rotate(360deg)}}
+@media(min-width:620px){.jalm{height:min(900px,95dvh);border-radius:25px;padding-inline:26px}}
+@media(max-height:520px){.jalm .stage{display:flex;padding:5px 10px;justify-content:center;gap:25px}.jalm .orb{width:48px}.jalm header,.jalm .jcontrols{position:static}}
+.jalm button:disabled{opacity:.52;cursor:not-allowed}
+.jalm #talk:disabled{background:#242d44;color:#c3cee9;border:1px solid #596681;opacity:1}
+.jalm[data-state=listen] #talk{background:#00d9ff}
+.jalm[data-state=speak] #talk{background:#c59bff}
