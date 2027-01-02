@@ -2,7 +2,7 @@ import {norm,uid,path,today} from "./book.js";
 const num={un:1,una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,veinte:20};
 const strip=s=>s.trim().replace(/^(?:el|las?|los|al|del|de|en)\s+/i,"").replace(/^(?:el|las?|los)\s+/i,"");
 function key(s){
-  const words=norm(s).replace(/\b(?:mesita de noche|mesa de noche|mesita)\b/g,"mesilla").replace(/\b(?:mando a distancia|control remoto)\b/g,"mando").replace(/\b(?:refrigerador|nevera)\b/g,"frigorifico").replace(/\b(?:estantes?|repisas?)\b/g,"balda").replace(/\b(?:telefono movil|celular)\b/g,"movil").replace(/\b(?:ordenador portatil|laptop)\b/g,"portatil").replace(/\b(?:cuarto de bano|aseo)\b/g,"bano").replace(/\bsala de estar\b/g,"salon").replace(/\bmesita de noche\b/g,"mesilla").replace(/\baseo\b/g,"bano").replace(/\bcuarto de\b/g,"habitacion").replace(/\bnevera\b/g,"frigorifico").split(" ");
+  const words=norm(s).replace(/\b(?:mesita de noche|mesa de noche|mesita)\b/g,"mesilla").replace(/\b(?:mando a distancia|control remoto)\b/g,"mando").replace(/\b(?:refrigerador|nevera)\b/g,"frigorifico").replace(/\b(?:estantes?|repisas?)\b/g,"balda").replace(/\b(?:telefono movil|telefono|celular)\b/g,"movil").replace(/\b(?:ordenador portatil|laptop)\b/g,"portatil").replace(/\b(?:cuarto de bano|aseo)\b/g,"bano").replace(/\bsala de estar\b/g,"salon").replace(/\bmesita de noche\b/g,"mesilla").replace(/\baseo\b/g,"bano").replace(/\bcuarto de\b/g,"habitacion").replace(/\bnevera\b/g,"frigorifico").split(" ");
   const ord={primer:1,primero:1,primera:1,segundo:2,segunda:2,tercer:3,tercero:3,tercera:3,cuarto:4,cuarta:4,quinto:5,quinta:5};
   return words.filter(w=>w&&!/^(de|del|en|al|el|la|las|los|un|una|para)$/.test(w)).map(w=>Object.hasOwn(ord,w)?String(ord[w]):Object.hasOwn(num,w)?String(num[w]):w.length>4?w.replace(/(on|or|al)es$/,"$1").replace(/s$/,""):w).sort().join(" ");
 }
@@ -78,6 +78,7 @@ export function orders(db,record,memory){
   }
   function item(q,fn){
     const rows=q?lookup(strip(q)):db.items.filter(x=>x.id===memory.id);
+    if(q)memory.id="";
     if(!rows.length)return q?"No encuentro ese objeto. Prueba otro nombre.":"Primero pregúntame por un objeto.";
     return resolve(rows.map(x=>({value:x,label:describe(x)+" · "+path(place(x.place))})),x=>{memory.id=x.id;return fn(x);});
   }
@@ -142,13 +143,62 @@ export function orders(db,record,memory){
     if(x.state==="Prestado")return "Según lo que apuntaste, "+x.who+" tiene "+label(x)+". Su sitio habitual está "+loc+".";
     if(x.state==="Perdido")return "Marcaste "+label(x)+" como perdido. El último lugar que tengo anotado es "+path(p)+".";
     if(x.state!=="Guardado")return cap(label(x))+" aparece como «"+x.state+"». Normalmente se guarda "+loc+".";
-    if(x.qty>1)return "Tienes "+label(x)+" "+loc+".";
+    if(memory.style==="brief")return cap(loc)+".";
+    if(memory.style==="formal")return "Ubicación registrada para «"+x.name+"» — "+path(p)+". Cantidad registrada, "+x.qty+".";
+    if(x.qty>1)return vary("multi","Tienes "+label(x)+" "+loc+".","He encontrado "+label(x)+" "+loc+".","Según el inventario, tienes "+label(x)+" "+loc+".");
     const subject=cap(label(x)),verb=plural?" están ":" está ";
     if(norm(subject).endsWith(" "+norm(p.room))&&norm(subject)!==norm(p.room))return (plural?"Están ":"Está ")+loc+".";
     const options=[subject+verb+loc+".","Tienes "+label(x)+" "+loc+".","Según lo que apuntaste, "+label(x)+verb+loc+"."];
     return options[rotation++%options.length];
   }
+
+  // Solo se conserva el último cambio confirmado en el asistente abierto.
+  let undo=null;
+  function commit(fn){
+    if(fn===restore)return restore();
+    const before=db.items.map(x=>({...x})),places=db.places.length,log=db.log.length;
+    const message=review,result=fn();
+    if(log!==db.log.length){
+      const changed=before.filter((x,i)=>Object.keys(db.items[i]).some(k=>db.items[i][k]!==x[k]));
+      undo={changed,count:before.length,places,message,log:db.log.length};
+    }
+    return result;
+  }
+  function restore(){
+    if(!undo||db.log.length!==undo.log)return "El inventario ha cambiado. Revisa la ficha.";
+    const prev=undo;undo=null;
+    for(const row of prev.changed){
+      const i=db.items.findIndex(x=>x.id===row.id);
+      db.items[i]=row; record("Deshacer",row,"",path(place(row.place)));
+    }
+    for(const x of db.items.splice(prev.count))record("Deshacer alta",x,path(place(x.place)),"");
+    for(const p of db.places.splice(prev.places))record("Deshacer lugar",p,path(p),"");
+    memory.id=prev.changed[0]?.id||"";
+    return "He deshecho el último cambio. Exporta el Excel cuando acabes.";
+  }
+  function suggest(q){
+    const a=norm(strip(q));
+    if(a.length<4||a.length>80)return "";
+    function near(b){
+      if(Math.abs(b.length-a.length)>1)return false;
+      let i=0;while(i<a.length&&a[i]===b[i])i++;
+      if(a.length!==b.length)return a.length>b.length?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1);
+      return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
+    }
+    const names=[...new Set(db.items.filter(x=>near(norm(x.name))).map(x=>x.name))].slice(0,3);
+    return names.length?"¿Buscabas "+new Intl.ListFormat("es",{type:"disjunction"}).format(names)+"? Dime el nombre completo.":"";
+  }
+  function count(x){
+    const amount=x.qty+(x.qty===1?" unidad":" unidades");
+    return vary("count","Tienes "+amount+" en la ficha de «"+x.name+"».","En «"+x.name+"» "+(x.qty===1?"figura ":"figuran ")+amount+".","Según la ficha de «"+x.name+"», "+(x.qty===1?"queda ":"quedan ")+amount+".");
+  }
   function send(text,mode){
+    if(!pending&&!choices.length&&mode!=="batch"&&Date.now()>memory.until)memory.id="";
+    const reply=interpret(text,mode);
+    if(memory.id)memory.until=Date.now()+60000;
+    return reply;
+  }
+  function interpret(text,mode){
     let raw=text.trim().replace(/^[¿¡]+|[.?!,]+$/g,"").replace(/^(?:hola[ ,]+|oye[ ,]+)?jalm[ ,]+/i,"").replace(/^(?:oye|por favor)[ ,]+/i,"").replace(/^[¿¡]+/,"").replace(/[, ]+por favor$/i,"").trim(),q=norm(raw);
     if(!q)return "No he entendido la orden.";
     if(mode!=="batch"&&!pending&&!choices.length){
@@ -161,7 +211,7 @@ export function orders(db,record,memory){
     }
     if(pending){
       if(!/^(si|confirma|confirmar|confirmo|si confirmo|aceptar|adelante|hazlo)$/.test(q))return review+" Di confirmar o cancelar.";
-      const fn=pending;pending=null;return fn();
+      const fn=pending;pending=null;return commit(fn);
     }
     if(choices.length){
       const n=q.replace(/^(la |el )?(opcion |numero )?/,"");
@@ -172,6 +222,39 @@ export function orders(db,record,memory){
     }
     if(/^(si|confirmar|confirmo|aceptar)$/.test(q))return "No hay operaciones pendientes.";
     if(/^(borra|elimina|quita|suprime|borrar|eliminar)\b/.test(q))return "La eliminación por voz está desactivada.";
+    if(mode!=="batch"){
+      if(/^(deshacer|deshaz lo ultimo|deshacer ultimo cambio|deshaz el ultimo cambio|me he equivocado deshaz lo ultimo)$/.test(q))
+        return undo?ask("Voy a deshacer el último cambio. Esta fue la propuesta original. "+undo.message,restore):"No hay cambios de esta sesión que pueda deshacer.";
+      if(/^(que tal|como estas|que tal estas)$/.test(q))return vary("social","Todo en orden. ¿Qué necesitas?","Aquí estoy. ¿Qué buscamos hoy?");
+      if(/^(quien eres|como te llamas)$/.test(q))return "Soy JALM. Te ayudo a encontrar y organizar tus cosas.";
+      if(/^(hasta luego|adios)$/.test(q))return "¡Hasta luego! Si has hecho cambios, acuérdate de exportar el Excel.";
+      if(q==="no encuentro nada")return "Vamos por partes. ¿Qué estás buscando?";
+      if(q==="olvida el objeto"){memory.id="";return "De acuerdo. ¿Qué buscamos ahora?";}
+      const follow=q.replace(/^y /,"");
+      if(/^(cuantos|cuantas)( tengo| me quedan| quedan| hay| son)?$/.test(follow))return item("",count);
+      if(/^(donde estan?|donde l[oa]s? tengo|donde estaban?|repitelo|otra vez)$/.test(follow))return item("",locate);
+      if(/^(que mas hay (ahi|alli)|que mas tengo (ahi|alli))$/.test(follow))return item("",x=>{
+        const all=db.items.filter(v=>v.place===x.place&&v.id!==x.id);
+        return all.length?"En ese lugar también figuran "+enumerate(all.slice(0,8).map(describe))+(all.length>8?" y más fichas.":"."):"No hay más fichas en esa ubicación.";
+      });
+      const amount=follow.match(/^he (gastado|usado|utilizado|consumido|comprado|anadido) (\d+|[a-z]+)(?: mas)?$/);
+      if(amount)return item("",x=>{
+        const n=Number(amount[2])||num[amount[2]];
+        if(!Number.isSafeInteger(n)||n<1)return "Dime la cantidad en cifras.";
+        const next=x.qty+(/comprado|anadido/.test(amount[1])?n:-n);
+        if(next<1||next>999999999||x.state!=="Guardado")return "No he cambiado nada. La ficha debe estar en estado Guardado y conservar al menos una unidad. Revísala manualmente.";
+        return ask("En «"+x.name+"» ("+path(place(x.place))+") pasarías de "+x.qty+" a "+next+".",()=>{
+          const old=x.qty;x.qty=next;x.updated=today();record("Cantidad",x,String(old),String(next));
+          return "Listo. "+count(x);
+        });
+      });
+      const who=q.match(/^que (?:le )?he (?:dejado|prestado) a (.+)$/);
+      if(who){
+        memory.id="";
+        const rows=db.items.filter(x=>x.state==="Prestado"&&norm(x.who)===who[1]);
+        return rows.length?"Le has prestado "+enumerate(rows.slice(0,10).map(describe))+(rows.length>10?" y más objetos.":"."):"No veo préstamos pendientes a ese nombre.";
+      }
+    }
     if(/^(hola|buenos dias|buenas tardes|buenas noches|hola jalm)$/.test(q))return vary("hi","¡Hola! ¿Qué quieres localizar?","¡Hola! ¿Buscamos algo o vamos a organizar la casa?","Aquí estoy. ¿Qué necesitas?");
     if(/^(gracias|muchas gracias|perfecto gracias)$/.test(q))return vary("thanks","¡De nada!","Un placer.","¡A ti!");
     if(/^(donde esta|donde estaban|donde lo tengo|donde la tengo|repitelo|otra vez)$/.test(q))return item("",locate);
@@ -215,11 +298,11 @@ export function orders(db,record,memory){
       });
     }
     if((m=raw.match(/^(?:qu[eé] (?:hay|tengo|guardo)|contenido) (?:en|del?|dentro de) (.+)$/i))){
-      const rows=db.items.filter(x=>matches(path(place(x.place)),m[1]));
+      memory.id="";const rows=db.items.filter(x=>matches(path(place(x.place)),m[1]));
       return rows.length?"Ahí tienes "+enumerate(rows.slice(0,12).map(x=>label(x)+(x.state==="Guardado"?"":" ("+x.state+")")))+(rows.length>12?" y "+(rows.length-12)+" registros más.":"."):"No veo nada guardado ahí. ¿Puede tener otro nombre?";
     }
     if((m=raw.match(/^cu[aá]nt[ao]s? (.+?)(?: tengo| hay)?$/i))){
-      const rows=lookup(strip(m[1]));
+      memory.id="";const rows=lookup(strip(m[1]));
       if(!rows.length)return "No veo ese objeto en tu inventario. ¿Con qué otro nombre lo guardaste?";
       if(rows.length===1){memory.id=rows[0].id;return rows[0].qty===1?"Solo hay una unidad. "+locate(rows[0]):locate(rows[0]);}
       return "En total tienes "+rows.reduce((s,x)=>s+x.qty,0)+" unidades. "+rows.slice(0,6).map(locate).join(" ");
@@ -238,9 +321,14 @@ export function orders(db,record,memory){
       return row?destination(m[3],p=>save([row],p),true):"Revisa el nombre y la cantidad.";
     }
     if(/^(mueve|guarda|anade|presta|traslada|pon|mete|muevelo|muevela)\b/.test(q))return "Indica el objeto y el destino. Por ejemplo, guarda una linterna en el trastero.";
-    const name=raw.replace(/^(?:me puedes decir |puedes decirme |sabrías decirme |me dices |podr[ií]as decirme |te acuerdas de |recuerdas |me podr[ií]as decir )/i,"").replace(/^(?:(?:dime |sabes )?d[oó]nde (?:est[aá]n?|tengo|dej[eé]|he dejado|he guardado|guard[eé])|busca|localiza|buscame|búscame|encuentra|necesito encontrar|no encuentro|estoy buscando) /i,"").replace(/^(?:mi|mis|nuestro|nuestra|nuestros|nuestras) /i,"");
+    const name=raw.replace(/^(?:me puedes decir |puedes decirme |sabrías decirme |me dices |podr[ií]as decirme |te acuerdas de |recuerdas |me podr[ií]as decir )/i,"").replace(/^(?:(?:dime |sabes )?d[oó]nde (?:est[aá]n?|tengo|dej[eé]|he dejado|he guardado|guard[eé])|busca|localiza|buscame|búscame|encuentra|necesito encontrar|necesito|no encuentro|estoy buscando) /i,"").replace(/^(?:mi|mis|nuestro|nuestra|nuestros|nuestras) /i,"");
+    if(name&&!lookup(strip(name)).length){memory.id="";return suggest(name)||"No lo encuentro. ¿Con qué otro nombre lo guardaste?";}
     return item(name,locate);
   }
-  return {send,get pending(){return !!pending;},get options(){return choices.map(c=>c.label);},get batch(){return batch;},get target(){return target;},
+  function followUp(text){
+    return !!memory.id&&Date.now()<memory.until&&!pending&&!choices.length&&
+      /^(?:y )?(?:cuant[ao]s(?: tengo| me quedan| quedan| hay| son)?|donde estan?|donde l[oa]s? tengo|repitelo|que mas (?:hay|tengo) (?:ahi|alli))$/.test(norm(text));
+  }
+  return {send,followUp,get contextual(){return followUp("cuantas tengo");},get pending(){return !!pending;},get options(){return choices.map(c=>c.label);},get batch(){return batch;},get target(){return target;},
     start(p){target=p;},reset(){choices=[];choose=pending=target=null;batch=[];}};
 }
